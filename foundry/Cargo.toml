@@ -6,8 +6,8 @@ license.workspace = true
 rust-version.workspace = true
 description = "Build-time compiler for the Brass Poolrooms fixed-camera visual foundry"
 documentation = "https://docs.rs/brass_foundry"
-repository = "https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/brass_poolrooms"
-homepage = "https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/brass_poolrooms"
+repository = "https://github.com/forever-and-ever/brass_poolrooms"
+homepage = "https://github.com/forever-and-ever/brass_poolrooms"
 keywords = ["graphics", "geometry", "gui", "rendering"]
 categories = ["graphics", "rendering", "development-tools::build-utils"]
 
