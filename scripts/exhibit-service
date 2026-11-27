@@ -2,7 +2,7 @@
 set -eu
 
 usage() {
-    printf 'usage: scripts/exhibit-service [gallery|atelier|font-atelier] [install [PORT]|uninstall|start|stop|restart|status]\n' >&2
+    printf 'usage: scripts/exhibit-service [gallery|swatch-atelier] [install [PORT]|uninstall|start|stop|restart|status]\n' >&2
 }
 
 exhibit=${1:-}
@@ -20,29 +20,17 @@ case "$exhibit" in
         beast_name='Brass Poolrooms'
         beast_description='Interactive WebGPU gallery for the Poolrooms widget forge.'
         ;;
-    atelier)
-        unit_name=brass-poolrooms-foundry-atelier.service
-        description='Brass Poolrooms Foundry Optics Atelier'
+    swatch-atelier)
+        unit_name=brass-poolrooms-swatch-atelier.service
+        description='Brass Poolrooms Swatch Atelier'
         default_port=4181
-        port_key=AtelierPort
-        web_command=web-atelier
-        manager=atelier-service
-        title='Foundry Optics Atelier service'
-        registry_name=brass-foundry-atelier.toml
-        beast_name='Foundry Optics Atelier'
-        beast_description='Configure Brass Poolrooms metals, lighting, die topologies, hardware coupons, and monoglyph gauges.'
-        ;;
-    font-atelier)
-        unit_name=brass-poolrooms-font-raster-atelier.service
-        description='Brass Poolrooms Font Raster Atelier'
-        default_port=4182
-        port_key=FontAtelierPort
-        web_command=web-font-atelier
-        manager=font-atelier-service
-        title='Font Raster Atelier service'
-        registry_name=brass-font-raster-atelier.toml
-        beast_name='Font Raster Atelier'
-        beast_description='Compare Poolrooms typefaces, semantic sizes, weights, raster laws, and hover-help typography through WGPU.'
+        port_key=SwatchAtelierPort
+        web_command=web-swatch-atelier
+        manager=swatch-atelier-service
+        title='Poolrooms Swatch Atelier service'
+        registry_name=brass-swatch-atelier.toml
+        beast_name='Poolrooms Swatch Atelier'
+        beast_description='Unified WebGPU swatch atelier for experimental Brass Poolrooms mechanisms, alloys, water chemistry, cursors, foundry optics, and font raster laws.'
         ;;
     *) usage; exit 2 ;;
 esac

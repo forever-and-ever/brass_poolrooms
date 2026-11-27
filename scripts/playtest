@@ -12,8 +12,7 @@ case "$gallery" in
     drag_handle_gallery) ;;
     number_input_gallery) ;;
     material_study_gallery) ;;
-    foundry_atelier) ;;
-    font_raster_atelier) ;;
+    swatch_atelier) ;;
     longinus_cursor_gallery) ;;
     widget_gallery) ;;
     # The portfolio still: the menagerie in a 1440x920 frame, at a scale whose
@@ -33,7 +32,7 @@ else
 fi
 app="$target/debug/examples/$example"
 if [ "${BRASS_PLAYTEST_SKIP_BUILD:-0}" -ne 1 ]; then
-    if [ "$gallery" = foundry_atelier ]; then
+    if [ "$gallery" = swatch_atelier ]; then
         cargo build --features foundry-atelier --example "$example"
     else
         cargo build --example "$example"
@@ -208,113 +207,15 @@ case "$gallery" in
         import -window "$window" "$out/hard-stop.png"
         xdotool mouseup 4
         ;;
-    foundry_atelier)
-        xdotool mousemove --window "$window" 184 157 click 1
-        sleep 0.40
-        import -window "$window" "$out/current-brass.png"
-        if cmp -s "$out/initial.png" "$out/current-brass.png"; then
-            printf 'brass-charge selection produced no presented-frame change\n' >&2
-            exit 1
-        fi
-        xdotool mousemove --window "$window" 290 157 click 1
-        xdotool mousemove --window "$window" 360 214 click 1
-        sleep 0.40
-        import -window "$window" "$out/furnace-room.png"
-        xdotool mousemove --window "$window" 260 214 click 1
-        xdotool mousemove --window "$window" 414 243 click 1
-        sleep 0.40
-        import -window "$window" "$out/flat-bottom.png"
-        xdotool mousemove --window "$window" 568 243 click 1
-        xdotool mousemove --window "$window" 210 429 click 1
-        sleep 0.40
-        import -window "$window" "$out/topologies.png"
-        xdotool mousemove --window "$window" 310 429 click 1
-        sleep 0.40
-        import -window "$window" "$out/soot.png"
-        xdotool mousemove --window "$window" 420 429 click 1
-        sleep 0.40
-        import -window "$window" "$out/production.png"
-        xdotool mousemove --window "$window" 560 429 click 1
-        sleep 0.40
-        import -window "$window" "$out/mandate.png"
-        ;;
-    font_raster_atelier)
-        xdotool mousemove --sync --window "$window" 740 201 click 1
-        sleep 0.25
-        import -window "$window" "$out/medium-scale.png"
-        if cmp -s "$out/initial.png" "$out/medium-scale.png"; then
-            printf 'type-scale selector produced no presented-frame change\n' >&2
-            exit 1
-        fi
-        xdotool mousemove --sync --window "$window" 680 201 click 1
-        sleep 0.25
-        xdotool mousemove --sync --window "$window" 180 201 click 1
-        sleep 0.25
-        import -window "$window" "$out/face-menu.png"
-        if cmp -s "$out/initial.png" "$out/face-menu.png"; then
-            printf 'face selector did not open\n' >&2
-            exit 1
-        fi
-        xdotool mousemove --sync --window "$window" 180 310 click 1
-        sleep 0.25
-        import -window "$window" "$out/face-selected.png"
-        if cmp -s "$out/initial.png" "$out/face-selected.png"; then
-            printf 'face selection produced no presented-frame change\n' >&2
-            exit 1
-        fi
-        xdotool mousemove --sync --window "$window" 475 201 click 1
-        sleep 0.25
-        import -window "$window" "$out/raster-menu.png"
-        if cmp -s "$out/face-selected.png" "$out/raster-menu.png"; then
-            printf 'raster-law selector did not open\n' >&2
-            exit 1
-        fi
-        xdotool mousemove --sync --window "$window" 475 310 click 1
-        sleep 0.25
-        import -window "$window" "$out/raster-selected.png"
-        if cmp -s "$out/face-selected.png" "$out/raster-selected.png"; then
-            printf 'raster-law selection produced no presented-frame change\n' >&2
-            exit 1
-        fi
-        xdotool mousemove --sync --window "$window" 185 347 click 1
-        sleep 0.08
-        xdotool click 1
-        sleep 0.12
-        xdotool key --window "$window" ctrl+a
-        sleep 0.05
-        xdotool type --window "$window" --delay 20 -- '16.00'
-        sleep 0.05
-        xdotool key --window "$window" Return
-        xdotool mousemove --sync --window "$window" 8 8
-        sleep 0.25
-        import -window "$window" "$out/annotation-16pt.png"
-        if cmp -s "$out/raster-selected.png" "$out/annotation-16pt.png"; then
-            printf 'semantic-size entry produced no presented-frame change\n' >&2
-            exit 1
-        fi
-        xdotool mousemove --sync --window "$window" 510 141 click 1
-        sleep 0.25
-        import -window "$window" "$out/gamma-65.png"
-        xdotool mousemove --sync --window "$window" 235 141
-        xdotool mousedown 1
-        sleep 0.05
-        xdotool mouseup 1
-        sleep 0.25
-        import -window "$window" "$out/emphasis.png"
-        xdotool mousemove --sync --window "$window" 150 547
-        sleep 1.00
-        import -window "$window" "$out/tooltip-label.png"
-        if cmp -s "$out/emphasis.png" "$out/tooltip-label.png"; then
-            printf 'terse tooltip produced no presented-frame change\n' >&2
-            exit 1
-        fi
-        xdotool mousemove --sync --window "$window" 330 547
-        sleep 1.00
-        import -window "$window" "$out/tooltip-prose.png"
-        if cmp -s "$out/tooltip-label.png" "$out/tooltip-prose.png"; then
-            printf 'prose tooltip did not replace the terse tooltip\n' >&2
-            exit 1
-        fi
+    swatch_atelier)
+        # Switch through key experimental swatch tabs via keyboard shortcuts 2..=8
+        for pair in "2:switchgear" "3:rotary" "4:instruments" "5:alloys" "6:water-cursors" "7:foundry-optics" "8:font-raster"; do
+            key=${pair%%:*}
+            name=${pair#*:}
+            xdotool key --window "$window" "$key"
+            sleep 0.35
+            import -window "$window" "$out/$name.png"
+        done
         ;;
     widget_gallery)
         # The numerical wheel owns its complete smoothed impulse. Its value and

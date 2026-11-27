@@ -1,46 +1,38 @@
-#![expect(
-    unused_crate_dependencies,
-    reason = "the atelier consumes egui and wgpu through the crate's version-locked re-exports"
-)]
-
-mod support;
+//! Tab 8: Font Raster Atelier (preserved intact inside the unified Swatch Atelier).
 
 use std::sync::Arc;
 
-use anyhow::Result;
 use brass_poolrooms::{
-    chrome::{self, FontScale, NumberInput, ScrewScroll, TypeRole},
+    chrome::{self, FontScale, NumberInput, TypeRole},
     egui::{self, FontData, FontDefinitions, FontFamily, FontId, FontTweak, RichText},
-    water::{Surface, Wetness},
+    water::Surface,
 };
 use egui::epaint::{
     FontColorTransferFunction,
     text::{HintingTarget, SmoothHinting},
 };
-use support::Exhibit;
-
-const CMU_REGULAR: &[u8] = include_bytes!("../assets/fonts/atelier/cmu-typewriter/cmuntt.ttf");
-const CMU_EMPHASIS: &[u8] = include_bytes!("../assets/fonts/atelier/cmu-typewriter/cmuntb.otf");
+const CMU_REGULAR: &[u8] = include_bytes!("../../assets/fonts/atelier/cmu-typewriter/cmuntt.ttf");
+const CMU_EMPHASIS: &[u8] = include_bytes!("../../assets/fonts/atelier/cmu-typewriter/cmuntb.otf");
 const CM_GRADE_0: &[u8] = include_bytes!(
-    "../assets/fonts/atelier/cm-graded/ComputerModernGradedG0Typewriter10Regular.otf"
+    "../../assets/fonts/atelier/cm-graded/ComputerModernGradedG0Typewriter10Regular.otf"
 );
 const CM_GRADE_10: &[u8] = include_bytes!(
-    "../assets/fonts/atelier/cm-graded/ComputerModernGradedG10Typewriter10Regular.otf"
+    "../../assets/fonts/atelier/cm-graded/ComputerModernGradedG10Typewriter10Regular.otf"
 );
 const CM_GRADE_19: &[u8] = include_bytes!(
-    "../assets/fonts/atelier/cm-graded/ComputerModernGradedG19Typewriter10Regular.otf"
+    "../../assets/fonts/atelier/cm-graded/ComputerModernGradedG19Typewriter10Regular.otf"
 );
 const CM_GRADE_32: &[u8] = include_bytes!(
-    "../assets/fonts/atelier/cm-graded/ComputerModernGradedG32Typewriter10Regular.otf"
+    "../../assets/fonts/atelier/cm-graded/ComputerModernGradedG32Typewriter10Regular.otf"
 );
 const CM_GRADE_44: &[u8] = include_bytes!(
-    "../assets/fonts/atelier/cm-graded/ComputerModernGradedG44Typewriter10Regular.otf"
+    "../../assets/fonts/atelier/cm-graded/ComputerModernGradedG44Typewriter10Regular.otf"
 );
 const CM_GRADE_57: &[u8] = include_bytes!(
-    "../assets/fonts/atelier/cm-graded/ComputerModernGradedG57Typewriter10Regular.otf"
+    "../../assets/fonts/atelier/cm-graded/ComputerModernGradedG57Typewriter10Regular.otf"
 );
 const CM_GRADE_72: &[u8] = include_bytes!(
-    "../assets/fonts/atelier/cm-graded/ComputerModernGradedG72Typewriter10Regular.otf"
+    "../../assets/fonts/atelier/cm-graded/ComputerModernGradedG72Typewriter10Regular.otf"
 );
 const PRODUCTION_FACE_INDEX: usize = 1;
 const PRODUCTION_PROFILE_INDEX: usize = 5;
@@ -67,7 +59,7 @@ const FACES: &[Face] = &[
         slug: "poolrooms-typewriter-light",
         name: "POOLROOMS TYPEWRITER LIGHT",
         province: "production face · CMU light + owned glyph map",
-        regular: include_bytes!("../assets/fonts/poolrooms/PoolroomsTypewriter-Light.otf"),
+        regular: include_bytes!("../../assets/fonts/poolrooms/PoolroomsTypewriter-Light.otf"),
         emphasis: CMU_EMPHASIS,
     },
     Face {
@@ -123,71 +115,77 @@ const FACES: &[Face] = &[
         slug: "latin-modern-mono-8",
         name: "LATIN MODERN MONO 8",
         province: "small optical master · direct CM",
-        regular: include_bytes!("../assets/fonts/atelier/latin-modern/lmmono8-regular.otf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/latin-modern/lmmono8-regular.otf"),
+        regular: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmono8-regular.otf"),
+        emphasis: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmono8-regular.otf"),
     },
     Face {
         slug: "latin-modern-mono-9",
         name: "LATIN MODERN MONO 9",
         province: "small optical master · direct CM",
-        regular: include_bytes!("../assets/fonts/atelier/latin-modern/lmmono9-regular.otf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/latin-modern/lmmono9-regular.otf"),
+        regular: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmono9-regular.otf"),
+        emphasis: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmono9-regular.otf"),
     },
     Face {
         slug: "latin-modern-mono-10",
         name: "LATIN MODERN MONO 10",
         province: "former production face · direct CM descendant",
-        regular: include_bytes!("../assets/fonts/atelier/latin-modern/lmmono10-regular.otf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/latin-modern/lmmono10-regular.otf"),
+        regular: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmono10-regular.otf"),
+        emphasis: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmono10-regular.otf"),
     },
     Face {
         slug: "latin-modern-mono-12",
         name: "LATIN MODERN MONO 12",
         province: "larger CM optical master",
-        regular: include_bytes!("../assets/fonts/atelier/latin-modern/lmmono12-regular.otf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/latin-modern/lmmono12-regular.otf"),
+        regular: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmono12-regular.otf"),
+        emphasis: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmono12-regular.otf"),
     },
     Face {
         slug: "latin-modern-mono-light-10",
         name: "LATIN MODERN MONO LIGHT",
         province: "CM light / bold pair",
-        regular: include_bytes!("../assets/fonts/atelier/latin-modern/lmmonolt10-regular.otf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/latin-modern/lmmonolt10-bold.otf"),
+        regular: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmonolt10-regular.otf"),
+        emphasis: include_bytes!("../../assets/fonts/atelier/latin-modern/lmmonolt10-bold.otf"),
     },
     Face {
         slug: "latin-modern-mono-light-condensed-10",
         name: "LATIN MODERN MONO CONDENSED",
         province: "CM light condensed master",
-        regular: include_bytes!("../assets/fonts/atelier/latin-modern/lmmonoltcond10-regular.otf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/latin-modern/lmmonoltcond10-regular.otf"),
+        regular: include_bytes!(
+            "../../assets/fonts/atelier/latin-modern/lmmonoltcond10-regular.otf"
+        ),
+        emphasis: include_bytes!(
+            "../../assets/fonts/atelier/latin-modern/lmmonoltcond10-regular.otf"
+        ),
     },
     Face {
         slug: "new-cm-mono-10",
         name: "NEW CM MONO 10",
         province: "expanded CM regular / book",
         regular: include_bytes!(
-            "../assets/fonts/atelier/new-computer-modern/NewCMMono10-Regular.otf"
+            "../../assets/fonts/atelier/new-computer-modern/NewCMMono10-Regular.otf"
         ),
         emphasis: include_bytes!(
-            "../assets/fonts/atelier/new-computer-modern/NewCMMono10-Book.otf"
+            "../../assets/fonts/atelier/new-computer-modern/NewCMMono10-Book.otf"
         ),
     },
     Face {
         slug: "courier-prime",
         name: "COURIER PRIME",
         province: "screenplay Courier redrawing",
-        regular: include_bytes!("../assets/fonts/atelier/courier-prime/CourierPrime-Regular.ttf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/courier-prime/CourierPrime-Bold.ttf"),
+        regular: include_bytes!(
+            "../../assets/fonts/atelier/courier-prime/CourierPrime-Regular.ttf"
+        ),
+        emphasis: include_bytes!("../../assets/fonts/atelier/courier-prime/CourierPrime-Bold.ttf"),
     },
     Face {
         slug: "courier-prime-code",
         name: "COURIER PRIME CODE",
         province: "code-tuned Courier Prime",
         regular: include_bytes!(
-            "../assets/fonts/atelier/courier-prime-code/CourierPrimeCode-Regular.ttf"
+            "../../assets/fonts/atelier/courier-prime-code/CourierPrimeCode-Regular.ttf"
         ),
         emphasis: include_bytes!(
-            "../assets/fonts/atelier/courier-prime-code/CourierPrimeCode-Regular.ttf"
+            "../../assets/fonts/atelier/courier-prime-code/CourierPrimeCode-Regular.ttf"
         ),
     },
     Face {
@@ -195,32 +193,36 @@ const FACES: &[Face] = &[
         name: "TEX GYRE CURSOR",
         province: "extended Nimbus / Courier",
         regular: include_bytes!(
-            "../assets/fonts/atelier/tex-gyre-cursor/texgyrecursor-regular.otf"
+            "../../assets/fonts/atelier/tex-gyre-cursor/texgyrecursor-regular.otf"
         ),
-        emphasis: include_bytes!("../assets/fonts/atelier/tex-gyre-cursor/texgyrecursor-bold.otf"),
+        emphasis: include_bytes!(
+            "../../assets/fonts/atelier/tex-gyre-cursor/texgyrecursor-bold.otf"
+        ),
     },
     Face {
         slug: "nimbus-mono-ps",
         name: "NIMBUS MONO PS",
         province: "URW Courier master",
-        regular: include_bytes!("../assets/fonts/atelier/nimbus-mono/NimbusMonoPS-Regular.otf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/nimbus-mono/NimbusMonoPS-Bold.otf"),
+        regular: include_bytes!("../../assets/fonts/atelier/nimbus-mono/NimbusMonoPS-Regular.otf"),
+        emphasis: include_bytes!("../../assets/fonts/atelier/nimbus-mono/NimbusMonoPS-Bold.otf"),
     },
     Face {
         slug: "liberation-mono",
         name: "LIBERATION MONO",
         province: "Courier New metric branch",
         regular: include_bytes!(
-            "../assets/fonts/atelier/liberation-mono/LiberationMono-Regular.ttf"
+            "../../assets/fonts/atelier/liberation-mono/LiberationMono-Regular.ttf"
         ),
-        emphasis: include_bytes!("../assets/fonts/atelier/liberation-mono/LiberationMono-Bold.ttf"),
+        emphasis: include_bytes!(
+            "../../assets/fonts/atelier/liberation-mono/LiberationMono-Bold.ttf"
+        ),
     },
     Face {
         slug: "cousine",
         name: "COUSINE",
         province: "ChromeOS Courier metric branch",
-        regular: include_bytes!("../assets/fonts/atelier/cousine/Cousine-Regular.ttf"),
-        emphasis: include_bytes!("../assets/fonts/atelier/cousine/Cousine-Bold.ttf"),
+        regular: include_bytes!("../../assets/fonts/atelier/cousine/Cousine-Regular.ttf"),
+        emphasis: include_bytes!("../../assets/fonts/atelier/cousine/Cousine-Bold.ttf"),
     },
 ];
 
@@ -433,7 +435,7 @@ impl SpecimenScale {
     }
 }
 
-struct FontRasterAtelier {
+pub struct FontRasterTab {
     face: usize,
     profile: usize,
     weight: Weight,
@@ -443,7 +445,7 @@ struct FontRasterAtelier {
     scales: [SpecimenScale; FontScale::ALL.len()],
 }
 
-impl Default for FontRasterAtelier {
+impl Default for FontRasterTab {
     fn default() -> Self {
         Self {
             face: PRODUCTION_FACE_INDEX,
@@ -457,40 +459,30 @@ impl Default for FontRasterAtelier {
     }
 }
 
-impl Exhibit for FontRasterAtelier {
-    const TITLE: &'static str = "Poolrooms · Font Raster Atelier";
-    const SIZE: [f64; 2] = [1_280.0, 920.0];
-
-    fn install(&self, ctx: &egui::Context) {
+impl FontRasterTab {
+    pub fn install(&self, ctx: &egui::Context) {
         install_fonts(ctx, self.weight);
+    }
+
+    pub fn apply_transfer(&self, ctx: &egui::Context) {
         install_transfer(ctx, self.transfer);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        water.set_wetness(if self.wet { Wetness::Wet } else { Wetness::Dry });
-        install_transfer(ui.ctx(), self.transfer);
-
-        let _panel = egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(chrome::PAGE).inner_margin(22))
-            .show(ui, |ui| {
-                let _scroll = ScrewScroll::vertical()
-                    .id_salt("font-raster-atelier")
-                    .auto_shrink([false; 2])
-                    .show(ui, |ui| {
-                        ui.set_max_width(1_220.0);
-                        self.header(ui);
-                        self.controls(ui);
-                        ui.add_space(10.0);
-                        self.target_selectors(ui);
-                        ui.add_space(10.0);
-                        self.focus_bench(ui, water);
-                        ui.add_space(24.0);
-                    });
-            });
+    pub fn restore_production_transfer(ctx: &egui::Context) {
+        install_transfer(ctx, PRODUCTION_TRANSFER);
     }
-}
 
-impl FontRasterAtelier {
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, global_wet: &mut bool) {
+        self.wet = *global_wet;
+        install_transfer(ui.ctx(), self.transfer);
+        self.header(ui);
+        self.controls(ui);
+        *global_wet = self.wet;
+        ui.add_space(10.0);
+        self.target_selectors(ui);
+        ui.add_space(10.0);
+        self.focus_bench(ui, water);
+    }
     fn header(&self, ui: &mut egui::Ui) {
         let _title = ui.label(TypeRole::Title.text("FONT RASTER ATELIER"));
         let _purpose = ui.label(TypeRole::Body.text(
@@ -845,8 +837,4 @@ fn install_transfer(ctx: &egui::Context, transfer: Transfer) {
     ctx.all_styles_mut(|style| {
         style.visuals.text_options.color_transfer_function = transfer.law();
     });
-}
-
-fn main() -> Result<()> {
-    support::run(FontRasterAtelier::default())
 }

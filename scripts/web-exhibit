@@ -2,7 +2,7 @@
 set -eu
 
 usage() {
-    printf 'usage: scripts/web-exhibit [widget_gallery|foundry_atelier|font_raster_atelier] [build|check|serve [PORT]|serve-built [PORT]]\n' >&2
+    printf 'usage: scripts/web-exhibit [widget_gallery|swatch_atelier] [build|check|serve [PORT]|serve-built [PORT]]\n' >&2
 }
 
 example=${1:-}
@@ -16,21 +16,13 @@ case "$example" in
         default_port=4173
         title='Poolrooms web gallery'
         ;;
-    foundry_atelier)
-        bundle_name=foundry-atelier
-        source_html=web/foundry-atelier.html
-        source_boot=web/foundry-atelier-boot.js
+    swatch_atelier)
+        bundle_name=swatch-atelier
+        source_html=web/swatch-atelier.html
+        source_boot=web/swatch-atelier-boot.js
         feature=foundry-atelier
         default_port=4181
-        title='Foundry Optics Atelier'
-        ;;
-    font_raster_atelier)
-        bundle_name=font-raster-atelier
-        source_html=web/font-raster-atelier.html
-        source_boot=web/font-raster-atelier-boot.js
-        feature=
-        default_port=4182
-        title='Font Raster Atelier'
+        title='Poolrooms Swatch Atelier'
         ;;
     *) usage; exit 2 ;;
 esac

@@ -123,47 +123,54 @@ cargo run --example corner_close_gallery
 cargo run --example drag_handle_gallery
 cargo run --example number_input_gallery
 cargo run --example longinus_cursor_gallery
-cargo run --features foundry-atelier --example foundry_atelier
-cargo run --example font_raster_atelier
+cargo run --features foundry-atelier --example swatch_atelier
 ```
 
-The feature-gated Foundry Optics Atelier is the standing material, lighting,
-soot, die, and symbol-gauge judgment surface. It renders live mechanisms and
-build-time candidate meshes through the production Rust/egui/WGPU stack. One
-register drives the complete S/M/L symbol witness and shared crown, bevel,
-sphere, barrel, and lead-screw coupons across every brass-charge × tool-mark ×
-light-room combination. A separate bench compares all die-stroke topologies
-under that same selection. Medium remains the primary gauge.
-Native WGPU is authoritative. Its fixed-size browser projection uses the same
-Rust code and can be raised separately with `scripts/web-atelier serve`; public
-promotion remains gated on controlled-DPR image comparison.
+The feature-gated **Poolrooms Swatch Atelier** (`examples/swatch_atelier.rs`) is the
+unified standing experimental WGPU judgment surface. One physical
+interlocked-gang-switch tab bar (or keys `1`–`8`) switches across eight benches
+rendered through the production Rust/egui/WGPU stack alongside a live top-bar
+bat-handle Wet/Dry switch:
 
-The standing Font Raster Atelier crosses a lineage-audited Computer Modern and
-Courier corpus with egui's useful hinting and fractional-positioning laws.
-Compact face and raster-law selectors drive a complete witness containing every
-semantic type role, real regular/emphasis faces, difficult characters and
-symbols, physical quarter-pixel phases, coverage transfer laws, and the
-production tooltip optical path. Five exact numerical registers tune the
-semantic type scale jointly across that witness. Run the native authority with
-`cargo run --example font_raster_atelier`; its browser transport is
-`scripts/web-exhibit font_raster_atelier serve`. The browser contains no HTML
-text specimens: Rust constructs the font atlas and egui meshes, and WGPU draws
-the fixed canvas. Browser compositor and DPR parity still require measurement
-before treating a browser screenshot as proof of native pixels.
+1. **Plates & Keys**: forged 3D bronze plates (momentary, latching, semantic
+   enamels, strikes, inline key-wells, 3D lockout grilles), interlocked gang
+   switches, cast stepped keycaps, hinged hatch sections, universal lockout
+   parity, a typewriter text aperture, and architectural hardware.
+2. **Switchgear**: guarded Molotov flip-cover safety switches, over-center
+   bat-handle levers, cascading drop-shutter racks, notched barrel drums, and
+   dual-carriage colliding rails.
+3. **Rotary & Stage**: fluted rotary wafer switches with rotating shadows and
+   swirl wakes, a concentric vernier barrel, a rolling mechanical odometer, and
+   a 2D machinist XY compound stage.
+4. **Instruments**: sight-glass manometers, jewelled bullseye annunciators with
+   live unsettled-lease water radiators, damped edgewise galvanometers, and
+   rough-enamel pigment wells.
+5. **Alloys & Coatings**: eight-material 3D foundry specimens (Bronze, Darkened,
+   Polished, Blued Steel, Verdigris Patina, Warm Bone Enamel, Oil-Rubbed Pewter,
+   Domed Jewel Glass) and semantic contrast rigs.
+6. **Water & Cursors**: interactive submerged forcing pool, `LoadingRaft` and
+   `EmptyDrain` controls, live `Chemistry` tuning, a caustic floor study, and
+   the forged 3D cursor armory.
+7. **Foundry Optics**: the complete material, lighting, soot, die-topology, and
+   S/M/L symbol-gauge judgment bench.
+8. **Font Raster**: the complete Computer Modern / Courier lineage, hinting,
+   fractional-phase, coverage-transfer, and tooltip-optics witness.
 
-Install the Font Raster Atelier as a persistent systemd user service and
-Localhost Bestiary entry:
+Run the native authority with
+`cargo run --features foundry-atelier --example swatch_atelier`, or serve its
+WebGPU bundle with `scripts/web-swatch-atelier serve`. Install it as a
+persistent systemd user service and Localhost Bestiary entry:
 
 ```sh
-scripts/font-atelier-service install        # http://127.0.0.1:4182
-scripts/font-atelier-service install 8080   # choose another fixed port
+scripts/swatch-atelier-service install        # http://127.0.0.1:4181
+scripts/swatch-atelier-service install 8080   # choose another fixed port
 ```
 
 The installer builds the authoritative WGPU bundle, installs and enables
-`brass-poolrooms-font-raster-atelier.service`, and registers its controllable
-card at `http://localhost:8245/`. Later atelier builds become visible on browser
-refresh without a service restart. Use `scripts/font-atelier-service status`
-or `scripts/font-atelier-service uninstall` to inspect or remove both
+`brass-poolrooms-swatch-atelier.service`, and registers its controllable card
+at `http://localhost:8245/`. Later atelier builds become visible on browser
+refresh without a service restart. Use `scripts/swatch-atelier-service status`
+or `scripts/swatch-atelier-service uninstall` to inspect or remove both
 integration artifacts.
 
 ## Typography
@@ -222,18 +229,6 @@ The scale is expressed in egui logical points. Diagnose an incorrect platform
 `pixels_per_point` coordinate independently. The explicit font-size preference
 exists for two displays with equally correct logical scaling but materially
 different physical legibility; it is user intent, not monitor inference.
-
-Install the fixed-address atelier as a systemd user service with:
-
-```sh
-scripts/atelier-service install        # http://127.0.0.1:4181
-scripts/atelier-service install 8080   # choose another fixed port
-```
-
-The installer builds the browser bundle, installs and enables
-`brass-poolrooms-foundry-atelier.service`, and serves later atomic atelier
-builds without a restart. Use `scripts/atelier-service status` or
-`scripts/atelier-service uninstall` to inspect or remove it.
 
 The combined gallery is also the browser contract:
 

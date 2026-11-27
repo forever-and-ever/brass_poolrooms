@@ -2,4 +2,4 @@
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-exec "$root/scripts/web-exhibit" font_raster_atelier "$@"
+exec "$root/scripts/web-exhibit" swatch_atelier "$@"
