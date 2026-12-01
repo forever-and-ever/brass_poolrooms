@@ -7,6 +7,7 @@
 
 use std::{
     collections::HashMap,
+    hash::{BuildHasherDefault, Hasher},
     io::{self, Write},
     ops::{Add, Div, Mul, Sub},
 };
@@ -218,7 +219,35 @@ pub struct Mesh {
     vertices: Vec<Pixel>,
     /// Triangle-list indices into `vertices`.
     indices: Vec<u32>,
-    intern: HashMap<([u32; 2], [u8; 4]), u32>,
+    intern: HashMap<(u64, u32), u32, BuildHasherDefault<Fold>>,
+}
+
+/// Interning hash for forged pixels. A mesh interns three keys per facet, all
+/// of the foundry's own making: `SipHash`'s flood resistance buys only heat.
+#[derive(Default)]
+struct Fold(u64);
+
+impl Hasher for Fold {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.write_u64(u64::from_le_bytes(word));
+        }
+    }
+
+    fn write_u32(&mut self, word: u32) {
+        self.write_u64(u64::from(word));
+    }
+
+    fn write_u64(&mut self, word: u64) {
+        let mixed = (self.0 ^ word).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        self.0 = mixed ^ (mixed >> 32);
+    }
 }
 
 /// Rust visibility assigned to one emitted mesh binding.
@@ -273,8 +302,8 @@ impl Mesh {
     /// Intern a projected vertex and return its index.
     pub fn vertex(&mut self, pixel: Pixel) -> u32 {
         let key = (
-            [pixel.position[0].to_bits(), pixel.position[1].to_bits()],
-            pixel.color,
+            u64::from(pixel.position[0].to_bits()) << 32 | u64::from(pixel.position[1].to_bits()),
+            u32::from_le_bytes(pixel.color),
         );
         if let Some(index) = self.intern.get(&key) {
             return *index;
