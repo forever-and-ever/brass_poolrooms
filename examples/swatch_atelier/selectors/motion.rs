@@ -1,11 +1,13 @@
-//! One equation of motion for every runner.
+//! One equation of motion for every selector.
 //!
 //! A drive station follows a bounded-acceleration course to the chosen
 //! detent and hauls the carriage through a sprung hitch. The carriage
 //! therefore owns real inertia: it lags the drive under way, overruns it on
 //! arrival, and rings down inside the detent notch against bearing rub and
 //! water. Lengths are design points along the rail, time is seconds, and the
-//! carriage has unit mass, so every force below is an acceleration.
+//! carriage has unit mass, so every force below is an acceleration. A dial
+//! is the same rail bent round its spindle: its nose is the carriage, and its
+//! arc is counted in the same points.
 
 use std::f32::consts::{PI, TAU};
 
@@ -26,13 +28,13 @@ const HAND: f32 = TAU * 14.0;
 const SHEAR_DRY: f32 = 3.0;
 const SHEAR_WET: f32 = 14.0;
 const FORM_DRAG: f32 = 0.0015;
-/// Coulomb rub of the shoes on the ways, and the pace beneath which it can
+/// Coulomb rub of the frame on its ways, and the pace beneath which it can
 /// hold the carriage.
 const RUB: f32 = 30.0;
 const CREEP: f32 = 2.0;
-/// The carriage rocks on its shoes because the hitch hauls it below its
+/// The carriage rocks on its ways because the drive hauls it below its
 /// centre of mass: lean per unit acceleration, angular frequency, damping
-/// ratio, and the play at which the shoes bind.
+/// ratio, and the play at which it binds.
 const ROCK_LEAN: f32 = 2.6e-6;
 const ROCK: f32 = TAU * 13.0;
 const ROCK_LOSS: f32 = 0.22;

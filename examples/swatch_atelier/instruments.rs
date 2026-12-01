@@ -81,8 +81,8 @@ impl InstrumentsTab {
 
         tab_heading(
             ui,
-            "INSTRUMENTS · SIGHT-GLASSES, JEWELLED ANNUNCIATORS, GALVANOMETERS & PIGMENT WELLS",
-            "determinate progress, unsettled-lease radiators, second-order analog meters, and semantic rough-enamel cakes",
+            "INSTRUMENTS · SIGHT-GLASSES, ANNUNCIATORS, GALVANOMETERS, PIGMENT WELLS & FINE POSITIONERS",
+            "determinate progress, unsettled-lease radiators, second-order analog meters, semantic rough-enamel cakes, and machinist kinematics",
         );
 
         ui.columns(2, |cols| {

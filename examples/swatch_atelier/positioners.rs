@@ -1,5 +1,6 @@
-//! Tab 3: Fluted Rotary Wafer Switches, Concentric Vernier Barrel,
-//! Machinist's XY Compound Stage, and Mechanical Odometer Drum Counter.
+//! Fine positioners, shown as the last bays of the Instruments bench: a
+//! concentric vernier barrel over a mechanical odometer drum counter, and a
+//! machinist's XY compound stage.
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
@@ -12,165 +13,14 @@ use brass_poolrooms::{
 
 use super::{
     forge::{
-        ENAMEL_CAUTION, ENAMEL_OPTIMAL, ForgeBatch, Material, Spring1D, beveled_slab,
-        cylinder_segment, cylinder_z, floor_quad, fluted_knob, frame_dt, paint_engraved_text,
-        recessed_casing, sphere_dome, swatch_bay, swirl_wake, tab_heading, torus_ring,
+        ENAMEL_OPTIMAL, ForgeBatch, Material, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
+        floor_quad, fluted_knob, frame_dt, paint_engraved_text, recessed_casing, sphere_dome,
+        swatch_bay, swirl_wake, torus_ring,
     },
     plates::{PlateFinish, forged_plate},
 };
 
-#[derive(Clone, Copy)]
-struct WaferSwitch {
-    positions: usize,
-    index: usize,
-    angle: Spring1D,
-    flutes: usize,
-}
-
-impl WaferSwitch {
-    fn new(positions: usize, initial: usize, flutes: usize) -> Self {
-        let a = Self::angle_for(positions, initial);
-        Self {
-            positions,
-            index: initial,
-            angle: Spring1D::resting(a),
-            flutes,
-        }
-    }
-
-    fn angle_for(positions: usize, idx: usize) -> f32 {
-        let span = 270.0_f32.to_radians();
-        let start = -span * 0.5;
-        let denom = (positions.saturating_sub(1)).max(1) as f32;
-        start + span * (idx as f32) / denom
-    }
-
-    fn show(
-        &mut self,
-        ui: &mut egui::Ui,
-        water: &mut Surface,
-        id: impl egui::AsIdSalt,
-        title: &str,
-        labels: &[&str],
-    ) {
-        let egui_id = ui.make_persistent_id(id);
-        let size = vec2(146.0, 148.0);
-        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-        let center = pos2(rect.center().x, rect.top() + 66.0);
-        let dial_rect = Rect::from_center_size(center, vec2(92.0, 92.0));
-        let resp = ui.interact(dial_rect, egui_id, Sense::click_and_drag());
-
-        let prev_idx = self.index;
-        if resp.hovered() {
-            let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll.abs() > 4.0 {
-                if scroll > 0.0 && self.index + 1 < self.positions {
-                    self.index += 1;
-                } else if scroll < 0.0 && self.index > 0 {
-                    self.index -= 1;
-                }
-            }
-        }
-        if resp.dragged() {
-            if let Some(pointer) = resp.interact_pointer_pos() {
-                let d = pointer - center;
-                if d.length() > 8.0 {
-                    let raw = d.x.atan2(-d.y);
-                    let mut best = 0;
-                    let mut best_err = f32::INFINITY;
-                    for i in 0..self.positions {
-                        let err = (Self::angle_for(self.positions, i) - raw).abs();
-                        if err < best_err {
-                            best_err = err;
-                            best = i;
-                        }
-                    }
-                    self.index = best;
-                }
-            }
-        } else if resp.clicked() {
-            self.index = (self.index + 1) % self.positions;
-        }
-
-        let target_a = Self::angle_for(self.positions, self.index);
-        if self.index != prev_idx {
-            let delta = target_a - Self::angle_for(self.positions, prev_idx);
-            self.angle.vel += delta * 6.5;
-            swirl_wake(water, center, 34.0, delta);
-        }
-
-        let dt = frame_dt(ui.ctx());
-        self.angle.target = target_a;
-        if self.angle.step(dt, 34.0, 0.50) {
-            ui.ctx().request_repaint();
-        }
-        chrome::tension(ui, &resp);
-
-        let mut batch = ForgeBatch::new(center);
-        // Beveled circular escutcheon + radial detent pips
-        let escutcheon = cylinder_z(0.0, 0.0, 0.0, 2.2, 43.0, 40.0, 32);
-        let collar = torus_ring(0.0, 0.0, 2.3, 30.0, 1.8, 28, 8);
-        batch.shadow(&escutcheon, -0.5, 175);
-        batch.forge(&escutcheon, Material::Darkened(1.03));
-        batch.forge(&collar, Material::BluedSteel(1.1));
-
-        for i in 0..self.positions {
-            let a = Self::angle_for(self.positions, i);
-            let px = a.sin() * 35.5;
-            let py = -a.cos() * 35.5;
-            let pip = sphere_dome(px, py, 2.3, 2.2, 2.2, 1.4, 4, 8, true);
-            batch.forge(
-                &pip,
-                if i == self.index {
-                    Material::RoughEnamel {
-                        albedo: ENAMEL_CAUTION,
-                        seed: i as u32,
-                    }
-                } else {
-                    Material::Bronze(0.88)
-                },
-            );
-        }
-
-        // Real 3D fluted bronze cylinder rotating smoothly with dynamic cast shadow
-        let (knob, pointer) = fluted_knob(26.0, 2.6, 2.2, 11.5, self.flutes, self.angle.pos);
-        batch.shadow(&knob, 2.2, 195);
-        batch.forge(
-            &knob,
-            Material::Bronze(if resp.hovered() || resp.dragged() {
-                1.14
-            } else {
-                1.0
-            }),
-        );
-        batch.shadow(&pointer, 11.5, 160);
-        batch.forge(&pointer, Material::Polished);
-        batch.paint(ui.painter());
-
-        let active_lbl = labels.get(self.index).copied().unwrap_or("-");
-        paint_engraved_text(
-            ui.painter(),
-            pos2(rect.center().x, rect.bottom() - 25.0),
-            title,
-            TypeRole::Annotation.monospace(ui.style()),
-            chrome::MUTED,
-            Color32::from_rgb(8, 7, 6),
-        );
-        paint_engraved_text(
-            ui.painter(),
-            pos2(rect.center().x, rect.bottom() - 10.0),
-            format!("DETENT {} · {}", self.index + 1, active_lbl),
-            TypeRole::Label.monospace(ui.style()),
-            chrome::HOT,
-            Color32::from_rgb(8, 7, 6),
-        );
-    }
-}
-
-pub struct RotaryTab {
-    wafer_4: WaferSwitch,
-    wafer_6: WaferSwitch,
-    wafer_8: WaferSwitch,
+pub struct Positioners {
     vernier_coarse: f32,
     vernier_fine: f32,
     vernier_value: f32,
@@ -180,12 +30,9 @@ pub struct RotaryTab {
     stage_dragging: bool,
 }
 
-impl Default for RotaryTab {
+impl Default for Positioners {
     fn default() -> Self {
         Self {
-            wafer_4: WaferSwitch::new(4, 1, 8),
-            wafer_6: WaferSwitch::new(6, 2, 12),
-            wafer_8: WaferSwitch::new(8, 4, 16),
             vernier_coarse: 0.0,
             vernier_fine: 0.0,
             vernier_value: 142.8,
@@ -197,65 +44,21 @@ impl Default for RotaryTab {
     }
 }
 
-impl RotaryTab {
+impl Positioners {
     pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        tab_heading(
-            ui,
-            "ROTARY WAFERS, CONCENTRIC VERNIER, XY COMPOUND STAGE & ODOMETER",
-            "true in-plane rotational geometry with rotating cast shadows, tangential swirl wakes, and 2D machinist kinematics",
-        );
-
-        // 1. FLUTED ROTARY WAFER SWITCHES
-        swatch_bay(
-            ui,
-            "01 · FLUTED ROTARY WAFER SWITCHES (DRAG, CLICK, OR SCROLL)",
-            "coherent 3D fluted bronze cylinders · rotating 60° shadows · ball-detent spring snap · opposing flank swirl wakes",
-            |ui| {
-                let _ = ui.horizontal_wrapped(|ui| {
-                    self.wafer_4.show(
-                        ui,
-                        water,
-                        "wafer-4",
-                        "4-POS MODE",
-                        &["OFF", "CALM", "LIVE", "SURGE"],
-                    );
-                    ui.add_space(18.0);
-                    self.wafer_6.show(
-                        ui,
-                        water,
-                        "wafer-6",
-                        "6-POS SCALE",
-                        &["1:1", "1:2", "1:4", "1:10", "1:25", "1:50"],
-                    );
-                    ui.add_space(18.0);
-                    self.wafer_8.show(
-                        ui,
-                        water,
-                        "wafer-8",
-                        "8-POS BEARING",
-                        &["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
-                    );
-                });
-            },
-        );
-
-        ui.add_space(12.0);
-
         ui.columns(2, |cols| {
-            // 2. CONCENTRIC VERNIER BARREL + MECHANICAL ODOMETER
             swatch_bay(
                 &mut cols[0],
-                "02 · CONCENTRIC VERNIER DIAL & ROLLING ODOMETER",
+                "05 · CONCENTRIC VERNIER BARREL & ROLLING ODOMETER",
                 "outer knurled coarse ring (+/-10) · inner scalloped fine barrel (+/-0.1) · live momentum digit drums",
                 |ui| {
                     self.show_vernier_and_odometer(ui, water);
                 },
             );
 
-            // 3. MACHINIST'S XY COMPOUND STAGE (2D CROSS-SLIDE PAD)
             swatch_bay(
                 &mut cols[1],
-                "03 · MACHINIST'S XY COMPOUND STAGE (2D DOVETAIL PAD)",
+                "06 · MACHINIST'S XY COMPOUND STAGE (2D DOVETAIL PAD)",
                 "orthogonal dovetail rails · rotating edge micrometers · 2D bow-wave wake · double-click springs to origin",
                 |ui| {
                     self.show_xy_stage(ui, water);

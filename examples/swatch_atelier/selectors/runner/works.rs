@@ -408,27 +408,6 @@ pub fn pinion(
     [metal, holes]
 }
 
-/// Trapezoid rack teeth at every multiple of `pitch` within `along`, standing
-/// from the root line `root` to the crest line `crest` across the rail.
-pub fn rack_teeth(along: [f32; 2], pitch: f32, root: f32, crest: f32, rise: [f32; 2]) -> Model {
-    let first = (along[0] / pitch).ceil() as i32;
-    let last = (along[1] / pitch).floor() as i32;
-    let mut model = Model::default();
-    for index in first..=last {
-        let centre = pitch * index as f32;
-        model.append(prism(
-            &[
-                [centre - pitch * 0.36, root],
-                [centre + pitch * 0.36, root],
-                [centre + pitch * 0.18, crest],
-                [centre - pitch * 0.18, crest],
-            ],
-            rise,
-        ));
-    }
-    model
-}
-
 /// A helical spring wound between two points of a level axis.
 pub fn coil(from: Vec3, to: Vec3, radius: f32, turns: f32, wire: f32) -> Model {
     let axis = to - from;

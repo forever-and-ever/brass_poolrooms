@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 
 use brass_poolrooms::egui::Color32;
 
-use super::{motion::Stop, works::Bar};
+use super::{super::motion::Stop, works::Bar};
 
 /// Footprint of one frame bar. Adjacent stations share it, so the bars land
 /// in the gutters between engravings.
@@ -18,8 +18,7 @@ pub const WAY_TOP: f32 = 3.0;
 pub const DETENT_ZONE: f32 = 7.0;
 pub const COMB: f32 = 2.6;
 pub const BALL: f32 = 1.9;
-/// Width of the drive trench and height of its floor.
-pub const TRENCH: f32 = 16.0;
+/// Height of the drive trench's floor.
 pub const PIT: f32 = -3.2;
 /// Width of the cover's open slot, through which the hitch reaches the drive.
 pub const SLOT: f32 = 2.8;
@@ -29,7 +28,7 @@ pub const MARGIN: f32 = 3.5;
 /// Daylight between a resting end runner and its stop, the stop's projection
 /// from its stanchion, and the stanchion's length.
 pub const CLEAR: f32 = 0.75;
-pub const REACH: f32 = 9.0;
+pub const REACH: f32 = 10.0;
 pub const POST: f32 = 6.0;
 /// Axis height of every stop.
 pub const STOP_AXIS: f32 = 6.0;
@@ -43,14 +42,12 @@ pub const TABLE: f32 = 8.3;
 pub const RIM: [(f32, f32); 2] = [(2.5, PI * 0.1), (2.5, PI * 0.25)];
 /// Extra gutter isolating the siding from the engraved stations.
 pub const SIDING_GAP: f32 = 8.0;
-/// Pitch radius, tooth count and tooth height of the drive pinion; its teeth
-/// share the rack's linear pitch.
-pub const PINION_TEETH: usize = 10;
-pub const RACK_PITCH: f32 = 3.2;
+/// Pitch and height of a rack's teeth, and the tooth count and pitch radius
+/// of the pinions that roll along it.
+pub const RACK_PITCH: f32 = 2.8;
+pub const TOOTH: f32 = 1.5;
+pub const PINION_TEETH: usize = 8;
 pub const PINION: f32 = PINION_TEETH as f32 * RACK_PITCH / (2.0 * PI);
-pub const TOOTH: f32 = 2.0;
-/// Distance of the rack's root line from the trench's far wall.
-pub const RACK_ROOT: f32 = 2.6;
 /// Radius of the cord sheaves, and of the cord.
 pub const SHEAVE: f32 = 5.4;
 pub const CORD: f32 = 0.6;
@@ -77,10 +74,20 @@ pub enum Bed {
 /// What hauls the carriage.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Drive {
-    /// A pinion truck rolling along a fixed rack.
+    /// Four pinions at the frame's corners, rolling on racks cut in the ways.
     Rack,
-    /// A dial cord looped over a capstan and an idler.
+    /// A tuning cord looped over a capstan and an idler.
     Cord,
+}
+
+impl Drive {
+    /// Width of the trench this drive runs in, if it needs one.
+    pub const fn trench(self) -> Option<f32> {
+        match self {
+            Self::Rack => None,
+            Self::Cord => Some(16.0),
+        }
+    }
 }
 
 /// What arrests the carriage at each end of the rail.
@@ -140,6 +147,7 @@ pub struct Gauge {
     pub stations: Vec<f32>,
     /// Bed ends along the rail: the inner faces of the stanchions.
     pub ends: [f32; 2],
+    drive: Drive,
 }
 
 impl Gauge {
@@ -165,6 +173,7 @@ impl Gauge {
         Self {
             pitch,
             bed: block[1] * 0.5 + pad[1],
+            drive: spin.drive,
             ends: [
                 place(0) - centre - overhang,
                 place(last) - centre + overhang,
@@ -195,15 +204,19 @@ impl Gauge {
         -(self.bed + WAY + 0.5 + DETENT_ZONE)
     }
 
-    pub fn trench(&self) -> [f32; 2] {
+    /// The drive trench's near and far walls, aft of the ways.
+    pub fn trench(&self) -> Option<[f32; 2]> {
         let near = self.bed + WAY + 2.5;
-        [near, near + TRENCH]
+        self.drive.trench().map(|width| [near, near + width])
     }
 
-    /// Where the pinion's axle runs, its pitch circle rolling on the rack's
-    /// pitch line.
-    pub fn axle(&self) -> f32 {
-        self.trench()[1] - RACK_ROOT - TOOTH * 0.5 - PINION
+    /// Where a pinion's axis stands from the frame's centre, along and across
+    /// the rail: tucked under the end bar, in mesh with its rack.
+    pub fn axle(&self) -> [f32; 2] {
+        [
+            self.outline()[0] + 1.2,
+            self.bed + 0.5 - TOOTH * 0.5 - PINION,
+        ]
     }
 
     pub fn trench_along(&self) -> [f32; 2] {
@@ -215,7 +228,8 @@ impl Gauge {
     }
 
     pub fn plate_across(&self) -> [f32; 2] {
-        [self.fore() - MARGIN, self.trench()[1] + MARGIN]
+        let aft = self.trench().map_or(self.outline()[1], |[_, far]| far);
+        [self.fore() - MARGIN, aft + MARGIN]
     }
 
     pub fn way(&self, side: f32) -> Bar {

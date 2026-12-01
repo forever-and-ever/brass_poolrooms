@@ -128,42 +128,47 @@ cargo run --features foundry-atelier --example swatch_atelier
 
 The feature-gated **Poolrooms Swatch Atelier** (`examples/swatch_atelier.rs`) is the
 unified standing experimental WGPU judgment surface. One physical
-interlocked-gang-switch tab bar (or keys `1`–`9`) switches across nine benches
+interlocked-gang-switch tab bar (or keys `1`–`8`) switches across eight benches
 rendered through the production Rust/egui/WGPU stack alongside a live top-bar
 bat-handle Wet/Dry switch:
 
-1. **Plates & Keys**: forged 3D bronze plates (momentary, latching, semantic
+1. **Selectors**: one-of-n selection as two mechanisms under one contract and
+   one equation of motion (a sprung hitch behind a bounded drive, a ball
+   detent, water drag, and three kinds of stop): the value changes the instant
+   the hand decides, and the mechanism follows with its own inertia. A runner,
+   for a choice that changes what the page shows, is a bronze-framed sapphire
+   window on a slide-rule rail: exact Snell-law bending through the crystal's
+   rim facets and swept-solid wakes, across rack and tuning-cord drives,
+   lamplit and bone beds, a vertical ladder, and a hatched "none" siding. A
+   dial, for an ambient setting, is a fluted knob swinging its nose round a
+   notched detent ring: up to six stations, each with a bone mark, a pilot
+   jewel, and a level plaque of any length on its bearing. Both take a
+   Lockout Grille.
+2. **Plates & Keys**: forged 3D bronze plates (momentary, latching, semantic
    enamels, strikes, inline key-wells, 3D lockout grilles), interlocked gang
    switches, cast stepped keycaps, hinged hatch sections, universal lockout
    parity, a typewriter text aperture, and architectural hardware.
-2. **Switchgear**: guarded Molotov flip-cover safety switches, over-center
+3. **Switchgear**: guarded Molotov flip-cover safety switches, over-center
    bat-handle levers, cascading drop-shutter racks, notched barrel drums, and
    dual-carriage colliding rails.
-3. **Rotary & Stage**: fluted rotary wafer switches with rotating shadows and
-   swirl wakes, a concentric vernier barrel, a rolling mechanical odometer, and
-   a 2D machinist XY compound stage.
 4. **Instruments**: sight-glass manometers, jewelled bullseye annunciators with
-   live unsettled-lease water radiators, damped edgewise galvanometers, and
-   rough-enamel pigment wells.
-5. **Alloys & Coatings**: eight-material 3D foundry specimens (Bronze, Darkened,
+   live unsettled-lease water radiators, damped edgewise galvanometers,
+   rough-enamel pigment wells, and the fine positioners: a concentric vernier
+   barrel over a rolling mechanical odometer, and a 2D machinist XY compound
+   stage.
+5. **Materials**: eight-material 3D foundry specimens (Bronze, Darkened,
    Polished, Blued Steel, Verdigris Patina, Warm Bone Enamel, Oil-Rubbed Pewter,
    Domed Jewel Glass) and semantic contrast rigs.
-6. **Water & Cursors**: interactive submerged forcing pool, `LoadingRaft` and
-   `EmptyDrain` controls, live `Chemistry` tuning, a caustic floor study, and
-   the forged 3D cursor armory.
-7. **Foundry Optics**: the complete material, lighting, soot, die-topology, and
+6. **Optics**: the complete material, lighting, soot, die-topology, and
    S/M/L symbol-gauge judgment bench. Its radiused, raised and hybrid dies are
    struck as relief: each mark is a punched surface resolved from samples at
    device resolution, lit, shadowed and soiled, and an enamel is screened into
    a field round a proud mark.
-8. **Font Raster**: the complete Computer Modern / Courier lineage, hinting,
+7. **Type**: the complete Computer Modern / Courier lineage, hinting,
    fractional-phase, coverage-transfer, and tooltip-optics witness.
-9. **Runners**: one-of-n selection as a slide-rule runner, a bronze-framed
-   sapphire window hauled over an engraved bed. One equation of motion (a
-   sprung hitch behind a bounded drive, a ball detent, water drag, and three
-   kinds of stop), exact Snell-law bending through the crystal's rim facets,
-   and swept-solid wakes, across rack and dial-cord drives, lamplit and bone
-   beds, a vertical ladder, a hatched "none" siding, and a Lockout Grille.
+8. **Water & Cursors**: interactive submerged forcing pool, `LoadingRaft` and
+   `EmptyDrain` controls, live `Chemistry` tuning, a caustic floor study, and
+   the forged 3D cursor armory.
 
 Run the native authority with
 `cargo run --features foundry-atelier --example swatch_atelier`, or serve its

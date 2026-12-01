@@ -10,8 +10,8 @@ mod swatch_atelier {
     pub mod forge;
     pub mod instruments;
     pub mod plates;
-    pub mod rotary;
-    pub mod runners;
+    pub mod positioners;
+    pub mod selectors;
     pub mod switchgear;
     pub mod water_cursors;
 }
@@ -30,37 +30,42 @@ use swatch_atelier::{
     forge::{brass_rule, sweep_anvil},
     instruments::InstrumentsTab,
     plates::{PlatesTab, gang_switch_bar},
-    rotary::RotaryTab,
-    runners::RunnersTab,
+    positioners::Positioners,
+    selectors::SelectorsTab,
     switchgear::{SwitchgearTab, compact_bat_toggle},
     water_cursors::WaterCursorsTab,
 };
 
-const TAB_LABELS: [&str; 9] = [
-    "1 · PLATES & KEYS",
-    "2 · SWITCHGEAR",
-    "3 · ROTARY & STAGE",
+/// The benches, in tab order: what the hand works first, then what it is
+/// made of and judged by, then the water it stands in.
+const BENCHES: [&str; 8] = [
+    "1 · SELECTORS",
+    "2 · PLATES & KEYS",
+    "3 · SWITCHGEAR",
     "4 · INSTRUMENTS",
-    "5 · ALLOYS",
-    "6 · WATER & CURSORS",
-    "7 · FOUNDRY OPTICS",
-    "8 · FONT RASTER",
-    "9 · RUNNERS",
+    "5 · MATERIALS",
+    "6 · OPTICS",
+    "7 · TYPE",
+    "8 · WATER & CURSORS",
 ];
+/// Benches with a law of their own beyond what they show.
+const OPTICS: usize = 5;
+const TYPE: usize = 6;
+const WATER: usize = 7;
 
 struct SwatchAtelier {
     active_tab: usize,
-    tab_wet: [bool; 9],
+    tab_wet: [bool; BENCHES.len()],
     cpu_renderer: Option<String>,
+    selectors: SelectorsTab,
     plates: PlatesTab,
     switchgear: SwitchgearTab,
-    rotary: RotaryTab,
     instruments: InstrumentsTab,
+    positioners: Positioners,
     alloys: AlloysTab,
-    water_cursors: WaterCursorsTab,
     foundry_optics: FoundryOpticsAtelier,
     font_raster: FontRasterTab,
-    runners: RunnersTab,
+    water_cursors: WaterCursorsTab,
 }
 
 impl Default for SwatchAtelier {
@@ -68,25 +73,23 @@ impl Default for SwatchAtelier {
         let cpu_renderer = cpu_renderer();
         Self {
             active_tab: 0,
-            // Interactive swatch bays start submerged in live Poolrooms water;
-            // Optics & Font Raster default dry for unrefracted pixel judgment.
-            // The living water is a hardware workload: on a CPU renderer
-            // every bench opens dry.
-            tab_wet: if cpu_renderer.is_some() {
-                [false; 9]
-            } else {
-                [true, true, true, true, true, true, false, false, true]
-            },
+            // Interactive benches start submerged in live Poolrooms water;
+            // Optics and Type open dry for unrefracted pixel judgment. The
+            // living water is a hardware workload: on a CPU renderer every
+            // bench opens dry.
+            tab_wet: std::array::from_fn(|bench| {
+                cpu_renderer.is_none() && bench != OPTICS && bench != TYPE
+            }),
             cpu_renderer,
+            selectors: SelectorsTab::default(),
             plates: PlatesTab::default(),
             switchgear: SwitchgearTab::default(),
-            rotary: RotaryTab::default(),
             instruments: InstrumentsTab::default(),
+            positioners: Positioners::default(),
             alloys: AlloysTab::default(),
-            water_cursors: WaterCursorsTab::default(),
             foundry_optics: FoundryOpticsAtelier::default(),
             font_raster: FontRasterTab::default(),
-            runners: RunnersTab::default(),
+            water_cursors: WaterCursorsTab::default(),
         }
     }
 }
@@ -102,7 +105,7 @@ impl Exhibit for SwatchAtelier {
 
     fn ui(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         sweep_anvil();
-        // Number keys 1..=9 switch tabs when no text input holds keyboard focus.
+        // The number keys switch benches when no text input holds keyboard focus.
         let text_focused = ui.ctx().egui_wants_keyboard_input();
         let prev_tab = self.active_tab;
         if !text_focused {
@@ -115,7 +118,6 @@ impl Exhibit for SwatchAtelier {
                 Key::Num6,
                 Key::Num7,
                 Key::Num8,
-                Key::Num9,
             ];
             ui.input(|i| {
                 if !i.modifiers.any() {
@@ -131,12 +133,12 @@ impl Exhibit for SwatchAtelier {
         let wet = self.tab_wet[self.active_tab];
         water.set_wetness(if wet { Wetness::Wet } else { Wetness::Dry });
 
-        if self.active_tab == 7 {
+        if self.active_tab == TYPE {
             self.font_raster.apply_transfer(ui.ctx());
         } else {
             FontRasterTab::restore_production_transfer(ui.ctx());
         }
-        if prev_tab == 5 && self.active_tab != 5 {
+        if prev_tab == WATER && self.active_tab != WATER {
             WaterCursorsTab::deactivate(water);
         }
 
@@ -148,7 +150,7 @@ impl Exhibit for SwatchAtelier {
                     let _ = ui.vertical(|ui| {
                         let _ = ui.label(chrome::title("POOLROOMS SWATCH ATELIER"));
                         let _ = ui.label(chrome::muted(
-                            "unified WGPU experimental forge · 3D brass_foundry geometry · live shallow-water physics · keys 1–9 switch benches",
+                            "unified WGPU experimental forge · 3D brass_foundry geometry · live shallow-water physics · keys 1–8 switch benches",
                         ));
                         if let Some(renderer) = &self.cpu_renderer {
                             let _ = ui.label(
@@ -190,11 +192,11 @@ impl Exhibit for SwatchAtelier {
                     ui,
                     water,
                     "atelier-tab-gang",
-                    &TAB_LABELS,
+                    &BENCHES,
                     &mut self.active_tab,
                     true,
                 );
-                if tab_before == 5 && self.active_tab != 5 {
+                if tab_before == WATER && self.active_tab != WATER {
                     WaterCursorsTab::deactivate(water);
                 }
                 if self.active_tab != tab_before {
@@ -215,18 +217,21 @@ impl Exhibit for SwatchAtelier {
                     .show(ui, |ui| {
                         ui.set_max_width(1_280.0);
                         match self.active_tab {
-                            0 => self.plates.show(ui, water),
-                            1 => self.switchgear.show(ui, water),
-                            2 => self.rotary.show(ui, water),
-                            3 => self.instruments.show(ui, water),
+                            0 => self.selectors.show(ui, water),
+                            1 => self.plates.show(ui, water),
+                            2 => self.switchgear.show(ui, water),
+                            3 => {
+                                self.instruments.show(ui, water);
+                                ui.add_space(12.0);
+                                self.positioners.show(ui, water);
+                            }
                             4 => self.alloys.show(ui, water),
-                            5 => self.water_cursors.show(ui, water),
-                            6 => self.foundry_optics.show(ui),
-                            7 => {
-                                let wet_slot = &mut self.tab_wet[7];
+                            OPTICS => self.foundry_optics.show(ui),
+                            TYPE => {
+                                let wet_slot = &mut self.tab_wet[TYPE];
                                 self.font_raster.show(ui, water, wet_slot);
                             }
-                            _ => self.runners.show(ui, water),
+                            _ => self.water_cursors.show(ui, water),
                         }
                         ui.add_space(28.0);
                     });
