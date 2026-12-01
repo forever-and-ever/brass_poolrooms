@@ -5,11 +5,16 @@
 //! and shadow-cast through `brass_foundry` under the single Poolrooms 60° key
 //! light `L = (0, -1/2, sqrt(3)/2)`.
 
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    f32::consts::{FRAC_PI_2, PI, TAU},
+    rc::Rc,
+};
 
 use brass_foundry::{
-    HALF_Y, HALF_Z, LIGHT_Y, LIGHT_Z, METAL_SHINE, MIRROR_SHINE, Mesh, Model, Vec3, Vertex,
-    compile_with, darkened_lit, lit, polished_lit, shadow,
+    HALF_Y, HALF_Z, LIGHT_Y, LIGHT_Z, METAL_SHINE, MIRROR_SHINE, Model, Vec3, Vertex, compile_with,
+    darkened_lit, lit, polished_lit, shadow,
 };
 use brass_poolrooms::{
     chrome::{self, TypeRole},
@@ -27,7 +32,7 @@ pub const ENAMEL_BONE: [f32; 3] = [220.0, 210.0, 190.0];
 pub const ENAMEL_SOOT: [f32; 3] = [24.0, 22.0, 20.0];
 
 /// Physical material laws sharing the Poolrooms key light.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Material {
     /// Bare machined bronze (production actuator charge).
     Bronze(f32),
@@ -230,6 +235,129 @@ fn shade_crystal(vertex: Vertex, seat: f32, mirror: f32) -> [u8; 4] {
     ]
 }
 
+/// What the anvil makes of a die.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Forging {
+    /// The die lit under a material law.
+    Lit(Material),
+    /// The die's key-light shadow on the plane `receiver`.
+    Shadow { receiver: f32, alpha: u8 },
+}
+
+/// One forging: projected, shaded, and ready to lay at any origin and scale.
+pub struct Forged {
+    vertices: Vec<(Vec2, Color32)>,
+    indices: Vec<u32>,
+}
+
+impl Forged {
+    fn new(model: &Model, forging: Forging) -> Self {
+        let mesh = match forging {
+            Forging::Lit(material) => compile_with(model, |vertex| material.shade(vertex)),
+            Forging::Shadow { receiver, alpha } => shadow(model, receiver, alpha),
+        };
+        Self {
+            vertices: mesh
+                .vertices()
+                .iter()
+                .map(|pixel| {
+                    let [x, y] = pixel.position;
+                    let [r, g, b, a] = pixel.color;
+                    (vec2(x, y), Color32::from_rgba_unmultiplied(r, g, b, a))
+                })
+                .collect(),
+            indices: mesh.indices().to_vec(),
+        }
+    }
+
+    /// Lay this forging into `mesh` at `origin`, magnified by `scale`.
+    pub fn lay(&self, mesh: &mut egui::Mesh, origin: Pos2, scale: f32) {
+        let base = mesh.vertices.len() as u32;
+        mesh.vertices.reserve(self.vertices.len());
+        for &(offset, color) in &self.vertices {
+            mesh.colored_vertex(origin + offset * scale, color);
+        }
+        mesh.indices
+            .extend(self.indices.iter().map(|index| base + index));
+    }
+}
+
+/// A forging the anvil remembers, and the frame that last asked for it.
+struct Recall {
+    forging: Forging,
+    asked: u64,
+    forged: Rc<Forged>,
+}
+
+/// Every forging the present frame or the one before it asked for. The
+/// benches are immediate-mode: without this memory each would reforge all of
+/// its standing brass on every frame, though only a moving part's die changes.
+#[derive(Default)]
+struct Anvil {
+    frame: u64,
+    memory: HashMap<[u64; 2], Vec<Recall>>,
+}
+
+thread_local! {
+    static ANVIL: RefCell<Anvil> = RefCell::default();
+}
+
+/// Forge `model`, or recall the identical forging.
+pub fn forged(model: &Model, forging: Forging) -> Rc<Forged> {
+    ANVIL.with_borrow_mut(|anvil| {
+        let frame = anvil.frame;
+        let recalls = anvil.memory.entry(brand(model)).or_default();
+        if let Some(recall) = recalls.iter_mut().find(|recall| recall.forging == forging) {
+            recall.asked = frame;
+            return Rc::clone(&recall.forged);
+        }
+        let forged = Rc::new(Forged::new(model, forging));
+        recalls.push(Recall {
+            forging,
+            asked: frame,
+            forged: Rc::clone(&forged),
+        });
+        forged
+    })
+}
+
+/// Open a frame: forget every forging the frame before did not ask for.
+pub fn sweep_anvil() {
+    ANVIL.with_borrow_mut(|anvil| {
+        let frame = anvil.frame;
+        anvil.memory.retain(|_, recalls| {
+            recalls.retain(|recall| recall.asked == frame);
+            !recalls.is_empty()
+        });
+        anvil.frame += 1;
+    });
+}
+
+/// A die's identity: two independent multiply-xorshift lanes over every bit
+/// of every vertex, wide enough that distinct dies never share a brand.
+fn brand(model: &Model) -> [u64; 2] {
+    let pair = |a: f32, b: f32| u64::from(a.to_bits()) << 32 | u64::from(b.to_bits());
+    let stir = |lane: u64, by: u64| {
+        let mixed = lane.wrapping_mul(by);
+        mixed ^ (mixed >> 29)
+    };
+    let mut lanes = [
+        0x243F_6A88_85A3_08D3 ^ model.triangles.len() as u64,
+        0x1319_8A2E_0370_7344,
+    ];
+    for Vertex { position, normal } in model.triangles.iter().flatten() {
+        for word in [
+            pair(position.x, position.y),
+            pair(position.z, normal.x),
+            pair(normal.y, normal.z),
+        ] {
+            lanes[0] = stir(lanes[0] ^ word, 0x9E37_79B9_7F4A_7C15);
+            lanes[1] = stir(lanes[1] ^ word, 0xC2B2_AE3D_27D4_EB4F);
+        }
+    }
+    lanes
+}
+
 /// Accumulates 3D foundry shadows and lit meshes into one batched egui draw call.
 pub struct ForgeBatch {
     origin: Pos2,
@@ -254,31 +382,16 @@ impl ForgeBatch {
         }
     }
 
-    pub fn stamp(&mut self, forged: &Mesh) {
-        let base = self.mesh.vertices.len() as u32;
-        self.mesh.vertices.reserve(forged.vertices().len());
-        self.mesh.indices.reserve(forged.indices().len());
-        for pixel in forged.vertices() {
-            let [x, y] = pixel.position;
-            let [r, g, b, a] = pixel.color;
-            self.mesh.colored_vertex(
-                self.origin + vec2(x * self.scale, y * self.scale),
-                Color32::from_rgba_unmultiplied(r, g, b, a),
-            );
-        }
-        self.mesh
-            .indices
-            .extend(forged.indices().iter().map(|idx| base + idx));
-    }
-
     pub fn shadow(&mut self, model: &Model, receiver_z: f32, alpha: u8) {
-        let cast = shadow(model, receiver_z, alpha);
-        self.stamp(&cast);
+        let shadow = Forging::Shadow {
+            receiver: receiver_z,
+            alpha,
+        };
+        forged(model, shadow).lay(&mut self.mesh, self.origin, self.scale);
     }
 
     pub fn forge(&mut self, model: &Model, material: Material) {
-        let compiled = compile_with(model, |v| material.shade(v));
-        self.stamp(&compiled);
+        forged(model, Forging::Lit(material)).lay(&mut self.mesh, self.origin, self.scale);
     }
 
     pub fn paint(self, painter: &Painter) {

@@ -5,10 +5,12 @@
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use brass_foundry::{EYE_Z, LIGHT_Y, LIGHT_Z, Mesh, Model, Vec3, Vertex, compile_with, shadow};
-use brass_poolrooms::egui::{self, Color32, Pos2, Rect, Shape, Vec2, vec2};
+use brass_foundry::{EYE_Z, LIGHT_Y, LIGHT_Z, Model, Vec3, Vertex};
+use brass_poolrooms::egui::{self, Pos2, Rect, Shape, Vec2, vec2};
 
-use crate::swatch_atelier::forge::{Material, cylinder_segment, cylinder_z};
+use crate::swatch_atelier::forge::{
+    Forged, Forging, Material, cylinder_segment, cylinder_z, forged,
+};
 
 /// A rail is translation-invariant, so its camera is a line rather than a
 /// point: the eye rides above every station and perspective survives only
@@ -76,20 +78,9 @@ impl Bench {
         }
     }
 
-    fn stamp(&mut self, station: f32, forged: &Mesh) {
+    fn stamp(&mut self, station: f32, forged: &Forged) {
         let origin = self.datum + self.swing(station, 0.0);
-        let base = self.mesh.vertices.len() as u32;
-        for pixel in forged.vertices() {
-            let [x, y] = pixel.position;
-            let [r, g, b, a] = pixel.color;
-            self.mesh.colored_vertex(
-                origin + vec2(x, y) * self.scale,
-                Color32::from_rgba_unmultiplied(r, g, b, a),
-            );
-        }
-        self.mesh
-            .indices
-            .extend(forged.indices().iter().map(|index| base + index));
+        forged.lay(&mut self.mesh, origin, self.scale);
     }
 
     /// Forge a die standing at `station` along the rail.
@@ -103,8 +94,7 @@ impl Bench {
                 Vec3::new(point.x * squeeze, point.y, point.z)
             }
         });
-        let forged = compile_with(&posed, |vertex| material.shade(vertex));
-        self.stamp(station, &forged);
+        self.stamp(station, &forged(&posed, Forging::Lit(material)));
     }
 
     /// Cast the die's key-light shadow onto the plane `receiver`.
@@ -120,8 +110,10 @@ impl Bench {
                 Vec3::new(point.x * squeeze, point.y, point.z)
             }
         });
-        let cast = shadow(&posed, receiver, alpha);
-        self.stamp(station, &cast);
+        self.stamp(
+            station,
+            &forged(&posed, Forging::Shadow { receiver, alpha }),
+        );
     }
 
     /// Forge a bar too long for one station as two capped ends and an open

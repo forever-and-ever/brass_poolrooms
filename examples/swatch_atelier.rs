@@ -27,7 +27,7 @@ use support::Exhibit;
 use swatch_atelier::{
     alloys::AlloysTab,
     font_raster::FontRasterTab,
-    forge::brass_rule,
+    forge::{brass_rule, sweep_anvil},
     instruments::InstrumentsTab,
     plates::{PlatesTab, gang_switch_bar},
     rotary::RotaryTab,
@@ -101,6 +101,7 @@ impl Exhibit for SwatchAtelier {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        sweep_anvil();
         // Number keys 1..=9 switch tabs when no text input holds keyboard focus.
         let text_focused = ui.ctx().egui_wants_keyboard_input();
         let prev_tab = self.active_tab;
