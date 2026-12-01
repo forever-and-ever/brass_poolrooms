@@ -164,20 +164,7 @@ bat-handle Wet/Dry switch:
 
 Run the native authority with
 `cargo run --features foundry-atelier --example swatch_atelier`, or serve its
-WebGPU bundle with `scripts/web-swatch-atelier serve`. Install it as a
-persistent systemd user service and Localhost Bestiary entry:
-
-```sh
-scripts/swatch-atelier-service install        # http://127.0.0.1:4181
-scripts/swatch-atelier-service install 8080   # choose another fixed port
-```
-
-The installer builds the authoritative WGPU bundle, installs and enables
-`brass-poolrooms-swatch-atelier.service`, and registers its controllable card
-at `http://localhost:8245/`. Later atelier builds become visible on browser
-refresh without a service restart. Use `scripts/swatch-atelier-service status`
-or `scripts/swatch-atelier-service uninstall` to inspect or remove both
-integration artifacts.
+WebGPU bundle with `scripts/web-swatch-atelier serve`.
 
 In a browser whose WebGPU adapter is a CPU renderer such as `SwiftShader`, the
 atelier still opens, with every bench dry and the renderer named beneath its
@@ -275,26 +262,6 @@ package dependency is required. See [web-kit/README.md](web-kit/README.md).
 Pass a port as `scripts/web-gallery serve 8080` or through `PORT=8080`. If that
 port is occupied, the server binds an available ephemeral port and prints its
 actual URL instead of dying.
-
-For a persistent, fixed address, install the repository-aware systemd user
-service:
-
-```sh
-scripts/gallery-service install        # http://127.0.0.1:4173
-scripts/gallery-service install 8080   # choose another fixed port
-```
-
-The installer builds once, adds one integration artifact at
-`$XDG_CONFIG_HOME/systemd/user/brass-poolrooms-gallery.service` (falling back
-to `~/.config/systemd/user`), and enables it for the user session; the bundle
-remains rebuildable Cargo target output. The server reads that output in place:
-every later `scripts/web-gallery build` or `./check.py check` is visible on the
-next browser refresh without restarting the service. Because that output is
-scratch, the server also outlives its pruning: it answers 503 with the build
-command until a bundle lands again. Unlike the interactive
-server, a fixed-port collision fails loudly instead of silently changing the
-URL. Inspect or remove it with `scripts/gallery-service status` and
-`scripts/gallery-service uninstall`.
 
 Linux Chromium may require graphics acceleration plus both
 `chrome://flags/#enable-unsafe-webgpu` and `chrome://flags/#enable-vulkan`; relaunch
