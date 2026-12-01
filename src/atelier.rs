@@ -552,7 +552,7 @@ fn study_witness(ui: &mut egui::Ui, atelier: &FoundryOpticsAtelier) {
     heading(
         ui,
         "COMPLETE SYMBOL WITNESS",
-        "Medium is the primary reading gauge; Small remains an admission question. Every mark uses the selected topology and finish law.",
+        "Medium is the primary reading gauge. Every mark uses the selected topology and finish law. A struck-through gauge is one the mark refuses, shown here only to be judged.",
     );
     let candidate = optics_atlas::CELLS[atelier.candidate_index()];
     let treatment = atelier.treatment(atelier.topology, atelier.soot_width, atelier.soot_srgb);
@@ -580,10 +580,7 @@ fn study_witness(ui: &mut egui::Ui, atelier: &FoundryOpticsAtelier) {
         .stroke(Stroke::new(1.0_f32, chrome::EDGE))
         .inner_margin(10)
         .show(ui, |ui| {
-            let _title = ui.label(chrome::eyebrow("SMALL-GAUGE ADMISSION"));
-            let _body = ui.label(chrome::muted(
-                "Settings, save, rename, delete, and other fine dies must earn Small individually. This witness exposes failure; it does not grant admission.",
-            ));
+            admission(ui);
         });
 }
 
@@ -609,6 +606,9 @@ fn study_symbol_row(
                 .inner_margin(4)
                 .show(ui, |ui| {
                     let response = study_monoglyph(ui, symbol, size, candidate, finish, treatment);
+                    if size < symbol.least_gauge() {
+                        strike_refused(ui, response.rect);
+                    }
                     let _hover = response.on_hover_text(format!(
                         "{} · {} · {} · {}",
                         symbol.name(),
@@ -764,7 +764,7 @@ fn production_witness(ui: &mut egui::Ui) {
     heading(
         ui,
         "COMPLETE SYMBOL WITNESS",
-        "Every cell is a live production Monoglyph. Medium is the primary reading gauge; small is an admission question, never an automatic entitlement.",
+        "Every cell is a live production Monoglyph. Medium is the primary reading gauge. A struck-through gauge is one the mark refuses: no Monoglyph can be forged there.",
     );
     let column_count = 3;
     let band = Symbol::ALL.len().div_ceil(column_count);
@@ -785,11 +785,33 @@ fn production_witness(ui: &mut egui::Ui) {
         .stroke(Stroke::new(1.0_f32, chrome::EDGE))
         .inner_margin(10)
         .show(ui, |ui| {
-            let _title = ui.label(chrome::eyebrow("SMALL-GAUGE ADMISSION"));
+            admission(ui);
             let _body = ui.label(chrome::muted(
                 "No minimum-size policy is encoded yet. Settings, save, rename, delete, and other fine dies must earn Small individually; authored gauge-specific cuts are admissible.",
             ));
         });
+}
+
+/// Strike a gauge its mark refuses.
+fn strike_refused(ui: &egui::Ui, rect: Rect) {
+    let _strike = ui.painter().line_segment(
+        [rect.left_bottom(), rect.right_top()],
+        Stroke::new(1.0_f32, chrome::MUTED),
+    );
+}
+
+/// The armory's compatibility matrix, said once beneath either witness.
+fn admission(ui: &mut egui::Ui) {
+    let refused = Symbol::ALL
+        .into_iter()
+        .filter(|symbol| symbol.least_gauge() > MechanismSize::Small)
+        .map(Symbol::name)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let _title = ui.label(chrome::eyebrow("GLYPH COMPATIBILITY"));
+    let _body = ui.label(chrome::muted(format!(
+        "Refused at Small: {refused}. Every mark is admitted at Medium and Large. A refused die carries strokes and counters finer than a device pixel at that gauge; recut it for Small and it may be admitted."
+    )));
 }
 
 fn gauge_header(ui: &mut egui::Ui) {
@@ -821,6 +843,12 @@ fn symbol_row(ui: &mut egui::Ui, symbol: Symbol) {
                 })
                 .inner_margin(4)
                 .show(ui, |ui| {
+                    if size < symbol.least_gauge() {
+                        let (rect, _refused) =
+                            ui.allocate_exact_size(Vec2::splat(size.side()), Sense::hover());
+                        strike_refused(ui, rect);
+                        return;
+                    }
                     let _button = Monoglyph::symbol(symbol)
                         .size(size)
                         .show(ui)

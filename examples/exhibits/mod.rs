@@ -298,7 +298,7 @@ impl Symbols {
     pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _title = ui.label(chrome::title("SYMBOLOGY ARMORY"));
         let _law = ui.label(chrome::muted(
-            "one semantic mark · one Unicode cut · one typographic die per mechanism gauge",
+            "one semantic mark · one Unicode cut · one typographic die per mechanism gauge · a gap is a gauge the mark refuses",
         ));
         ui.add_space(16.0);
 
@@ -317,6 +317,10 @@ impl Symbols {
                         egui::Label::new(chrome::eyebrow(if band == 0 { name } else { "" })),
                     );
                     for &symbol in symbols {
+                        if size < symbol.least_gauge() {
+                            let _refused = ui.allocate_space(egui::Vec2::splat(size.side()));
+                            continue;
+                        }
                         let button = Monoglyph::symbol(symbol)
                             .size(size)
                             .show(ui)
@@ -335,7 +339,7 @@ impl Symbols {
                 egui::Label::new(chrome::eyebrow("LATCH")),
             );
             for (index, size) in MechanismSize::ALL.into_iter().enumerate() {
-                let button = Monoglyph::symbol(Symbol::Visibility)
+                let button = Monoglyph::symbol(Symbol::Heart)
                     .size(size)
                     .show_latched(ui, &mut self.latches[index])
                     .on_hover_text(match size {

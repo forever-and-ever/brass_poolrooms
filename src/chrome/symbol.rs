@@ -2,7 +2,7 @@
 
 #![deny(missing_docs)]
 
-use super::MonoglyphFinish;
+use super::{MechanismSize, MonoglyphFinish};
 
 /// A common action mark admitted by the Poolrooms symbology armory.
 ///
@@ -114,6 +114,49 @@ impl Symbol {
         Self::Increment,
         Self::Decrement,
     ];
+
+    /// The smallest gauge this mark is cut for: the armory's compatibility
+    /// matrix, read as one least gauge a mark.
+    ///
+    /// | Least gauge | Marks |
+    /// |---|---|
+    /// | Small | every mark not named below |
+    /// | Medium | Copy, Delete, Duplicate, Lock, Paste, Rename, Save, Settings, Visibility |
+    ///
+    /// At one device pixel a point the Small crown leaves a mark about ten
+    /// pixels. The nine refused there carry strokes and counters finer than a
+    /// pixel, and stop being told apart. [`super::Monoglyph::size`] holds
+    /// every armory mark to this matrix.
+    pub const fn least_gauge(self) -> MechanismSize {
+        match self {
+            Self::Copy
+            | Self::Delete
+            | Self::Duplicate
+            | Self::Lock
+            | Self::Paste
+            | Self::Rename
+            | Self::Save
+            | Self::Settings
+            | Self::Visibility => MechanismSize::Medium,
+            Self::Add
+            | Self::ArrowDown
+            | Self::ArrowLeft
+            | Self::ArrowRight
+            | Self::ArrowUp
+            | Self::Collapse
+            | Self::Confirm
+            | Self::Decrement
+            | Self::Expand
+            | Self::Export
+            | Self::Heart
+            | Self::Help
+            | Self::Increment
+            | Self::Redo
+            | Self::Remove
+            | Self::Restore
+            | Self::Undo => MechanismSize::Small,
+        }
+    }
 
     /// Canonical Unicode scalar cut for this action.
     pub const fn glyph(self) -> char {

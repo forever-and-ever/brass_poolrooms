@@ -175,7 +175,19 @@ impl Monoglyph {
     }
 
     /// Select a build-time forged square footprint.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `size` lies below the [`Symbol::least_gauge`] of the armory
+    /// mark this monoglyph carries: its die is not cut that small. A raw
+    /// glyph from [`Monoglyph::new`] answers to its application alone.
     pub const fn size(mut self, size: MechanismSize) -> Self {
+        if let Some(symbol) = self.symbol {
+            assert!(
+                size.atlas_index() >= symbol.least_gauge().atlas_index(),
+                "this armory mark is not cut for so small a gauge; see Symbol::least_gauge"
+            );
+        }
         self.size = size;
         self
     }

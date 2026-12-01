@@ -224,6 +224,15 @@ case "$gallery" in
                 import -window "$window" "$out/foundry-optics-witness.png"
                 xdotool click --repeat 12 --delay 40 4
                 sleep 0.5
+                # The same witness in live production Monoglyphs.
+                xdotool mousemove --window "$window" 407 518
+                xdotool click 1
+                xdotool mousemove --window "$window" 660 620
+                xdotool click --repeat 4 --delay 40 5
+                sleep 1.5
+                import -window "$window" "$out/foundry-optics-production.png"
+                xdotool click --repeat 12 --delay 40 4
+                sleep 0.5
             fi
         done
         ;;
