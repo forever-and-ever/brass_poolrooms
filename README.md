@@ -179,6 +179,11 @@ refresh without a service restart. Use `scripts/swatch-atelier-service status`
 or `scripts/swatch-atelier-service uninstall` to inspect or remove both
 integration artifacts.
 
+In a browser whose WebGPU adapter is a CPU renderer such as `SwiftShader`, the
+atelier still opens, with every bench dry and the renderer named beneath its
+title: the dry benches stay fit for judgment, and the living water waits
+behind the Wet/Dry switch for a hardware adapter.
+
 ## Typography
 
 `chrome::install` owns the application type scale as well as the embedded font

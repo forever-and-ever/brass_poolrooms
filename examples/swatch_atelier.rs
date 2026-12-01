@@ -51,6 +51,7 @@ const TAB_LABELS: [&str; 9] = [
 struct SwatchAtelier {
     active_tab: usize,
     tab_wet: [bool; 9],
+    cpu_renderer: Option<String>,
     plates: PlatesTab,
     switchgear: SwitchgearTab,
     rotary: RotaryTab,
@@ -64,11 +65,19 @@ struct SwatchAtelier {
 
 impl Default for SwatchAtelier {
     fn default() -> Self {
+        let cpu_renderer = cpu_renderer();
         Self {
             active_tab: 0,
             // Interactive swatch bays start submerged in live Poolrooms water;
             // Optics & Font Raster default dry for unrefracted pixel judgment.
-            tab_wet: [true, true, true, true, true, true, false, false, true],
+            // The living water is a hardware workload: on a CPU renderer
+            // every bench opens dry.
+            tab_wet: if cpu_renderer.is_some() {
+                [false; 9]
+            } else {
+                [true, true, true, true, true, true, false, false, true]
+            },
+            cpu_renderer,
             plates: PlatesTab::default(),
             switchgear: SwitchgearTab::default(),
             rotary: RotaryTab::default(),
@@ -140,6 +149,16 @@ impl Exhibit for SwatchAtelier {
                         let _ = ui.label(chrome::muted(
                             "unified WGPU experimental forge · 3D brass_foundry geometry · live shallow-water physics · keys 1–9 switch benches",
                         ));
+                        if let Some(renderer) = &self.cpu_renderer {
+                            let _ = ui.label(
+                                TypeRole::Annotation
+                                    .text(format!(
+                                        "CPU RENDERER · {} · EVERY BENCH OPENS DRY · LIVING WATER WANTS A HARDWARE WEBGPU ADAPTER",
+                                        renderer.to_uppercase(),
+                                    ))
+                                    .color(chrome::HOT),
+                            );
+                        }
                     });
                     let _ = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let _ = compact_bat_toggle(
@@ -215,6 +234,22 @@ impl Exhibit for SwatchAtelier {
         // Subtle spacing guard so unused imports never happen even if refactored
         let _ = vec2(0.0, 0.0);
     }
+}
+
+/// The CPU renderer this page booted on, as its boot script judged the
+/// adapter. A native run is never judged: there a CPU renderer is the
+/// hermetic proof rig.
+fn cpu_renderer() -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let verdict = web_sys::window()?
+            .document()?
+            .document_element()?
+            .get_attribute("data-webgpu-software")?;
+        (verdict != "hardware").then_some(verdict)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    None
 }
 
 fn main() -> Result<()> {

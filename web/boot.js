@@ -37,7 +37,12 @@ try {
   const software = ["swiftshader", "llvmpipe", "lavapipe", "software", "cpu"]
     .find(marker => identity.includes(marker));
   root.dataset.webgpuAdapter = identity || "undisclosed";
-  if (software) {
+  root.dataset.webgpuSoftware = software ?? "hardware";
+  root.dataset.devicePixelRatio = String(window.devicePixelRatio);
+  // The living water is a hardware workload. A page that can stand drained
+  // declares data-cpu-renderer="dry" and reads the verdict above; every other
+  // page refuses a CPU renderer outright.
+  if (software && root.dataset.cpuRenderer !== "dry") {
     throw new Error(
       `WebGPU selected a software adapter (${identity}); enable ` +
       "chrome://flags/#enable-vulkan, relaunch Chromium, and verify " +
