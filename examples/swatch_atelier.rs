@@ -11,6 +11,7 @@ mod swatch_atelier {
     pub mod instruments;
     pub mod plates;
     pub mod rotary;
+    pub mod runners;
     pub mod switchgear;
     pub mod water_cursors;
 }
@@ -30,11 +31,12 @@ use swatch_atelier::{
     instruments::InstrumentsTab,
     plates::{PlatesTab, gang_switch_bar},
     rotary::RotaryTab,
+    runners::RunnersTab,
     switchgear::{SwitchgearTab, compact_bat_toggle},
     water_cursors::WaterCursorsTab,
 };
 
-const TAB_LABELS: [&str; 8] = [
+const TAB_LABELS: [&str; 9] = [
     "1 · PLATES & KEYS",
     "2 · SWITCHGEAR",
     "3 · ROTARY & STAGE",
@@ -43,11 +45,12 @@ const TAB_LABELS: [&str; 8] = [
     "6 · WATER & CURSORS",
     "7 · FOUNDRY OPTICS",
     "8 · FONT RASTER",
+    "9 · RUNNERS",
 ];
 
 struct SwatchAtelier {
     active_tab: usize,
-    tab_wet: [bool; 8],
+    tab_wet: [bool; 9],
     plates: PlatesTab,
     switchgear: SwitchgearTab,
     rotary: RotaryTab,
@@ -56,6 +59,7 @@ struct SwatchAtelier {
     water_cursors: WaterCursorsTab,
     foundry_optics: FoundryOpticsAtelier,
     font_raster: FontRasterTab,
+    runners: RunnersTab,
 }
 
 impl Default for SwatchAtelier {
@@ -64,7 +68,7 @@ impl Default for SwatchAtelier {
             active_tab: 0,
             // Interactive swatch bays start submerged in live Poolrooms water;
             // Optics & Font Raster default dry for unrefracted pixel judgment.
-            tab_wet: [true, true, true, true, true, true, false, false],
+            tab_wet: [true, true, true, true, true, true, false, false, true],
             plates: PlatesTab::default(),
             switchgear: SwitchgearTab::default(),
             rotary: RotaryTab::default(),
@@ -73,6 +77,7 @@ impl Default for SwatchAtelier {
             water_cursors: WaterCursorsTab::default(),
             foundry_optics: FoundryOpticsAtelier::default(),
             font_raster: FontRasterTab::default(),
+            runners: RunnersTab::default(),
         }
     }
 }
@@ -87,7 +92,7 @@ impl Exhibit for SwatchAtelier {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        // Number keys 1..=8 switch tabs when no text input holds keyboard focus.
+        // Number keys 1..=9 switch tabs when no text input holds keyboard focus.
         let text_focused = ui.ctx().egui_wants_keyboard_input();
         let prev_tab = self.active_tab;
         if !text_focused {
@@ -100,6 +105,7 @@ impl Exhibit for SwatchAtelier {
                 Key::Num6,
                 Key::Num7,
                 Key::Num8,
+                Key::Num9,
             ];
             ui.input(|i| {
                 if !i.modifiers.any() {
@@ -132,7 +138,7 @@ impl Exhibit for SwatchAtelier {
                     let _ = ui.vertical(|ui| {
                         let _ = ui.label(chrome::title("POOLROOMS SWATCH ATELIER"));
                         let _ = ui.label(chrome::muted(
-                            "unified WGPU experimental forge · 3D brass_foundry geometry · live shallow-water physics · keys 1–8 switch benches",
+                            "unified WGPU experimental forge · 3D brass_foundry geometry · live shallow-water physics · keys 1–9 switch benches",
                         ));
                     });
                     let _ = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -196,10 +202,11 @@ impl Exhibit for SwatchAtelier {
                             4 => self.alloys.show(ui, water),
                             5 => self.water_cursors.show(ui, water),
                             6 => self.foundry_optics.show(ui),
-                            _ => {
+                            7 => {
                                 let wet_slot = &mut self.tab_wet[7];
                                 self.font_raster.show(ui, water, wet_slot);
                             }
+                            _ => self.runners.show(ui, water),
                         }
                         ui.add_space(28.0);
                     });

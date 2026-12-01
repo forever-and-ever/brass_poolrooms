@@ -128,7 +128,7 @@ cargo run --features foundry-atelier --example swatch_atelier
 
 The feature-gated **Poolrooms Swatch Atelier** (`examples/swatch_atelier.rs`) is the
 unified standing experimental WGPU judgment surface. One physical
-interlocked-gang-switch tab bar (or keys `1`–`8`) switches across eight benches
+interlocked-gang-switch tab bar (or keys `1`–`9`) switches across nine benches
 rendered through the production Rust/egui/WGPU stack alongside a live top-bar
 bat-handle Wet/Dry switch:
 
@@ -155,6 +155,12 @@ bat-handle Wet/Dry switch:
    S/M/L symbol-gauge judgment bench.
 8. **Font Raster**: the complete Computer Modern / Courier lineage, hinting,
    fractional-phase, coverage-transfer, and tooltip-optics witness.
+9. **Runners**: one-of-n selection as a slide-rule runner, a bronze-framed
+   sapphire window hauled over an engraved bed. One equation of motion (a
+   sprung hitch behind a bounded drive, a ball detent, water drag, and three
+   kinds of stop), exact Snell-law bending through the crystal's rim facets,
+   and swept-solid wakes, across rack and dial-cord drives, lamplit and bone
+   beds, a vertical ladder, a hatched "none" siding, and a Lockout Grille.
 
 Run the native authority with
 `cargo run --features foundry-atelier --example swatch_atelier`, or serve its

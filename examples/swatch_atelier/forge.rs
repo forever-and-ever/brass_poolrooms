@@ -47,6 +47,10 @@ pub enum Material {
     JewelGlass { tint: [f32; 3], glow: f32 },
     /// Matte rough enamel paint with deterministic grain.
     RoughEnamel { albedo: [f32; 3], seed: u32 },
+    /// Clear optical crystal seated at height `seat`: Beer-Lambert body tint
+    /// by its local thickness, and the key light mirrored at fraction
+    /// `mirror` from whichever faces return it to the eye.
+    Crystal { seat: f32, mirror: f32 },
     /// Optical black interior cavity.
     Abyss,
 }
@@ -63,6 +67,7 @@ impl Material {
             Self::Pewter(exposure) => shade_pewter(vertex, exposure),
             Self::JewelGlass { tint, glow } => shade_jewel_glass(vertex, tint, glow),
             Self::RoughEnamel { albedo, seed } => shade_rough_enamel(vertex, albedo, seed),
+            Self::Crystal { seat, mirror } => shade_crystal(vertex, seat, mirror),
             Self::Abyss => [3, 3, 4, 255],
         }
     }
@@ -199,6 +204,29 @@ fn shade_rough_enamel(vertex: Vertex, albedo: [f32; 3], seed: u32) -> [u8; 4] {
         clamp_u8(albedo[1] * shade),
         clamp_u8(albedo[2] * shade),
         255,
+    ]
+}
+
+/// Absorption per point of crystal traversed, and the exposure of the key
+/// light's mirror image; the eye's response to it saturates.
+const CRYSTAL_ABSORPTION: f32 = 0.016;
+const KEY_BRILLIANCE: f32 = 13.0;
+
+fn shade_crystal(vertex: Vertex, seat: f32, mirror: f32) -> [u8; 4] {
+    let (_, ndh, _) = light_terms(vertex.normal);
+    let body = 1.0 - (-CRYSTAL_ABSORPTION * (vertex.position.z - seat).max(0.0)).exp();
+    let sheen = 1.0 - (-KEY_BRILLIANCE * mirror * ndh.powf(MIRROR_SHINE)).exp();
+    let veil = sheen + body * (1.0 - sheen);
+    let rgb = lerp3(
+        [170.0, 214.0, 212.0],
+        [255.0, 250.0, 238.0],
+        sheen / veil.max(1e-4),
+    );
+    [
+        clamp_u8(rgb[0]),
+        clamp_u8(rgb[1]),
+        clamp_u8(rgb[2]),
+        clamp_u8(veil * 255.0),
     ]
 }
 

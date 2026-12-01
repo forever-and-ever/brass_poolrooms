@@ -208,8 +208,8 @@ case "$gallery" in
         xdotool mouseup 4
         ;;
     swatch_atelier)
-        # Switch through key experimental swatch tabs via keyboard shortcuts 2..=8
-        for pair in "2:switchgear" "3:rotary" "4:instruments" "5:alloys" "6:water-cursors" "7:foundry-optics" "8:font-raster"; do
+        # Switch through key experimental swatch tabs via keyboard shortcuts 2..=9
+        for pair in "2:switchgear" "3:rotary" "4:instruments" "5:alloys" "6:water-cursors" "7:foundry-optics" "8:font-raster" "9:runners"; do
             key=${pair%%:*}
             name=${pair#*:}
             xdotool key --window "$window" "$key"
