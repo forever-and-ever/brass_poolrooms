@@ -13,8 +13,8 @@ use std::{
 };
 
 use brass_foundry::{
-    HALF_Y, HALF_Z, LIGHT_Y, LIGHT_Z, METAL_SHINE, MIRROR_SHINE, Model, Vec3, Vertex, compile_with,
-    darkened_lit, lit, polished_lit, shadow,
+    HALF_Y, HALF_Z, LIGHT_Y, LIGHT_Z, METAL_SHINE, MIRROR_SHINE, Model, Pixel, Vec3, Vertex,
+    compile_with, darkened_lit, lit, polished_lit, shadow,
 };
 use brass_poolrooms::{
     chrome::{self, TypeRole},
@@ -244,9 +244,73 @@ pub enum Forging {
     Shadow { receiver: f32, alpha: u8 },
 }
 
-/// One forging: projected, shaded, and ready to lay at any origin and scale.
+/// One vertex of a forging: where it stands, the direction its feather
+/// flares in (none for a vertex of the solid), and its colour.
+#[derive(Clone, Copy)]
+struct Struck {
+    offset: Vec2,
+    flare: Vec2,
+    color: Color32,
+}
+
+/// One side of a facet, keyed by the pair of points it joins.
+#[derive(Clone, Copy)]
+struct Side {
+    span: [u64; 2],
+    facet: usize,
+    from: u32,
+    to: u32,
+    apex: u32,
+}
+
+/// The sides of a forged mesh that need a feather, in painter order.
+///
+/// A raw triangle mesh is rasterized at one sample per pixel, so every side
+/// across which the colour breaks is a staircase: a silhouette, or a crease
+/// between facets shaded apart. Such a side belongs to the last-painted facet
+/// meeting there. A side another facet shares, colours and all, lies within
+/// one smooth surface and needs none.
+fn feathered_sides(pixels: &[Pixel], indices: &[u32]) -> Vec<Side> {
+    let point = |index: u32| {
+        let [x, y] = pixels[index as usize].position;
+        u64::from((x + 0.0).to_bits()) << 32 | u64::from((y + 0.0).to_bits())
+    };
+    let mut sides = Vec::with_capacity(indices.len());
+    for (facet, corners) in indices.as_chunks::<3>().0.iter().enumerate() {
+        for turn in 0..3 {
+            let [from, to, apex] = [0, 1, 2].map(|step| corners[(turn + step) % 3]);
+            let (a, b) = (point(from), point(to));
+            if a != b {
+                sides.push(Side {
+                    span: [a.min(b), a.max(b)],
+                    facet,
+                    from,
+                    to,
+                    apex,
+                });
+            }
+        }
+    }
+    sides.sort_unstable_by_key(|side| (side.span, side.facet));
+    let mut feathered = sides
+        .chunk_by(|a, b| a.span == b.span)
+        .filter_map(|meeting| {
+            let (last, earlier) = meeting.split_last()?;
+            let continued = earlier.iter().any(|side| {
+                [side.from, side.to] == [last.to, last.from]
+                    || [side.from, side.to] == [last.from, last.to]
+            });
+            (!continued).then_some(*last)
+        })
+        .collect::<Vec<_>>();
+    feathered.sort_unstable_by_key(|side| side.facet);
+    feathered
+}
+
+/// One forging: projected, shaded, feathered, and ready to lay at any origin
+/// and scale.
 pub struct Forged {
-    vertices: Vec<(Vec2, Color32)>,
+    vertices: Vec<Struck>,
     indices: Vec<u32>,
 }
 
@@ -256,29 +320,81 @@ impl Forged {
             Forging::Lit(material) => compile_with(model, |vertex| material.shade(vertex)),
             Forging::Shadow { receiver, alpha } => shadow(model, receiver, alpha),
         };
-        Self {
-            vertices: mesh
-                .vertices()
-                .iter()
-                .map(|pixel| {
-                    let [x, y] = pixel.position;
-                    let [r, g, b, a] = pixel.color;
-                    (vec2(x, y), Color32::from_rgba_unmultiplied(r, g, b, a))
-                })
-                .collect(),
-            indices: mesh.indices().to_vec(),
+        let mut vertices = mesh
+            .vertices()
+            .iter()
+            .map(|pixel| {
+                let [x, y] = pixel.position;
+                let [r, g, b, a] = pixel.color;
+                Struck {
+                    offset: vec2(x, y),
+                    flare: Vec2::ZERO,
+                    color: Color32::from_rgba_unmultiplied(r, g, b, a),
+                }
+            })
+            .collect::<Vec<_>>();
+        let feathered = feathered_sides(mesh.vertices(), mesh.indices());
+        let mut indices = Vec::with_capacity(mesh.indices().len() + feathered.len() * 6);
+        let mut feathered = feathered.into_iter().peekable();
+        for (facet, corners) in mesh.indices().as_chunks::<3>().0.iter().enumerate() {
+            indices.extend_from_slice(corners);
+            // A feather follows its facet, so nearer facets still cover it.
+            while let Some(side) = feathered.next_if(|side| side.facet == facet) {
+                let [from, to, apex] =
+                    [side.from, side.to, side.apex].map(|index| vertices[index as usize]);
+                let along = to.offset - from.offset;
+                let across = vec2(along.y, -along.x).normalized();
+                let flare = if across.dot(apex.offset - from.offset) > 0.0 {
+                    -across
+                } else {
+                    across
+                };
+                let rim = vertices.len() as u32;
+                vertices.extend([from, to].map(|foot| Struck {
+                    flare,
+                    color: Color32::TRANSPARENT,
+                    ..foot
+                }));
+                indices.extend([side.from, side.to, rim + 1, side.from, rim + 1, rim]);
+            }
         }
+        Self { vertices, indices }
     }
 
-    /// Lay this forging into `mesh` at `origin`, magnified by `scale`.
-    pub fn lay(&self, mesh: &mut egui::Mesh, origin: Pos2, scale: f32) {
-        let base = mesh.vertices.len() as u32;
-        mesh.vertices.reserve(self.vertices.len());
-        for &(offset, color) in &self.vertices {
-            mesh.colored_vertex(origin + offset * scale, color);
+    /// Lay this forging onto `laid` at `origin`, magnified by `scale`.
+    pub fn lay(&self, laid: &mut Laid, origin: Pos2, scale: f32) {
+        let base = laid.mesh.vertices.len() as u32;
+        laid.mesh.vertices.reserve(self.vertices.len());
+        laid.flares.reserve(self.vertices.len());
+        for struck in &self.vertices {
+            laid.mesh
+                .colored_vertex(origin + struck.offset * scale, struck.color);
+            laid.flares.push(struck.flare);
         }
-        mesh.indices
+        laid.mesh
+            .indices
             .extend(self.indices.iter().map(|index| base + index));
+    }
+}
+
+/// Forgings laid for one draw: a mesh and, for each of its vertices, the
+/// direction its feather flares in.
+#[derive(Default)]
+pub struct Laid {
+    mesh: egui::Mesh,
+    flares: Vec<Vec2>,
+}
+
+impl Laid {
+    /// Everything laid as one shape, each feather flared one physical pixel:
+    /// the coverage ramp egui's tessellator gives its own shapes, and which a
+    /// raw mesh must bring for itself.
+    pub fn shape(mut self, pixels_per_point: f32) -> Shape {
+        let feather = 1.0 / pixels_per_point;
+        for (vertex, flare) in self.mesh.vertices.iter_mut().zip(&self.flares) {
+            vertex.pos += *flare * feather;
+        }
+        Shape::mesh(self.mesh)
     }
 }
 
@@ -362,23 +478,19 @@ fn brand(model: &Model) -> [u64; 2] {
 pub struct ForgeBatch {
     origin: Pos2,
     scale: f32,
-    mesh: egui::Mesh,
+    laid: Laid,
 }
 
 impl ForgeBatch {
     pub fn new(origin: Pos2) -> Self {
-        Self {
-            origin,
-            scale: 1.0,
-            mesh: egui::Mesh::default(),
-        }
+        Self::with_scale(origin, 1.0)
     }
 
     pub fn with_scale(origin: Pos2, scale: f32) -> Self {
         Self {
             origin,
             scale,
-            mesh: egui::Mesh::default(),
+            laid: Laid::default(),
         }
     }
 
@@ -387,16 +499,16 @@ impl ForgeBatch {
             receiver: receiver_z,
             alpha,
         };
-        forged(model, shadow).lay(&mut self.mesh, self.origin, self.scale);
+        forged(model, shadow).lay(&mut self.laid, self.origin, self.scale);
     }
 
     pub fn forge(&mut self, model: &Model, material: Material) {
-        forged(model, Forging::Lit(material)).lay(&mut self.mesh, self.origin, self.scale);
+        forged(model, Forging::Lit(material)).lay(&mut self.laid, self.origin, self.scale);
     }
 
     pub fn paint(self, painter: &Painter) {
-        if !self.mesh.indices.is_empty() {
-            let _ = painter.add(Shape::mesh(self.mesh));
+        if !self.laid.mesh.indices.is_empty() {
+            let _ = painter.add(self.laid.shape(painter.pixels_per_point()));
         }
     }
 }

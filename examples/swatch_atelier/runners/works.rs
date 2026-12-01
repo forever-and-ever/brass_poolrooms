@@ -6,10 +6,10 @@
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use brass_foundry::{EYE_Z, LIGHT_Y, LIGHT_Z, Model, Vec3, Vertex};
-use brass_poolrooms::egui::{self, Pos2, Rect, Shape, Vec2, vec2};
+use brass_poolrooms::egui::{Pos2, Rect, Shape, Vec2, vec2};
 
 use crate::swatch_atelier::forge::{
-    Forged, Forging, Material, cylinder_segment, cylinder_z, forged,
+    Forged, Forging, Laid, Material, cylinder_segment, cylinder_z, forged,
 };
 
 /// A rail is translation-invariant, so its camera is a line rather than a
@@ -21,7 +21,7 @@ pub struct Bench {
     datum: Pos2,
     scale: f32,
     ladder: bool,
-    mesh: egui::Mesh,
+    laid: Laid,
 }
 
 impl Bench {
@@ -32,7 +32,7 @@ impl Bench {
             datum,
             scale,
             ladder,
-            mesh: egui::Mesh::default(),
+            laid: Laid::default(),
         }
     }
 
@@ -80,7 +80,7 @@ impl Bench {
 
     fn stamp(&mut self, station: f32, forged: &Forged) {
         let origin = self.datum + self.swing(station, 0.0);
-        forged.lay(&mut self.mesh, origin, self.scale);
+        forged.lay(&mut self.laid, origin, self.scale);
     }
 
     /// Forge a die standing at `station` along the rail.
@@ -132,8 +132,8 @@ impl Bench {
     }
 
     /// Surrender everything forged so far as one shape.
-    pub fn shape(&mut self) -> Shape {
-        Shape::mesh(std::mem::take(&mut self.mesh))
+    pub fn shape(&mut self, pixels_per_point: f32) -> Shape {
+        std::mem::take(&mut self.laid).shape(pixels_per_point)
     }
 }
 

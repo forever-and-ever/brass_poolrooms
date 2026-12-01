@@ -176,7 +176,7 @@ impl Works<'_> {
         if fitted {
             self.cover(&mut low);
         }
-        let _ = painter.add(low.shape());
+        let _ = painter.add(low.shape(painter.pixels_per_point()));
 
         // Everything on the engraved bed lies in the assembly plane, so the
         // crystal can show it again, displaced, through each rim facet.
@@ -186,14 +186,14 @@ impl Works<'_> {
         let mut top = self.bench.fresh();
         let facets = self.runner(&mut top, &mut cast);
         let mut scene = self.bed(inscriptions);
-        scene.push(cast.shape());
+        scene.push(cast.shape(painter.pixels_per_point()));
         let floor = self.bench.rect(
             Vec3::new(gauge.ends[0], -gauge.bed, 0.0),
             Vec3::new(gauge.ends[1], gauge.bed, 0.0),
         );
         let bed = painter.with_clip_rect(floor);
         bed.extend(scene.iter().cloned());
-        let _ = painter.add(high.shape());
+        let _ = painter.add(high.shape(painter.pixels_per_point()));
         let station = Vec3::new(self.carriage.place, 0.0, 0.0);
         for facet in facets {
             let Some([along, across]) = self.lens.shift(facet.centre, facet.normal) else {
@@ -212,7 +212,7 @@ impl Works<'_> {
         if locked {
             self.grille(&mut top);
         }
-        let _ = painter.add(top.shape());
+        let _ = painter.add(top.shape(painter.pixels_per_point()));
     }
 
     /// The bedplate, pierced by the drive trench.
