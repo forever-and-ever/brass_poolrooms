@@ -897,7 +897,7 @@ impl Surface {
                 }
             })
             .collect();
-        let radiating = self.wetness != Wetness::Dry && !self.radiator_seeds.is_empty();
+        let radiating = !self.radiator_seeds.is_empty();
         let mut tension_seeds = crate::tide::take(ctx);
         tension_seeds.append(&mut self.radiator_seeds);
         let (tensions, quiver_changed) = take_tensions(
@@ -919,7 +919,8 @@ impl Surface {
         if !water_wake {
             self.water_until = None;
         }
-        let repaint = radiating || water_wake || quiver_wake;
+        // A dry surface shows no water: its wakes run out unseen.
+        let repaint = self.wetness != Wetness::Dry && (radiating || water_wake || quiver_wake);
         if repaint {
             ctx.request_repaint();
         }
