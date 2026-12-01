@@ -4,6 +4,8 @@ use std::{env, error::Error, io, path::PathBuf};
 mod foundry_atlas;
 #[path = "src/chrome/foundry/law.rs"]
 mod foundry_law;
+#[path = "src/chrome/foundry/optics.rs"]
+mod foundry_optics;
 #[path = "build/optics_atlas.rs"]
 mod optics_atlas;
 
@@ -28,6 +30,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-changed=build/foundry_atlas.rs");
     println!("cargo::rerun-if-changed=build/optics_atlas.rs");
     println!("cargo::rerun-if-changed=src/chrome/foundry/law.rs");
+    println!("cargo::rerun-if-changed=src/chrome/foundry/optics.rs");
     let output = PathBuf::from(env::var("OUT_DIR")?);
     foundry_atlas::bake(
         &output.join("checkbox_atlas.rs"),

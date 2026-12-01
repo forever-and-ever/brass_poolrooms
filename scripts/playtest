@@ -215,6 +215,16 @@ case "$gallery" in
             xdotool key --window "$window" "$key"
             sleep 0.35
             import -window "$window" "$out/$name.png"
+            if [ "$name" = foundry-optics ]; then
+                # The symbol witness lies below the register; strike it, then
+                # return the shared scroll to the top for the benches after.
+                xdotool mousemove --window "$window" 660 620
+                xdotool click --repeat 9 --delay 40 5
+                sleep 2.5
+                import -window "$window" "$out/foundry-optics-witness.png"
+                xdotool click --repeat 12 --delay 40 4
+                sleep 0.5
+            fi
         done
         ;;
     widget_gallery)

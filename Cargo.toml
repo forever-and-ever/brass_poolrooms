@@ -85,7 +85,7 @@ version = "0.16.3"
 
 [features]
 default = ["water"]
-foundry-atelier = []
+foundry-atelier = ["dep:ttf-parser"]
 instrumentation = []
 glyph-audit = ["dep:proc-macro2", "dep:syn", "dep:ttf-parser"]
 serde = ["dep:serde"]

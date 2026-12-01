@@ -10,6 +10,8 @@ use egui::{Color32, Galley, Mesh, Pos2, Rect, Shape, Stroke, Vec2, epaint::Verte
 
 use super::mechanism::CouplingPort;
 pub(super) mod law;
+#[cfg(feature = "foundry-atelier")]
+pub(super) mod optics;
 
 pub(crate) use law::RIM_WIDTH;
 use law::*;
@@ -35,8 +37,13 @@ impl SootKeyline {
         }
     }
 
-    const fn width_pixels(self) -> f32 {
+    pub(crate) const fn width_pixels(self) -> f32 {
         self.eighth_pixels as f32 / 8.0
+    }
+
+    #[cfg(feature = "foundry-atelier")]
+    pub(crate) const fn srgb(self) -> u8 {
+        self.srgb
     }
 
     const fn color(self) -> Color32 {
@@ -103,10 +110,14 @@ impl DieTopology {
             Self::Keyline => "full soot perimeter · no relief",
             Self::FlatBottom => "steep bronze wall · sooted floor toe",
             Self::ShadowWall => "soot confined to the key-occluded wall",
-            Self::Radiused => "graduated bowl wall · soft toe occlusion",
-            Self::Hybrid => "bright V-cut · painted flat floor",
+            Self::Radiused => "mark sunk by a proportional punch · oxide lodged in the recess",
+            Self::Hybrid => {
+                "bare and void marks sunk · enamels screened into a field round a proud mark"
+            }
             Self::Inlay => "near-flush fill · narrow contact occlusion",
-            Self::Raised => "positive relief · sooted die shoulder",
+            Self::Raised => {
+                "mark left proud in a punched field · rough floor takes oxide or screen"
+            }
             Self::Washed => "radiused strike · broken oxide deposition",
         }
     }
@@ -127,6 +138,8 @@ pub(crate) struct StudyEtch {
     pub(crate) topology: DieTopology,
     pub(crate) palette: StudyEtchPalette,
     pub(crate) keyline: SootKeyline,
+    /// The brass the mark is struck into.
+    pub(crate) stock: optics::Candidate,
 }
 
 #[cfg(feature = "foundry-atelier")]
@@ -136,11 +149,13 @@ impl StudyEtch {
         palette: StudyEtchPalette,
         eighth_pixels: u8,
         srgb: u8,
+        stock: optics::Candidate,
     ) -> Self {
         Self {
             topology,
             palette,
             keyline: SootKeyline::new(eighth_pixels, srgb),
+            stock,
         }
     }
 }
@@ -162,8 +177,8 @@ const PLAQUE_ETCH_DEPTH: f32 = 0.96;
 const PLAQUE_ETCH_BEVEL_RUN: f32 = 0.42;
 const FLAT_CUT_BEVEL_RUN: f32 = 0.42;
 const PAINT_GRAIN_PITCH: f32 = 1.6;
-const DANGER_PAINT: Color32 = Color32::from_rgb(212, 74, 40);
-const LOVE_PAINT: Color32 = Color32::from_rgb(191, 61, 105);
+pub(super) const DANGER_PAINT: Color32 = Color32::from_rgb(212, 74, 40);
+pub(super) const LOVE_PAINT: Color32 = Color32::from_rgb(191, 61, 105);
 const _: () =
     assert!(PLAQUE_ETCH_DEPTH < PLAQUE_RISE && PLAQUE_ETCH_DEPTH / PLAQUE_ETCH_BEVEL_RUN > 2.0);
 const COUPLING_TIE_DIAMETER: f32 = 1.55;
@@ -381,14 +396,21 @@ pub(crate) fn study_etch(
     }
 
     let wall = match treatment.topology {
-        DieTopology::Production | DieTopology::Keyline | DieTopology::Inlay => 0.0,
-        DieTopology::FlatBottom | DieTopology::ShadowWall | DieTopology::Hybrid => 0.62,
-        DieTopology::Radiused | DieTopology::Washed => 0.78,
-        DieTopology::Raised => 0.54,
+        DieTopology::Production
+        | DieTopology::Keyline
+        | DieTopology::Inlay
+        | DieTopology::Radiused
+        | DieTopology::Hybrid
+        | DieTopology::Raised => 0.0,
+        DieTopology::FlatBottom | DieTopology::ShadowWall => 0.62,
+        DieTopology::Washed => 0.78,
     } * pixel;
 
     match treatment.topology {
         DieTopology::Production => unreachable!("production returns before prototype dispatch"),
+        DieTopology::Radiused | DieTopology::Hybrid | DieTopology::Raised => {
+            unreachable!("struck as relief before any stencil is laid")
+        }
         DieTopology::Keyline => {
             paint_soot_keyline(&incision, pos, &galley, treatment.keyline);
             paint_study_floor(&incision, pos, galley, floor, treatment.palette.surface);
@@ -425,58 +447,8 @@ pub(crate) fn study_etch(
             );
             paint_study_floor(&incision, pos, galley, floor, treatment.palette.surface);
         }
-        DieTopology::Radiused => {
-            paint_radiused_wall(&incision, pos, &galley, wall, treatment.palette);
-            paint_soot_keyline(&incision, pos, &galley, treatment.keyline.scaled(1, 2));
-            paint_study_floor(&incision, pos, galley, floor, treatment.palette.flank);
-        }
-        DieTopology::Hybrid => {
-            if matches!(floor, StudyFloor::Bright) {
-                incision.galley_with_override_text_color(
-                    pos + Vec2::new(0.0, treatment.keyline.width_pixels() * pixel),
-                    galley.clone(),
-                    treatment.keyline.color(),
-                );
-                incision.galley_with_override_text_color(
-                    pos + Vec2::new(0.0, wall),
-                    galley.clone(),
-                    treatment.palette.key_wall,
-                );
-            } else {
-                incision.galley_with_override_text_color(
-                    pos - Vec2::new(0.0, wall * 0.22),
-                    galley.clone(),
-                    treatment.palette.lee_wall,
-                );
-                incision.galley_with_override_text_color(
-                    pos + Vec2::new(0.0, wall * 0.74),
-                    galley.clone(),
-                    treatment.palette.key_wall,
-                );
-                paint_soot_keyline(&incision, pos, &galley, treatment.keyline.scaled(2, 3));
-            }
-            paint_study_floor(&incision, pos, galley, floor, treatment.palette.flank);
-        }
         DieTopology::Inlay => {
             paint_soot_keyline(&incision, pos, &galley, treatment.keyline.scaled(1, 3));
-            paint_study_floor(&incision, pos, galley, floor, treatment.palette.flank);
-        }
-        DieTopology::Raised => {
-            incision.galley_with_override_text_color(
-                pos + Vec2::new(0.0, treatment.keyline.width_pixels() * pixel),
-                galley.clone(),
-                treatment.keyline.color(),
-            );
-            incision.galley_with_override_text_color(
-                pos + Vec2::new(0.0, wall),
-                galley.clone(),
-                treatment.palette.lee_wall,
-            );
-            incision.galley_with_override_text_color(
-                pos - Vec2::new(0.0, wall * 0.82),
-                galley.clone(),
-                treatment.palette.key_wall,
-            );
             paint_study_floor(&incision, pos, galley, floor, treatment.palette.flank);
         }
         DieTopology::Washed => {

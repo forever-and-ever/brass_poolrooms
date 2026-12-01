@@ -231,7 +231,7 @@ impl Default for FoundryOpticsAtelier {
             charge: BrassCharge::Yellow,
             tool_mark: ToolMark::Isotropic,
             room: LightRoom::Overhead,
-            topology: DieTopology::ShadowWall,
+            topology: DieTopology::Hybrid,
             finish: FinishLaw::Semantic,
             soot_width: 8,
             soot_srgb: 10,
@@ -436,6 +436,11 @@ impl FoundryOpticsAtelier {
             },
             soot_width,
             soot_srgb,
+            chrome::optics_candidate(
+                self.charge.atlas_index(),
+                self.tool_mark.atlas_index(),
+                self.room.atlas_index(),
+            ),
         )
     }
 }
@@ -1026,6 +1031,11 @@ fn working_mandate(ui: &mut egui::Ui) {
         ui,
         "WORKING HYPOTHESIS",
         "Directional die relief and a yellower linear-light brass response are the current research vector, not a production decision.",
+    );
+    mandate(
+        ui,
+        "STRUCK RELIEF",
+        "A mark is a punched surface resolved from samples at device resolution, not a stack of offset stencils. The punch is ground down in proportion to the stroke, so a fine mark keeps its floor. Oxide lodges where a buffing wheel cannot reach, so a fine mark reads black and a broad floor shows its grain. An enamel is screened into a field round a proud mark: colour needs area.",
     );
     mandate(
         ui,

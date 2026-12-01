@@ -39,6 +39,8 @@ mod monoglyph;
 mod number_input;
 mod plunger;
 mod rail;
+#[cfg(feature = "foundry-atelier")]
+mod relief;
 mod screw_scroll;
 mod section;
 mod sort_toggle;
@@ -82,6 +84,20 @@ pub use wheel::take_control_wheel;
 pub(crate) use foundry::{DieTopology, StudyEtch, StudyEtchPalette};
 #[cfg(feature = "foundry-atelier")]
 pub(crate) use monoglyph::paint_study_etch;
+
+/// The brass candidate the optics atlas bakes for these registers.
+#[cfg(feature = "foundry-atelier")]
+pub(crate) fn optics_candidate(
+    charge: usize,
+    grain: usize,
+    room: usize,
+) -> foundry::optics::Candidate {
+    foundry::optics::Candidate {
+        charge: foundry::optics::CHARGES[charge],
+        grain: foundry::optics::GRAINS[grain],
+        room: foundry::optics::ROOMS[room],
+    }
+}
 
 const TYPEFACE: &[u8] = include_bytes!("../assets/fonts/poolrooms/PoolroomsTypewriter-Light.otf");
 

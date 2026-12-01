@@ -152,7 +152,10 @@ bat-handle Wet/Dry switch:
    `EmptyDrain` controls, live `Chemistry` tuning, a caustic floor study, and
    the forged 3D cursor armory.
 7. **Foundry Optics**: the complete material, lighting, soot, die-topology, and
-   S/M/L symbol-gauge judgment bench.
+   S/M/L symbol-gauge judgment bench. Its radiused, raised and hybrid dies are
+   struck as relief: each mark is a punched surface resolved from samples at
+   device resolution, lit, shadowed and soiled, and an enamel is screened into
+   a field round a proud mark.
 8. **Font Raster**: the complete Computer Modern / Courier lineage, hinting,
    fractional-phase, coverage-transfer, and tooltip-optics witness.
 9. **Runners**: one-of-n selection as a slide-rule runner, a bronze-framed
