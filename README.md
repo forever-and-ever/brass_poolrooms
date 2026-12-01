@@ -278,7 +278,9 @@ The installer builds once, adds one integration artifact at
 to `~/.config/systemd/user`), and enables it for the user session; the bundle
 remains rebuildable Cargo target output. The server reads that output in place:
 every later `scripts/web-gallery build` or `./check.py check` is visible on the
-next browser refresh without restarting the service. Unlike the interactive
+next browser refresh without restarting the service. Because that output is
+scratch, the server also outlives its pruning: it answers 503 with the build
+command until a bundle lands again. Unlike the interactive
 server, a fixed-port collision fails loudly instead of silently changing the
 URL. Inspect or remove it with `scripts/gallery-service status` and
 `scripts/gallery-service uninstall`.
