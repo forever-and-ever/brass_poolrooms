@@ -10,6 +10,7 @@ brass_poolrooms: Brass Poolrooms low-level visual language and water physics; in
 - Widget gallery may publish one Foundry `demonstration` archive for `eternalist.moe/demos/`; product evidence, not another product or host-support claim
 - Authored widgets: miniature mechanisms submerged with the water; geometry, constraints, inertia, contact, displacement from one physical model
 - Hidden machinery may be omitted, material response compressed; visible motion never contradicts its mechanism; no reskinned stock controls in menagerie
+- Mechanism shows only its fringes: working parts on edge or under cover; never a gear train or linkage laid flat in x-y to be read; that reads as steampunk
 - One foundry for all hardware: screen x-y assembly plane, +y down-screen, viewer on +z; key light fixed 60° above top horizon, L=(0, −½, √3/2)
 - Bronze palette, specular law, cylindrical stock, stamped facets, black recesses, machined rim gauges: shared parts, never widget-local copies
 - Fixed-camera 3D interface, not shaded 2D: every visible 3D part is coherent geometry in common x-y-z space with meaningful normals

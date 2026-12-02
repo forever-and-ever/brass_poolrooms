@@ -35,13 +35,12 @@ const CLEAR: f32 = 0.75;
 /// Knob angle gathered before one wake is sent to the water.
 const SWIRL: f32 = 0.1;
 
-/// Radii from the spindle: its cap, the knob's flute crests, the hitch
-/// window's centre line, the nose's root and tip, the buffers' common axis,
+/// Radii from the spindle: its cap, the knob's flute crests, the nose's
+/// root and tip, the buffers' common axis,
 /// the detent ring's lands and rim, the pilot jewels, the escutcheon's face,
 /// and the circle every plaque keeps clear of.
 const CAP: f32 = 4.4;
 const KNOB: f32 = 16.0;
-const HITCH: f32 = 10.4;
 const NOSE: [f32; 2] = [14.2, 20.8];
 const STOP: f32 = 18.9;
 const LAND: f32 = 23.2;
@@ -57,9 +56,7 @@ const LAMP: [f32; 3] = [255.0, 186.0, 104.0];
 const UNLIT: f32 = 0.26;
 /// Half-width of the nose at its root and at its tip.
 const FLANK: [f32; 2] = [3.0, 1.6];
-/// Half the angle the hitch window opens, and the angle one buffer's plunger
-/// and spring take up.
-const WINDOW: f32 = 0.7;
+/// The angle one buffer's plunger and spring take up.
 const BUFFER: f32 = 0.4;
 /// Heights above the panel: the escutcheon's face, the ring, the buffers'
 /// axis, the nose, the knob's crown, a plaque, and the lockout cage.
@@ -192,7 +189,6 @@ impl Dial {
         id: impl egui::AsIdSalt,
         rose: &Rose,
         value: &mut usize,
-        fitted: bool,
         locked: bool,
     ) -> Vec<Landmark> {
         let scale = rose.scale;
@@ -292,7 +288,6 @@ impl Dial {
             carriage,
             chosen: *value,
             gripped: response.hovered() || response.dragged(),
-            fitted,
             locked,
         };
         let spot =
@@ -433,8 +428,6 @@ struct Works<'a> {
     carriage: Carriage,
     chosen: usize,
     gripped: bool,
-    /// Whether the crown's cover hides the hitch.
-    fitted: bool,
     locked: bool,
 }
 
@@ -465,7 +458,6 @@ impl Works<'_> {
         [
             ("FLUTED KNOB", polar(KNOB - 4.0, angle + 1.1, CROWN)),
             ("SPINDLE", polar(0.0, 0.0, CROWN + 1.2)),
-            ("HITCH SPRING", polar(HITCH, angle + PI - 0.4, CROWN)),
             ("DETENT BALL", self.ball() + UP * BALL),
             (
                 "DETENT RING",
@@ -589,41 +581,10 @@ impl Works<'_> {
         );
         batch.forge(&line([CAP, KNOB - 3.0], CROWN), Material::BoneEnamel(1.0));
 
-        // The sprung hitch, shown through a window in the crown: the
-        // spindle's pin between the two springs that haul the knob after it.
+        // The hitch is out of sight under the crown. What shows of it is
+        // the cap's slot, which is the drive, parting from the bone line,
+        // which is the knob, while it is strained.
         let drive = self.carriage.drive / ARC;
-        if !self.fitted {
-            let aft = angle + PI;
-            let pin = aft + (drive - angle).clamp(0.25 - WINDOW, WINDOW - 0.25);
-            batch.forge(
-                &sector(
-                    [HITCH - 1.6, HITCH + 1.6],
-                    [aft - WINDOW, aft + WINDOW],
-                    CROWN + 0.02,
-                ),
-                Material::Abyss,
-            );
-            for end in [-1.0, 1.0] {
-                batch.forge(
-                    &coil(
-                        polar(HITCH, aft + end * WINDOW, CROWN + 0.1),
-                        polar(HITCH, pin + end * 1.1 / HITCH, CROWN + 0.1),
-                        1.1,
-                        3.0,
-                        0.3,
-                    ),
-                    Material::Pewter(1.35),
-                );
-            }
-            let stud = polar(HITCH, pin, CROWN);
-            batch.forge(
-                &cylinder_z(stud.x, stud.y, CROWN - 0.4, CROWN + 1.0, 1.15, 1.0, 10),
-                Material::Polished,
-            );
-        }
-
-        // The cap's slot is the drive; the bone line is the knob. They part
-        // while the hitch is strained and close as it rings down.
         batch.forge(
             &cylinder_z(0.0, 0.0, CROWN, CROWN + 1.2, CAP, CAP - 0.5, 18),
             Material::BluedSteel(1.15),
@@ -683,25 +644,6 @@ fn detent_ring(track: &Track<'_>) -> Model {
             chamfer(RING, to, RING_TOP),
             chamfer(RING + 0.7, to, FACE_TOP),
             chamfer(RING + 0.7, from, FACE_TOP),
-        ]);
-    }
-    model
-}
-
-/// A flat annular sector at `height`, facing up.
-fn sector(radii: [f32; 2], bearings: [f32; 2], height: f32) -> Model {
-    const STEPS: usize = 12;
-    let at = |radius: f32, step: usize| {
-        let bearing = bearings[0] + (bearings[1] - bearings[0]) * step as f32 / STEPS as f32;
-        Vertex::new(polar(radius, bearing, height), UP)
-    };
-    let mut model = Model::default();
-    for step in 0..STEPS {
-        model.quad([
-            at(radii[0], step),
-            at(radii[1], step),
-            at(radii[1], step + 1),
-            at(radii[0], step + 1),
         ]);
     }
     model

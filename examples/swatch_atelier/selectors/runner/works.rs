@@ -8,9 +8,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use brass_foundry::{EYE_Z, LIGHT_Y, LIGHT_Z, Model, Vec3, Vertex};
 use brass_poolrooms::egui::{Pos2, Rect, Shape, Vec2, vec2};
 
-use crate::swatch_atelier::forge::{
-    Forged, Forging, Laid, Material, cylinder_segment, cylinder_z, forged,
-};
+use crate::swatch_atelier::forge::{Forged, Forging, Laid, Material, cylinder_segment, forged};
 
 /// A rail is translation-invariant, so its camera is a line rather than a
 /// point: the eye rides above every station and perspective survives only
@@ -373,39 +371,66 @@ pub fn prism(outline: &[[f32; 2]], rise: [f32; 2]) -> Model {
     model
 }
 
-/// A spur pinion lying flat, turned by `turn`: its metal, and the three
-/// lightening holes that make its rotation legible.
+/// A solid of one section all the way across the rail. `section` is its
+/// outline in the plane of travel, as places along the rail and heights above
+/// the bed, star-shaped about its own centre; `across` is the two faces it is
+/// cut off at, ascending.
+pub fn extrusion(section: &[[f32; 2]], across: [f32; 2]) -> Model {
+    let count = section.len() as f32;
+    let centre = section.iter().fold([0.0, 0.0], |sum, point| {
+        [sum[0] + point[0] / count, sum[1] + point[1] / count]
+    });
+    let mut model = Model::default();
+    for (index, &[x0, z0]) in section.iter().enumerate() {
+        let [x1, z1] = section[(index + 1) % section.len()];
+        let wall = [z1 - z0, x0 - x1];
+        let outward = wall[0] * (f32::midpoint(x0, x1) - centre[0])
+            + wall[1] * (f32::midpoint(z0, z1) - centre[1]);
+        let normal = Vec3::new(wall[0], 0.0, wall[1]) * outward.signum();
+        model.quad([
+            vertex(x0, across[0], z0, normal),
+            vertex(x1, across[0], z1, normal),
+            vertex(x1, across[1], z1, normal),
+            vertex(x0, across[1], z0, normal),
+        ]);
+        for (face, outward) in [(across[0], -1.0), (across[1], 1.0)] {
+            let normal = Vec3::new(0.0, outward, 0.0);
+            model.triangle(
+                vertex(centre[0], face, centre[1], normal),
+                vertex(x0, face, z0, normal),
+                vertex(x1, face, z1, normal),
+            );
+        }
+    }
+    model
+}
+
+/// A spur pinion standing on its rim, its axle across the rail at `height`.
+/// At no `turn` a tooth stands straight up; a positive turn carries it down
+/// the rail.
 pub fn pinion(
     teeth: usize,
     pitch_radius: f32,
     tooth: f32,
-    rise: [f32; 2],
+    face: f32,
+    height: f32,
     turn: f32,
-) -> [Model; 2] {
-    let root = pitch_radius - tooth * 0.5;
-    let tip = pitch_radius + tooth * 0.5;
+) -> Model {
     let pitch = TAU / teeth as f32;
-    let polar = |radius: f32, angle: f32| [radius * angle.cos(), radius * angle.sin()];
-    let mut metal = cylinder_z(0.0, 0.0, rise[0], rise[1], root, root, 18);
-    for index in 0..teeth {
-        let angle = turn + pitch * index as f32;
-        metal.append(prism(
-            &[
-                polar(root - 0.2, angle - pitch * 0.34),
-                polar(root - 0.2, angle + pitch * 0.34),
-                polar(tip, angle + pitch * 0.19),
-                polar(tip, angle - pitch * 0.19),
-            ],
-            rise,
-        ));
-    }
-    let mut holes = Model::default();
-    for index in 0..3 {
-        let [x, y] = polar(pitch_radius * 0.5, turn + TAU * index as f32 / 3.0);
-        let bore = pitch_radius * 0.16;
-        holes.append(cylinder_z(x, y, rise[1], rise[1] + 0.02, bore, bore, 8));
-    }
-    [metal, holes]
+    let [root, tip] = [pitch_radius - tooth * 0.5, pitch_radius + tooth * 0.5];
+    let rim = |radius: f32, angle: f32| [radius * angle.sin(), height + radius * angle.cos()];
+    let section = (0..teeth)
+        .flat_map(|index| {
+            let angle = turn + pitch * index as f32;
+            [
+                rim(root, angle - 0.32 * pitch),
+                rim(tip, angle - 0.16 * pitch),
+                rim(tip, angle + 0.16 * pitch),
+                rim(root, angle + 0.32 * pitch),
+            ]
+        })
+        .collect::<Vec<_>>();
+    extrusion(&section, [-face * 0.5, face * 0.5])
 }
 
 /// A helical spring wound between two points of a level axis.

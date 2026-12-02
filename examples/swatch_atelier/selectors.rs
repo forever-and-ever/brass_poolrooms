@@ -174,17 +174,11 @@ impl DialBay {
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, fitted: bool, locked: bool) {
+    fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
         bay(ui, self.title, self.law, self.rose.magnified(), |ui| {
-            let landmarks = self.dial.show(
-                ui,
-                water,
-                self.title,
-                &self.rose,
-                &mut self.value,
-                fitted,
-                locked,
-            );
+            let landmarks =
+                self.dial
+                    .show(ui, water, self.title, &self.rose, &mut self.value, locked);
             (landmarks, self.rose.option(self.value))
         });
     }
@@ -279,15 +273,9 @@ impl Twin {
                         false,
                     );
                     ui.add_space(36.0);
-                    let _ = self.dial.show(
-                        ui,
-                        water,
-                        "twin-dial",
-                        &self.rose,
-                        &mut self.value,
-                        fitted,
-                        false,
-                    );
+                    let _ =
+                        self.dial
+                            .show(ui, water, "twin-dial", &self.rose, &mut self.value, false);
                 });
                 (Vec::new(), self.rose.option(self.value))
             },
@@ -298,8 +286,7 @@ impl Twin {
 /// The selector proof sheet: runners down one column, dials down the other,
 /// and under both one value that the two kinds share.
 pub struct SelectorsTab {
-    /// Whether every cover is screwed down over its works: a runner's
-    /// trench, a dial's crown.
+    /// Whether the cord runners' trench covers are screwed down.
     fitted: bool,
     /// Whether the last bay of each column stands under its Lockout Grille.
     locked: bool,
@@ -325,7 +312,7 @@ impl Default for SelectorsTab {
             runners: [
                 RunnerBay::new(
                     "00 · RUNNER ANATOMY AT TWICE SIZE",
-                    "sapphire crystal in a bronze bezel · ball detent on a notched comb · four pinions rolling on two racks · coil-sprung buffers",
+                    "sapphire crystal in a bronze bezel · ball detent on a notched comb · four pinions riding two racks on edge · coil-sprung buffers",
                     Spin {
                         options: &PHENOTYPE,
                         scale: 2.0,
@@ -335,7 +322,7 @@ impl Default for SelectorsTab {
                 ),
                 RunnerBay::new(
                     "01 · RACK RUNNER",
-                    "black recess, light ink · the ways are racks, and a pinion at each corner of the frame rolls along them · coil-sprung buffers",
+                    "black recess, light ink · the ways are racks toothed toward the eye, and a pinion at each corner of the frame rides them on edge · coil-sprung buffers",
                     spin,
                     2,
                 ),
@@ -389,7 +376,7 @@ impl Default for SelectorsTab {
             dials: [
                 DialBay::new(
                     "06 · DIAL ANATOMY AT TWICE SIZE",
-                    "fluted knob hauled by its spindle through two hitch springs · ball detent in a notched ring · a bone mark, a pilot jewel and a plaque on every notch's bearing · coil-sprung buffers",
+                    "fluted knob hauled by its spindle through a sprung hitch under the crown · ball detent in a notched ring · a bone mark, a pilot jewel and a plaque on every notch's bearing · coil-sprung buffers",
                     &WATCH,
                     2.0,
                     1,
@@ -435,7 +422,7 @@ impl SelectorsTab {
             "click an option, drag the mechanism, or focus it and use the arrow keys · the value changes at once and the mechanism follows with its own inertia · flip WET/DRY to change the crystal's bend and every ring-down",
         );
         let _ = ui.horizontal(|ui| {
-            let _ = ui.label(chrome::eyebrow("WORKS COVERS"));
+            let _ = ui.label(chrome::eyebrow("TRENCH COVERS"));
             let _ = compact_bat_toggle(
                 ui,
                 water,
@@ -479,7 +466,7 @@ impl SelectorsTab {
             );
             let last = self.dials.len() - 1;
             for (index, bay) in self.dials.iter_mut().enumerate() {
-                bay.show(rose, water, self.fitted, self.locked && index == last);
+                bay.show(rose, water, self.locked && index == last);
                 rose.add_space(10.0);
             }
         });

@@ -42,12 +42,14 @@ pub const TABLE: f32 = 8.3;
 pub const RIM: [(f32, f32); 2] = [(2.5, PI * 0.1), (2.5, PI * 0.25)];
 /// Extra gutter isolating the siding from the engraved stations.
 pub const SIDING_GAP: f32 = 8.0;
-/// Pitch and height of a rack's teeth, and the tooth count and pitch radius
-/// of the pinions that roll along it.
-pub const RACK_PITCH: f32 = 2.8;
-pub const TOOTH: f32 = 1.5;
-pub const PINION_TEETH: usize = 8;
+/// Pitch and height of a rack's teeth, which stand up from its way toward
+/// the eye, and the tooth count, pitch radius and face width of the pinions
+/// that ride them on edge.
+pub const RACK_PITCH: f32 = 2.0;
+pub const TOOTH: f32 = 0.8;
+pub const PINION_TEETH: usize = 7;
 pub const PINION: f32 = PINION_TEETH as f32 * RACK_PITCH / (2.0 * PI);
+pub const PINION_FACE: f32 = 2.4;
 /// Radius of the cord sheaves, and of the cord.
 pub const SHEAVE: f32 = 5.4;
 pub const CORD: f32 = 0.6;
@@ -74,7 +76,8 @@ pub enum Bed {
 /// What hauls the carriage.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Drive {
-    /// Four pinions at the frame's corners, rolling on racks cut in the ways.
+    /// Four pinions at the frame's corners, riding racks cut in the tops of
+    /// the ways.
     Rack,
     /// A tuning cord looped over a capstan and an idler.
     Cord,
@@ -210,12 +213,14 @@ impl Gauge {
         self.drive.trench().map(|width| [near, near + width])
     }
 
-    /// Where a pinion's axis stands from the frame's centre, along and across
-    /// the rail: tucked under the end bar, in mesh with its rack.
-    pub fn axle(&self) -> [f32; 2] {
+    /// Where a pinion's axle stands from the frame's centre: clear of the end
+    /// bar along the rail, over the middle of its rack across it, and as
+    /// high above the bed as mesh with the rack holds it.
+    pub fn axle(&self) -> [f32; 3] {
         [
-            self.outline()[0] + 1.2,
-            self.bed + 0.5 - TOOTH * 0.5 - PINION,
+            self.outline()[0] + 0.3 + PINION + TOOTH * 0.5,
+            self.bed + 0.5 + WAY * 0.5,
+            WAY_TOP - TOOTH * 0.5 + PINION,
         ]
     }
 
@@ -238,7 +243,13 @@ impl Gauge {
         Bar {
             along: [self.ends[0] - POST, self.ends[1] + POST],
             across: [near.min(far), near.max(far)],
-            rise: [0.0, WAY_TOP],
+            rise: [
+                0.0,
+                match self.drive {
+                    Drive::Rack => WAY_TOP - TOOTH,
+                    Drive::Cord => WAY_TOP,
+                },
+            ],
             bevel: 0.8,
         }
     }

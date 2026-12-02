@@ -18,8 +18,8 @@ use super::{
     optics::Crystal,
     spin::*,
     works::{
-        Bar, Bench, Facet, Sides, coil, crystal, frame, mirrored, pinion, pitched, prism, shifted,
-        slab,
+        Bar, Bench, Facet, Sides, coil, crystal, extrusion, frame, mirrored, pinion, pitched,
+        prism, shifted, slab,
     },
 };
 use crate::swatch_atelier::forge::{
@@ -120,7 +120,7 @@ impl Works<'_> {
                 STOP_AXIS,
             ),
         ];
-        let [reach, lane] = gauge.axle();
+        let [reach, lane, height] = gauge.axle();
         match (self.spin.drive, gauge.trench()) {
             (Drive::Cord, Some([near, far])) => marks.extend([
                 mark(
@@ -148,7 +148,7 @@ impl Works<'_> {
                     PIT + 1.1,
                 ),
             ]),
-            _ => marks.push(mark("PINION", place + reach, lane, 2.6)),
+            _ => marks.push(mark("PINION", place + reach, lane, height + PINION)),
         }
         marks
     }
@@ -451,17 +451,18 @@ impl Works<'_> {
             if self.spin.drive != Drive::Rack {
                 continue;
             }
-            // A rack is its way, toothed down the flank that faces the bed.
-            let flank = side * (gauge.bed + 0.5);
-            let tip = flank - side * TOOTH;
-            let tooth = prism(
+            // A rack is its way with teeth standing up from it: from above,
+            // a ribbing of crests and the flanks between them.
+            let middle = side * (gauge.bed + 0.5 + WAY * 0.5);
+            let foot = WAY_TOP - TOOTH;
+            let tooth = extrusion(
                 &[
-                    [-0.3 * RACK_PITCH, flank],
-                    [0.3 * RACK_PITCH, flank],
-                    [0.17 * RACK_PITCH, tip],
-                    [-0.17 * RACK_PITCH, tip],
+                    [-0.42 * RACK_PITCH, foot],
+                    [-0.17 * RACK_PITCH, WAY_TOP],
+                    [0.17 * RACK_PITCH, WAY_TOP],
+                    [0.42 * RACK_PITCH, foot],
                 ],
-                [0.0, WAY_TOP - 0.6],
+                [middle - PINION_FACE * 0.5, middle + PINION_FACE * 0.5],
             );
             let span = gauge.ends.map(|end| (end / RACK_PITCH).round() as i32);
             for index in span[0] + 1..span[1] {
@@ -683,7 +684,7 @@ impl Works<'_> {
         );
 
         let ways = gauge.bed + 0.5 + WAY * 0.5;
-        let [reach, lane] = gauge.axle();
+        let [reach, lane, height] = gauge.axle();
         for (end, side) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             if self.spin.drive == Drive::Cord {
                 mount(
@@ -697,20 +698,35 @@ impl Works<'_> {
                 );
                 continue;
             }
-            // A pinion rolls on its rack: the teeth in mesh stand still, and
-            // a rack tooth stands at every whole pitch along the rail.
-            let turn =
-                side * (FRAC_PI_2 + (place + end * reach) / PINION - PI / PINION_TEETH as f32);
-            let [metal, holes] = pinion(PINION_TEETH, PINION, TOOTH, [0.5, 2.6], turn)
-                .map(|die| shifted(&die, end * reach, side * lane));
-            cast.shadow(place, &pitched(&metal, rock, WAY_TOP), 0.0, 105);
-            mount(top, &metal, Material::Bronze(1.08));
-            mount(top, &holes, Material::Abyss);
-            mount(
-                top,
-                &sphere_dome(end * reach, side * lane, 2.6, 0.9, 0.9, 0.6, 4, 8, true),
-                Material::BluedSteel(1.2),
+            // A fork reaches out from the frame to carry the axle, and the
+            // pinion rides its rack between the cheeks. The tooth in mesh
+            // stands still, a rack tooth standing at every whole pitch along
+            // the rail; seen from above, the teeth march across the rim.
+            let stretch = reach - outline[0] + 1.3;
+            for cheek in [-1.0, 1.0] {
+                mount(
+                    top,
+                    &shifted(
+                        &slab(
+                            stretch * 0.5,
+                            [-0.3, 0.3],
+                            [height - 0.7, height + 0.7],
+                            Sides::all(0.2),
+                        ),
+                        end * (outline[0] - 0.4 + stretch * 0.5),
+                        side * lane + cheek * (PINION_FACE * 0.5 + 0.5),
+                    ),
+                    Material::Darkened(1.15),
+                );
+            }
+            let turn = (place + end * reach) / PINION + PI - PI / PINION_TEETH as f32;
+            let wheel = shifted(
+                &pinion(PINION_TEETH, PINION, TOOTH, PINION_FACE, height, turn),
+                end * reach,
+                side * lane,
             );
+            cast.shadow(place, &pitched(&wheel, rock, WAY_TOP), 0.0, 105);
+            mount(top, &wheel, Material::Bronze(1.05));
         }
 
         let (pane, facets) = crystal(window, TABLE, &RIM);
