@@ -65,15 +65,17 @@ one.
    lines, bent round three corners and closed at the fourth.
 3. A faceplate is let into the lined hole. Something behind holds it level
    with the panel.
-4. The aperture in the faceplate, where the lever comes through, is lined the
-   same way, so the lever cannot strike the faceplate.
+4. The aperture in the faceplate, where the lever comes through, is cut
+   square, and a lining of the same sheet is driven into it, so the lever
+   cannot strike the faceplate.
 5. The lever is a shaft pivoted behind the middle of the aperture, with a
    yoke across its throw for the hand. The aperture is as long as the shaft
    sweeps where it passes the faceplate, and no longer.
 
 From the front that leaves the lips of two liners, each with three round
-bends and one open seam; a gap between each liner and whatever abuts it; the
-square corners of each cut hole showing behind the round bends; a plain
+bends and one open seam; a gap either side of the casing, and none round the
+lining, which bears on the faceplate; the square corners of each cut hole
+showing behind the round bends; a plain
 faceplate; a shaft that comes up out of the dark from one place, wherever it
 is thrown; a yoke and its shadow. It leaves no collar, no bezel and no screw
 heads, because no step put any there.
@@ -100,10 +102,17 @@ round its knob but the panel.
 
 Every mechanism is locked out the same way: under the plunger's Lockout
 Grille, a fine welded wire mesh pillowed over the hand volume. A grille is
-generated from two things, the outline its frame follows and the relief it
-must clear, with the wire, weld and frame stock and the pitch held fixed. A
+generated from two things, the outline its wires come down on and the relief
+it must clear, with the wire and weld stock and the pitch held fixed. A
 mechanism supplies those two things. It does not get a lockout of its own
 design.
+
+It is mounted one way. It has no frame: every wire of the mesh comes down
+just outside the mechanism's casing, where its end is beaten flat into a
+spade and screwed to the panel. A mechanism's envelope always leaves room for
+those feet, so fitting a grille moves nothing. Production chrome still runs a
+frame round its grille (`build/foundry_atlas.rs`); that is a debt against
+this section.
 
 ## How it is seen
 

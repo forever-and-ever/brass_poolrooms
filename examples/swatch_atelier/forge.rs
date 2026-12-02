@@ -506,30 +506,77 @@ pub fn floor_quad(hw: f32, hh: f32, z: f32) -> Model {
 /// width of its open seam.
 const GAUGE: f32 = 0.6;
 const PROUD: f32 = 0.5;
-pub const ABUT: f32 = 0.8;
+const ABUT: f32 = 0.8;
 const BEND: f32 = 0.7;
 const SEAM: f32 = 0.6;
 
-/// A liner: one strip of dark sheet bent round the inside of an opening. It
-/// is brought round three bends and closed at the fourth corner, where its
-/// end butts its beginning and the seam is left open. Whatever it lines stops
-/// short of it, so the two are seen to be separate parts: a gap, then the lip
-/// of the sheet standing a little proud.
+/// A liner: one strip of dark sheet bent round the inside of a hole. It is
+/// brought round three bends and closed at the fourth corner, where its end
+/// butts its beginning and the seam is left open. It is the casing of every
+/// mechanism, and the lining of every opening a part moves through.
 #[derive(Clone, Copy)]
 pub struct Liner {
     /// Half-size of the opening left inside the sheet.
     clear: [f32; 2],
+    /// How far the sheet stands from the sides of its hole.
+    gap: f32,
 }
 
 impl Liner {
-    pub const fn around(clear: [f32; 2]) -> Self {
-        Self { clear }
+    /// A casing filling a hole of half-size `hole`. It stands off the sides
+    /// of the hole, and the part let into it stands as far off it, so the
+    /// three are seen to be separate: a gap, the lip of the sheet standing a
+    /// little proud, and a gap.
+    pub fn lining(hole: [f32; 2]) -> Self {
+        Self {
+            clear: hole.map(|half| half - GAUGE - ABUT),
+            gap: ABUT,
+        }
+    }
+
+    /// A casing round a part of half-size `part` let into it.
+    pub fn berthing(part: [f32; 2]) -> Self {
+        Self {
+            clear: part.map(|half| half + ABUT),
+            gap: ABUT,
+        }
+    }
+
+    /// A lining driven into a hole cut square to its outside, round an
+    /// opening of half-size `clear` that a part moves through. Its flats
+    /// bear on the sides of the hole, which shows only at its corners,
+    /// behind the round bends of the sheet.
+    pub const fn driven(clear: [f32; 2]) -> Self {
+        Self { clear, gap: 0.0 }
+    }
+
+    /// Half-size of the part let into a casing.
+    pub fn berth(self) -> [f32; 2] {
+        self.clear.map(|half| half - ABUT)
+    }
+
+    /// Half-size of the hole cut to take it.
+    pub fn hole(self) -> [f32; 2] {
+        self.clear.map(|half| half + GAUGE + self.gap)
+    }
+
+    /// The standard mounting of a mechanism. The casing is fitted; a
+    /// faceplate of `plate` is let into it, level with the surface; and a
+    /// lining is driven into the aperture of half-size `aperture` through
+    /// the middle of the faceplate, which whatever moves comes up through.
+    pub fn faced(self, batch: &mut ForgeBatch, aperture: [f32; 2], plate: Material) {
+        /// Break of the faceplate's edge.
+        const BREAK: f32 = 0.4;
+        self.fit(batch);
+        let [wide, tall] = self.berth();
+        batch.forge(&beveled_slab(0.0, 0.0, wide, tall, -1.0, 0.0, BREAK), plate);
+        Self::driven(aperture).fit(batch);
     }
 
     /// Fit it about the batch's origin, in a hole through the surface at
-    /// height 0: the opening, the sheet, and the gap outside the sheet.
+    /// height 0.
     pub fn fit(self, batch: &mut ForgeBatch) {
-        let [wide, tall] = self.clear.map(|half| half + GAUGE + ABUT);
+        let [wide, tall] = self.hole();
         let lip = self.lip();
         batch.shadow(&lip, 0.0, 150);
         batch.forge(&floor_quad(wide, tall, 0.0), finish::ABYSS);
@@ -574,6 +621,48 @@ impl Liner {
         }
         model
     }
+}
+
+/// A plate over `outline`, which is star-shaped about `hub` and may run
+/// either way round: chamfered along every edge from its foot up to a face
+/// inset by `bevel`.
+pub fn plate(outline: &[[f32; 2]], hub: [f32; 2], [foot, brow]: [f32; 2], bevel: f32) -> Model {
+    let up = Vec3::new(0.0, 0.0, 1.0);
+    let hub = vec2(hub[0], hub[1]);
+    let count = outline.len();
+    let at = |index: usize| {
+        let [x, y] = outline[index % count];
+        vec2(x, y)
+    };
+    // Each edge's normal must point into the metal, whichever way the
+    // outline runs.
+    let area: f32 = (0..count)
+        .map(|index| at(index).x * at(index + 1).y - at(index + 1).x * at(index).y)
+        .sum();
+    let inward = |index: usize| {
+        let edge = (at(index + 1) - at(index)).normalized();
+        vec2(-edge.y, edge.x) * area.signum()
+    };
+    let inset = |index: usize| {
+        let [before, after] = [inward(index + count - 1), inward(index)];
+        at(index) + (before + after) * (bevel / (1.0 + before.dot(after)))
+    };
+    let face = |point: Vec2| Vertex::new(Vec3::new(point.x, point.y, brow), up);
+    let mut model = Model::default();
+    for index in 0..count {
+        let [low, high] = [[at(index), at(index + 1)], [inset(index), inset(index + 1)]];
+        model.triangle(face(hub), face(high[0]), face(high[1]));
+        let outward = -inward(index);
+        let climb = brow - foot;
+        let lean = Vec3::new(outward.x * climb, outward.y * climb, bevel).normalized();
+        model.quad([
+            Vertex::new(Vec3::new(low[0].x, low[0].y, foot), lean),
+            Vertex::new(Vec3::new(low[1].x, low[1].y, foot), lean),
+            Vertex::new(Vec3::new(high[1].x, high[1].y, brow), lean),
+            Vertex::new(Vec3::new(high[0].x, high[0].y, brow), lean),
+        ]);
+    }
+    model
 }
 
 /// A straight round rod of `radius` through the points of `course`, which lie

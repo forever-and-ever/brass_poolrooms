@@ -26,9 +26,10 @@
   monoglyph uses the raised rest for false and the seated rest for true while
   retaining a deeper pointer-pressure overtravel stop.
 - **Liner**: one strip of thin sheet metal, darker than whatever it lines,
-  bent round the inside of an opening and closed at an open seam. Whatever it
-  lines stops short of it across a visible gap, and its lip stands a little
-  proud.
+  bent round the inside of an opening and closed at an open seam. Its lip
+  stands a little proud. As the casing of a mechanism it stands off the sides
+  of its hole, and the part let into it stands as far off it; as the lining
+  of an aperture a part moves through, it is driven in flush.
 - **Mechanism**: one complete physical control, including its fixed casing and
   every moving or state-bearing part. Applications may compose mechanisms but
   may not redefine their anatomy or motion law.

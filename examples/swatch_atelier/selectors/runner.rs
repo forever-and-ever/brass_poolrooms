@@ -24,7 +24,10 @@ use super::{
     HAMMER, HAMMER_PACE, Landmark,
     motion::{Carriage, Motion, PACE, Track},
 };
-use crate::swatch_atelier::forge::{frame_dt, refusal_ping};
+use crate::swatch_atelier::{
+    forge::{frame_dt, refusal_ping},
+    lockout::MOUNT,
+};
 
 /// Travel, in screen points, gathered before one wake is sent to the water.
 const WAKE_QUANTUM: f32 = 1.5;
@@ -82,18 +85,19 @@ impl Runner {
             },
         );
 
-        // The mechanism allocates its whole painted envelope, cast shadow included.
-        let along = gauge.plate_along();
-        let across = gauge.plate_across();
-        let shade = 2.5;
+        // The mechanism allocates its whole painted envelope: the bedplate,
+        // and round it the room a Lockout Grille's feet stand in, which the
+        // cast shadow falls inside.
+        let [along, across] = [gauge.plate_along(), gauge.plate_across()]
+            .map(|[low, high]| [low - MOUNT, high + MOUNT]);
         let (size, origin) = if spin.ladder {
             (
-                egui::vec2(across[1] - across[0], along[1] - along[0] + shade),
+                egui::vec2(across[1] - across[0], along[1] - along[0]),
                 egui::vec2(across[1], -along[0]),
             )
         } else {
             (
-                egui::vec2(along[1] - along[0], across[1] - across[0] + shade),
+                egui::vec2(along[1] - along[0], across[1] - across[0]),
                 egui::vec2(-along[0], -across[0]),
             )
         };

@@ -14,7 +14,7 @@ brass_poolrooms: Brass Poolrooms low-level visual language and water physics; in
 - Every visible feature answers to a narrated fabrication and installation step; what no step accounts for is ornament and goes
 - Eye at infinity: sightlines parallel down −z, no part implies a focal point; foundry `EYE_Z` point eye is debt, never precedent
 - Finishes and inks by name from one material table; no raw RGB or per-part exposure at a use site
-- One Lockout Grille: plunger's welded wire mesh generated from frame outline and relief to clear; never a second lockout design
+- One Lockout Grille: plunger's wire mesh from landing outline and relief to clear; frameless, wire ends beaten flat, screwed down outside casing
 - One foundry for all hardware: screen x-y assembly plane, +y down-screen, viewer on +z; key light fixed 60° above top horizon, L=(0, −½, √3/2)
 - Bronze palette, specular law, cylindrical stock, stamped facets, black recesses, machined rim gauges: shared parts, never widget-local copies
 - Fixed-camera 3D interface, not shaded 2D: every visible 3D part is coherent geometry in common x-y-z space with meaningful normals

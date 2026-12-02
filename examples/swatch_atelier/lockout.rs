@@ -1,22 +1,27 @@
 //! The Lockout Grille for any mechanism: a fine welded-wire mesh pillowed over
-//! the hand volume, generated from the outline its frame follows and the
-//! relief it must clear. It is the plunger's grille, as
+//! the hand volume, generated from the outline its wires come down on and the
+//! relief it must clear. Its mesh is the plunger's, as
 //! `build/foundry_atlas.rs` forges it, carried to other footprints: the same
-//! wire, weld and frame stock at the same pitch, woven the same way.
+//! wire and weld stock at the same pitch, woven the same way. It is mounted
+//! one way everywhere. No frame runs round it: every wire comes down outside
+//! the mechanism's casing, where its end is beaten flat and screwed to the
+//! panel.
 
 use std::f32::consts::TAU;
 
 use brass_foundry::{Model, Vec3, Vertex};
 
-use super::forge::sphere_dome;
+use super::{
+    forge::{ForgeBatch, plate, sphere_dome},
+    materials::finish,
+};
 
-/// The plunger grille's stock: the radii of its wire, its weld beads and its
-/// frame, how far each of the two wire layers lies off the pillow they are
-/// woven on, the pitch between wires, the nearest a wire stands to the edge,
-/// and the height of the pillow's hem above whatever the frame sits on.
+/// The plunger grille's stock: the radii of its wire and its weld beads, how
+/// far each of the two wire layers lies off the pillow they are woven on,
+/// the pitch between wires, the nearest a wire stands to the edge, and the
+/// height of the pillow's hem above the surface the wires come down on.
 const WIRE: f32 = 0.645;
 const WELD: f32 = 0.72;
-const FRAME: f32 = 0.72;
 const LAYER: f32 = 0.66;
 const PITCH: f32 = 7.0;
 const MARGIN: f32 = 6.3;
@@ -29,12 +34,26 @@ const AIR: f32 = 1.0;
 const HEADROOM: f32 = 1.08;
 const SHOULDER: [f32; 2] = [4.0, 24.0];
 
+/// A wire's foot: how far outside a casing a wire comes down, how thick its
+/// end is beaten, the radius of the spade that leaves, how far the spade
+/// stands off where the wire lands, and the radius of the screw's head.
+const STAND: f32 = 0.6;
+const BEATEN: f32 = 0.5;
+const SPADE: f32 = 1.2;
+const NECK: f32 = 0.8;
+const SCREW: f32 = 0.65;
+/// How far a foot reaches beyond the outline its wire comes down on.
+pub const FOOT: f32 = NECK + 2.0 * SPADE;
+/// How far beyond its casing's hole a mechanism's envelope reaches, so that
+/// the feet of a Lockout Grille stand inside it whether or not one is fitted.
+pub const MOUNT: f32 = STAND + FOOT;
+
 /// Darkness of the shadow a grille's mesh throws on what it covers.
 pub const SHADE: u8 = 46;
 
 const UP: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 
-/// The outline a grille's frame follows: a rectangle of half-size `half`
+/// The outline a grille's wires come down on: a rectangle of half-size `half`
 /// whose corners, as deep as its shorter half, are rounded to a superellipse
 /// of `power`.
 #[derive(Clone, Copy)]
@@ -57,6 +76,12 @@ impl Edge {
         Self { half, power: 6.0 }
     }
 
+    /// The standard mounting over a casing whose hole has half-size `hole`:
+    /// every wire comes down just outside it.
+    pub fn about(hole: [f32; 2]) -> Self {
+        Self::square(hole.map(|half| half + STAND))
+    }
+
     fn corner(self) -> f32 {
         self.half[0].min(self.half[1])
     }
@@ -76,21 +101,6 @@ impl Edge {
         let corner = self.corner();
         let out = ((station.abs() - (self.half[axis] - corner)) / corner).clamp(0.0, 1.0);
         self.half[1 - axis] - corner + corner * (1.0 - out.powf(self.power)).powf(1.0 / self.power)
-    }
-
-    /// The outline as a closed course.
-    fn course(self) -> Vec<[f32; 2]> {
-        const SAMPLES: usize = 40;
-        let corner = self.corner();
-        let side = |turn: f32, half: f32| {
-            turn.signum() * (half - corner + corner * turn.abs().powf(2.0 / self.power))
-        };
-        (0..SAMPLES)
-            .map(|sample| {
-                let (sine, cosine) = (TAU * sample as f32 / SAMPLES as f32).sin_cos();
-                [side(cosine, self.half[0]), side(sine, self.half[1])]
-            })
-            .collect()
     }
 }
 
@@ -112,7 +122,7 @@ pub struct Grille {
 
 impl Grille {
     /// The lowest grille over `edge` that clears `relief`: the height, at each
-    /// plan point, of what stands on the surface the frame sits on. The crown
+    /// plan point, of what stands on the surface the feet stand on. The crown
     /// keeps its headroom over the tallest of it, and the shoulder is only as
     /// steep as the parts nearest the edge require.
     pub fn over(edge: Edge, relief: impl Fn(f32, f32) -> f32) -> Self {
@@ -167,75 +177,117 @@ impl Grille {
         point + normal * (layer * (1.0 - self.edge.reach(x, y).min(1.0).powi(8)))
     }
 
-    /// The grille as one die, its frame sitting on a surface at height
-    /// `seat`: two layers of wire, a weld bead at every crossing, and the
-    /// frame.
-    pub fn die(&self, seat: f32) -> Model {
+    /// The grille wrought for a surface at height `seat`: two layers of wire,
+    /// a weld bead at every crossing, and a screwed foot at each end of
+    /// every wire.
+    pub fn wrought(&self, seat: f32) -> Wrought {
         /// Longest stretch of wire drawn straight.
         const SPAN: f32 = 2.0;
         let stations = self.edge.half.map(stations);
-        let mut model = Model::default();
+        let [mut mesh, mut screws] = [Model::default(), Model::default()];
         for (axis, layer) in [(0, LAYER), (1, -LAYER)] {
             for &station in &stations[axis] {
                 let chord = self.edge.chord(axis, station);
+                let plan = |along: f32| {
+                    if axis == 0 {
+                        [station, along]
+                    } else {
+                        [along, station]
+                    }
+                };
                 let spans = ((2.0 * chord / SPAN).ceil() as usize).max(2);
                 let course = (0..=spans)
                     .map(|span| {
-                        let along = chord * (2.0 * span as f32 / spans as f32 - 1.0);
-                        if axis == 0 {
-                            self.strand(station, along, layer)
-                        } else {
-                            self.strand(along, station, layer)
-                        }
+                        let [x, y] = plan(chord * (2.0 * span as f32 / spans as f32 - 1.0));
+                        self.strand(x, y, layer)
                     })
                     .collect::<Vec<_>>();
-                let abeam = if axis == 0 {
-                    Vec3::new(1.0, 0.0, 0.0)
+                let [abeam, along] = if axis == 0 {
+                    [[1.0, 0.0], [0.0, 1.0]]
                 } else {
-                    Vec3::new(0.0, 1.0, 0.0)
+                    [[0.0, 1.0], [1.0, 0.0]]
                 };
-                model.append(wire(&course, abeam, WIRE, false));
+                mesh.append(wire(&course, Vec3::new(abeam[0], abeam[1], 0.0), WIRE));
+                for end in [-1.0, 1.0] {
+                    let [spade, screw] = foot(plan(end * chord), along.map(|part| part * end));
+                    mesh.append(spade);
+                    screws.append(screw);
+                }
             }
         }
         for &x in &stations[0] {
             for &y in &stations[1] {
                 if self.edge.reach(x, y) < 1.0 {
                     let bead = self.pillow(x, y).0;
-                    model.append(sphere_dome(
+                    mesh.append(sphere_dome(
                         bead.x, bead.y, bead.z, WELD, WELD, WELD, 4, 8, true,
                     ));
                 }
             }
         }
-        let hoop = self
-            .edge
-            .course()
-            .into_iter()
-            .map(|[x, y]| Vec3::new(x, y, HEM + FRAME))
-            .collect::<Vec<_>>();
-        model.append(wire(&hoop, UP, FRAME, true));
-        model.transformed(|point| point + UP * seat, |normal| normal)
+        let seated = |model: Model| model.transformed(|point| point + UP * seat, |normal| normal);
+        Wrought {
+            mesh: seated(mesh),
+            screws: seated(screws),
+        }
     }
 }
 
-/// A round wire through `course`, open at its ends or `closed` into a hoop.
-/// `seed` sets which way the first ring of its skin faces, and is carried
-/// along the wire without twist.
-fn wire(course: &[Vec3], seed: Vec3, radius: f32, closed: bool) -> Model {
-    const SIDES: usize = 8;
-    let count = course.len();
-    let neighbour = |index: usize, step: isize| {
-        let wrapped = index as isize + step;
-        if closed {
-            course[wrapped.rem_euclid(count as isize) as usize]
-        } else {
-            course[wrapped.clamp(0, count as isize - 1) as usize]
-        }
+/// A grille wrought for its surface: the mesh with its feet as one die, and
+/// the screws through the feet as another.
+pub struct Wrought {
+    pub mesh: Model,
+    pub screws: Model,
+}
+
+impl Wrought {
+    /// Throw the mesh's shadow on what it covers, at height `receiver`.
+    pub fn shade(&self, batch: &mut ForgeBatch, receiver: f32) {
+        batch.shadow(&self.mesh, receiver, SHADE);
+    }
+
+    /// Forge it over whatever the batch already holds.
+    pub fn fit(&self, batch: &mut ForgeBatch) {
+        batch.forge(&self.mesh, finish::MACHINED);
+        batch.forge(&self.screws, finish::DARK);
+    }
+}
+
+/// The foot of a wire that comes down on the surface at `at`, running
+/// `out`: its end beaten flat into a spade lying on the surface, and the
+/// head of the screw through it.
+fn foot(at: [f32; 2], out: [f32; 2]) -> [Model; 2] {
+    const ARC: usize = 8;
+    let place = |along: f32, abeam: f32| {
+        [
+            at[0] + out[0] * along - out[1] * abeam,
+            at[1] + out[1] * along + out[0] * abeam,
+        ]
     };
+    let eye = NECK + SPADE;
+    let mut outline = vec![place(0.0, -WIRE)];
+    outline.extend((0..=ARC).map(|step| {
+        let (sine, cosine) = (TAU / 3.0 * (2.0 * step as f32 / ARC as f32 - 1.0)).sin_cos();
+        place(eye + SPADE * cosine, SPADE * sine)
+    }));
+    outline.push(place(0.0, WIRE));
+    let [x, y] = place(eye, 0.0);
+    [
+        plate(&outline, [x, y], [0.0, BEATEN], 0.5 * BEATEN),
+        sphere_dome(x, y, BEATEN, SCREW, SCREW, 0.5 * SCREW, 3, 8, true),
+    ]
+}
+
+/// A round wire through `course`. `seed` sets which way the first ring of
+/// its skin faces, and is carried along the wire without twist.
+fn wire(course: &[Vec3], seed: Vec3, radius: f32) -> Model {
+    const SIDES: usize = 8;
+    let last = course.len() - 1;
     let mut axis = seed;
-    let rings = (0..count)
+    let rings = (0..=last)
         .map(|index| {
-            let tangent = (neighbour(index, 1) - neighbour(index, -1)).normalized();
+            let tangent =
+                (course[(index + 1).min(last)] - course[index.saturating_sub(1)]).normalized();
             let carried = axis - tangent * axis.dot(tangent);
             axis = if carried.length() > 0.01 {
                 carried.normalized()
@@ -253,15 +305,14 @@ fn wire(course: &[Vec3], seed: Vec3, radius: f32, closed: bool) -> Model {
         })
         .collect::<Vec<_>>();
     let mut model = Model::default();
-    for index in 0..if closed { count } else { count - 1 } {
-        let next = (index + 1) % count;
+    for pair in rings.windows(2) {
         for side in 0..SIDES {
             let around = (side + 1) % SIDES;
             model.quad([
-                rings[index][side],
-                rings[next][side],
-                rings[next][around],
-                rings[index][around],
+                pair[0][side],
+                pair[1][side],
+                pair[1][around],
+                pair[0][around],
             ]);
         }
     }

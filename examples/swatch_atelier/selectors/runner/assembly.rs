@@ -24,7 +24,7 @@ use super::{
 };
 use crate::swatch_atelier::{
     forge::{cylinder_segment, cylinder_z, sphere_dome},
-    lockout::{self, Edge, Grille},
+    lockout::{self, Edge, Grille, Wrought},
     materials::{Material, finish, ink},
 };
 
@@ -748,26 +748,36 @@ impl Works<'_> {
     }
 
     /// The Lockout Grille: the plunger's mesh, pillowed over the whole rail
-    /// from one stanchion to the other.
+    /// from one stanchion to the other. Its wires come down outside the
+    /// bedplate, on the panel the bedplate stands on.
     fn grille(&self, top: &mut Bench, cast: &mut Bench) {
         let gauge = self.gauge;
         let [low, high] = gauge.ends;
         let travel = (high - low) * 0.5;
         let hold = gauge.bed + WAY + 1.5;
         let frame = gauge.outline()[1];
-        let grille = Grille::over(Edge::square([travel + POST + 1.5, hold + 1.5]), |x, y| {
-            if x.abs() <= travel && y.abs() <= frame {
+        let [fore, aft] = gauge.plate_across();
+        let centre = f32::midpoint(fore, aft);
+        let plate = [travel + POST + MARGIN, (aft - fore) * 0.5];
+        let Wrought { mesh, screws } = Grille::over(Edge::about(plate), |x, y| {
+            let y = y + centre;
+            let height = if x.abs() <= travel && y.abs() <= frame {
                 CROWN
             } else if x.abs() <= travel + POST && y.abs() <= hold {
                 POST_TOP
             } else {
                 0.0
-            }
+            };
+            height - SOLE_PLATE
         })
-        .die(0.0);
+        .wrought(SOLE_PLATE);
+        let [mesh, screws] = [mesh, screws].map(|model| {
+            model.transformed(|point| point + Vec3::new(0.0, centre, 0.0), |normal| normal)
+        });
         let middle = f32::midpoint(low, high);
-        cast.shadow(middle, &grille, 0.0, lockout::SHADE);
-        top.forge(middle, &grille, finish::MACHINED);
+        cast.shadow(middle, &mesh, 0.0, lockout::SHADE);
+        top.forge(middle, &mesh, finish::MACHINED);
+        top.forge(middle, &screws, finish::DARK);
     }
 }
 

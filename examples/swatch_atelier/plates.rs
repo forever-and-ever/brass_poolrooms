@@ -12,17 +12,15 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ForgeBatch, RefusalShudder, Spring1D, beveled_slab, brass_rule, cylinder_segment, cylinder_z,
-    floor_quad, frame_dt, paint_corner_brackets, paint_engraved_text, paint_inspection_tag,
-    recessed_casing, refusal_ping, sphere_dome, swatch_bay, tab_heading,
+    ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, brass_rule, cylinder_segment,
+    cylinder_z, floor_quad, frame_dt, paint_corner_brackets, paint_engraved_text,
+    paint_inspection_tag, recessed_casing, refusal_ping, sphere_dome, swatch_bay, tab_heading,
 };
-use super::lockout::{self, Edge, Grille};
-use super::materials::{
-    ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
-};
+use super::lockout::{Edge, Grille, MOUNT};
+use super::materials::{ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, ink};
 
-/// Heights above a plate's floor: the casing rim a Lockout Grille's frame
-/// sits on, and the tallest hardware a hatch header carries.
+/// Heights above the panel: the face a Lockout Grille's shadow falls on, and
+/// the tallest hardware a hatch header carries.
 const RIM: f32 = 2.1;
 const HATCH: f32 = 3.6;
 
@@ -113,7 +111,10 @@ pub fn forged_plate(
     let legend_w = key_legend.map_or(0.0, |k| (k.len() as f32) * 7.5 + 16.0);
     let width = (text_galley.size().x + 36.0 + legend_w).max(min_width);
     let height = 30.0;
-    let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(
+        vec2(width + 2.0 * MOUNT, height + 2.0 * MOUNT),
+        Sense::click(),
+    );
 
     let dt = frame_dt(ui.ctx());
     if struck && !locked_out {
@@ -156,20 +157,12 @@ pub fn forged_plate(
     let center = rect.center() + vec2(dx, 0.0);
 
     let mut batch = ForgeBatch::new(center);
-    let casing = recessed_casing(hw, hh, hw - 3.0, hh - 3.0, 0.0, 2.2, 0.85);
-    let well = floor_quad(hw - 3.0, hh - 3.0, 0.05);
-    batch.forge(
-        &casing,
-        Material::Darkened(if response.hovered() && !locked_out {
-            1.15
-        } else {
-            1.0
-        }),
-    );
-    batch.forge(&well, Material::Abyss);
+    let casing = Liner::lining([hw, hh]);
+    casing.fit(&mut batch);
 
     let crown_top = 1.6 + elev * 2.8;
-    let crown = beveled_slab(0.0, 0.0, hw - 4.2, hh - 4.2, 0.1, crown_top, 1.35);
+    let [wide, tall] = casing.berth();
+    let crown = beveled_slab(0.0, 0.0, wide, tall, 0.1, crown_top, 1.35);
     batch.shadow(&crown, 0.1, 185);
     batch.forge(&crown, finish.face_material(pressed));
 
@@ -195,10 +188,16 @@ pub fn forged_plate(
     }
 
     if locked_out {
-        let grille =
-            Grille::over(Edge::square([hw - 1.5, hh - 1.5]), |_, _| crown_top - RIM).die(RIM);
-        batch.shadow(&grille, crown_top, lockout::SHADE);
-        batch.forge(&grille, finish::MACHINED);
+        let grille = Grille::over(Edge::about(casing.hole()), |x, y| {
+            if x.abs() <= hw && y.abs() <= hh {
+                crown_top
+            } else {
+                0.0
+            }
+        })
+        .wrought(0.0);
+        grille.shade(&mut batch, crown_top);
+        grille.fit(&mut batch);
     }
     batch.paint(ui.painter());
 
@@ -489,7 +488,8 @@ fn forged_section(
 
     let width = ui.available_width().max(180.0);
     let header_h = 30.0;
-    let (rect, response) = ui.allocate_exact_size(vec2(width, header_h), Sense::click());
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(width, header_h + 2.0 * MOUNT), Sense::click());
     if response.clicked() {
         if locked_out {
             shudder.trigger();
@@ -516,7 +516,7 @@ fn forged_section(
     }
 
     let angle = hinge.pos.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2;
-    let hw = width * 0.5;
+    let hw = width * 0.5 - MOUNT;
     let hh = header_h * 0.5;
     let center = rect.center() + vec2(dx, 0.0);
 
@@ -544,9 +544,16 @@ fn forged_section(
     batch.forge(&cap_rivet, Material::Bronze(1.2));
 
     if locked_out {
-        let grille = Grille::over(Edge::square([hw - 3.0, hh - 1.5]), |_, _| HATCH - RIM).die(RIM);
-        batch.shadow(&grille, RIM, lockout::SHADE);
-        batch.forge(&grille, finish::MACHINED);
+        let grille = Grille::over(Edge::about([hw, hh]), |x, y| {
+            if x.abs() <= hw && y.abs() <= hh {
+                HATCH
+            } else {
+                0.0
+            }
+        })
+        .wrought(0.0);
+        grille.shade(&mut batch, RIM);
+        grille.fit(&mut batch);
     }
     batch.paint(ui.painter());
 
@@ -954,11 +961,19 @@ impl PlatesTab {
                         if self.mono_locked {
                             let r = m_resp.rect;
                             let mut gb = ForgeBatch::new(r.center());
-                            let half = [r.width() * 0.48, r.height() * 0.48];
-                            let grille =
-                                Grille::over(Edge::square(half), |_, _| HATCH - RIM).die(RIM);
-                            gb.shadow(&grille, RIM, lockout::SHADE);
-                            gb.forge(&grille, finish::MACHINED);
+                            // The Monoglyph allocates its lockout envelope, so
+                            // the feet stand at the edge of its own rect.
+                            let half = [r.width() * 0.5 - MOUNT, r.height() * 0.5 - MOUNT];
+                            let grille = Grille::over(Edge::about(half), |x, y| {
+                                if x.abs() <= half[0] && y.abs() <= half[1] {
+                                    HATCH
+                                } else {
+                                    0.0
+                                }
+                            })
+                            .wrought(0.0);
+                            grille.shade(&mut gb, RIM);
+                            grille.fit(&mut gb);
                             gb.paint(ui.painter());
                             let tap =
                                 ui.interact(r, ui.make_persistent_id("cage-tap"), Sense::click());

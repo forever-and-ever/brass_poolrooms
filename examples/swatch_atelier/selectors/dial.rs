@@ -20,7 +20,9 @@ use super::{
     motion::{Carriage, PACE, Stop, Track},
 };
 use crate::swatch_atelier::{
-    forge::{ForgeBatch, frame_dt, paint_engraved_text, refusal_ping, sphere_dome, swirl_wake},
+    forge::{
+        ForgeBatch, frame_dt, paint_engraved_text, plate, refusal_ping, sphere_dome, swirl_wake,
+    },
     lockout::{self, Edge, Grille},
     materials::{finish, ink},
 };
@@ -44,9 +46,11 @@ const SWIRL: f32 = 0.1;
 const HUB: f32 = 4.4;
 const KNOB: f32 = 16.0;
 const NOSE: [f32; 2] = [12.0, 27.4];
-const GUARD: f32 = 29.2;
-const POINT: f32 = 31.0;
-const BERTH: f32 = 38.0;
+const GUARD: f32 = 28.4;
+const POINT: f32 = 32.0;
+const BERTH: f32 = 39.0;
+// No foot of a Lockout Grille reaches a plaque's point.
+const _: () = assert!(GUARD + lockout::FOOT < POINT);
 /// Half-width of the nose at its root, which the knob hides, and the chamfer
 /// of its flanks.
 const FLANK: f32 = 6.0;
@@ -58,6 +62,11 @@ const FLUTE: f32 = 1.6;
 /// width and the fall of the chamfer that breaks its rim.
 const CROWNING: f32 = 8.0;
 const BREAK: [f32; 2] = [1.5, 2.0];
+/// The rivet that holds the knob to its axle: the radius and the depth of
+/// the dish it draws the face down into, and the radius and the height of
+/// its head.
+const DISH: [f32; 2] = [7.0, 1.6];
+const HEAD: [f32; 2] = [2.3, 1.0];
 /// Heights above the panel: the nose's foot, which is the knob's too, and
 /// its face; the knob's crown; and a plaque.
 const RISE: [f32; 2] = [0.5, 3.4];
@@ -231,48 +240,8 @@ impl Plaque {
 
     /// The plaque as one die about its centre.
     fn die(&self) -> Model {
-        die(&self.outline, Vec2::ZERO, [0.0, PLAQUE], BEVEL)
+        plate(&self.outline, [0.0; 2], [0.0, PLAQUE], BEVEL)
     }
-}
-
-/// A plate over `outline`, which is star-shaped about `hub` and may run
-/// either way round: chamfered along every edge from its foot up to a face
-/// inset by `bevel`.
-fn die(outline: &[[f32; 2]], hub: Vec2, [foot, brow]: [f32; 2], bevel: f32) -> Model {
-    let count = outline.len();
-    let at = |index: usize| {
-        let [x, y] = outline[index % count];
-        vec2(x, y)
-    };
-    // Each edge's normal must point into the metal, whichever way the
-    // outline runs.
-    let area: f32 = (0..count)
-        .map(|index| at(index).x * at(index + 1).y - at(index + 1).x * at(index).y)
-        .sum();
-    let inward = |index: usize| {
-        let edge = (at(index + 1) - at(index)).normalized();
-        vec2(-edge.y, edge.x) * area.signum()
-    };
-    let inset = |index: usize| {
-        let [before, after] = [inward(index + count - 1), inward(index)];
-        at(index) + (before + after) * (bevel / (1.0 + before.dot(after)))
-    };
-    let face = |point: Vec2| Vertex::new(Vec3::new(point.x, point.y, brow), UP);
-    let mut model = Model::default();
-    for index in 0..count {
-        let [low, high] = [[at(index), at(index + 1)], [inset(index), inset(index + 1)]];
-        model.triangle(face(hub), face(high[0]), face(high[1]));
-        let outward = -inward(index);
-        let climb = brow - foot;
-        let lean = Vec3::new(outward.x * climb, outward.y * climb, bevel).normalized();
-        model.quad([
-            Vertex::new(Vec3::new(low[0].x, low[0].y, foot), lean),
-            Vertex::new(Vec3::new(low[1].x, low[1].y, foot), lean),
-            Vertex::new(Vec3::new(high[1].x, high[1].y, brow), lean),
-            Vertex::new(Vec3::new(high[0].x, high[0].y, brow), lean),
-        ]);
-    }
-    model
 }
 
 /// A hand on the knob: the place it hauls the nose toward, and the bearing it
@@ -563,7 +532,8 @@ impl Works {
         let angle = self.angle();
         let spindle = spot(Vec3::ZERO);
         [
-            ("KNOB", polar(KNOB - 5.0, angle + 1.1, CROWN)),
+            ("KNOB", polar(KNOB - 4.0, angle + 1.1, CROWN)),
+            ("RIVET", Vec3::new(0.0, 0.0, CROWN - DISH[1])),
             ("NOSE", polar(f32::midpoint(KNOB, NOSE[1]), angle, RISE[1])),
             (
                 "FLUTE",
@@ -589,9 +559,9 @@ impl Works {
         // the crown, and the axle's hole beneath them: all out of sight.
         let angle = self.angle();
         let middle = polar(f32::midpoint(NOSE[0], NOSE[1]), angle, 0.0);
-        let nose = die(
+        let nose = plate(
             &swung(angle, [[NOSE[0], -FLANK], [NOSE[1], 0.0], [NOSE[0], FLANK]]),
-            vec2(middle.x, middle.y),
+            [middle.x, middle.y],
             RISE,
             RIDGE,
         );
@@ -604,7 +574,7 @@ impl Works {
             [finish::DARK, finish::MACHINED]
         };
         // The Lockout Grille is the plunger's mesh, pillowed over the knob and
-        // the whole sweep of its nose. Its frame sits on the panel.
+        // the whole sweep of its nose. Its feet are screwed to the panel.
         let grille = self.locked.then(|| {
             Grille::over(Edge::round(GUARD), |x, y| {
                 let radius = x.hypot(y);
@@ -616,27 +586,43 @@ impl Works {
                     0.0
                 }
             })
-            .die(0.0)
+            .wrought(0.0)
         });
         if let Some(grille) = &grille {
-            batch.shadow(grille, 0.0, lockout::SHADE);
+            grille.shade(batch, 0.0);
         }
         batch.shadow(&nose, 0.0, 120);
         batch.shadow(&knob, 0.0, 150);
         batch.forge(&nose, pointer);
         batch.forge(&knob, body);
+        // The rivet is bare, like every fastener in a dark part.
+        batch.forge(
+            &sphere_dome(
+                0.0,
+                0.0,
+                CROWN - DISH[1],
+                HEAD[0],
+                HEAD[0],
+                HEAD[1],
+                4,
+                12,
+                true,
+            ),
+            pointer,
+        );
         if let Some(grille) = &grille {
-            batch.forge(grille, finish::MACHINED);
+            grille.fit(batch);
         }
     }
 }
 
 /// The knob, turned to `angle`: a disc whose rim is scalloped into flutes, a
 /// lobe standing over the nose, whose face is crowned to a sphere `CROWNING`
-/// times its width in radius, and whose rim is broken by a chamfer.
+/// times its width in radius and dished where the rivet was driven through
+/// its middle, and whose rim is broken by a chamfer.
 fn knob(angle: f32) -> Model {
     const SPOKES: usize = 144;
-    const RINGS: usize = 6;
+    const RINGS: usize = 12;
     let globe = CROWNING * 2.0 * KNOB;
     let [run, fall] = BREAK;
     let rim = |bearing: f32| KNOB - FLUTE * (0.5 - 0.5 * (FLUTES * (bearing - angle)).cos());
@@ -655,10 +641,20 @@ fn knob(angle: f32) -> Model {
     let crowned = |radius: f32, bearing: f32| {
         let lean = radius / globe;
         let upright = (1.0 - lean * lean).sqrt();
-        let outward = polar(lean, bearing, 0.0);
+        // The dish is steepest at the rivet and dies away into the crown.
+        let spare = (1.0 - radius / DISH[0]).max(0.0);
+        let outward = polar(
+            lean / upright - 2.0 * DISH[1] * spare / DISH[0],
+            bearing,
+            0.0,
+        );
         Vertex::new(
-            polar(radius, bearing, CROWN - globe * (1.0 - upright)),
-            Vec3::new(outward.x, outward.y, upright),
+            polar(
+                radius,
+                bearing,
+                CROWN - globe * (1.0 - upright) - DISH[1] * spare * spare,
+            ),
+            Vec3::new(outward.x, outward.y, 1.0).normalized(),
         )
     };
     let lip = |bearing: f32| crowned(rim(bearing) - run, bearing).position.z;
