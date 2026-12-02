@@ -14,10 +14,12 @@ use brass_poolrooms::{
 use super::forge::{
     ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, brass_rule, cylinder_segment,
     cylinder_z, floor_quad, frame_dt, paint_corner_brackets, paint_engraved_text,
-    paint_inspection_tag, recessed_casing, refusal_ping, sphere_dome, swatch_bay, tab_heading,
+    paint_inspection_tag, refusal_ping, sphere_dome, swatch_bay, tab_heading,
 };
 use super::lockout::{Edge, Grille, MOUNT};
-use super::materials::{ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, ink};
+use super::materials::{
+    ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
+};
 
 /// Heights above the panel: the face a Lockout Grille's shadow falls on, and
 /// the tallest hardware a hatch header carries.
@@ -293,11 +295,7 @@ pub fn gang_switch_bar(
     let mut bank_batch = ForgeBatch::new(bank_rect.center());
     let bhw = total_w * 0.5;
     let bhh = total_h * 0.5;
-    let casing = recessed_casing(bhw, bhh, bhw - 3.0, bhh - 3.0, 0.0, 2.4, 0.9);
-    let trough = floor_quad(bhw - 3.0, bhh - 3.0, 0.05);
-    bank_batch.shadow(&casing, -0.5, 165);
-    bank_batch.forge(&casing, Material::Darkened(1.02));
-    bank_batch.forge(&trough, Material::Abyss);
+    Liner::lining([bhw, bhh]).fit(&mut bank_batch);
     bank_batch.paint(ui.painter());
 
     let mut changed = false;
@@ -1038,11 +1036,7 @@ impl PlatesTab {
                 let hw = draw_rect.width() * 0.5;
                 let hh = draw_rect.height() * 0.5;
                 let mut ab = ForgeBatch::new(draw_rect.center());
-                let casing = recessed_casing(hw, hh, hw - 5.0, hh - 5.0, 0.0, 2.8, 1.2);
-                let slot = floor_quad(hw - 5.0, hh - 5.0, 0.08);
-                ab.shadow(&casing, -0.5, 170);
-                ab.forge(&casing, Material::Darkened(1.06));
-                ab.forge(&slot, Material::Abyss);
+                Liner::lining([hw, hh]).faced(&mut ab, [hw - 5.0, hh - 5.0], finish::CAST);
 
                 let fill_frac =
                     ((self.typewriter_text.chars().count() as f32) / 48.0).clamp(0.0, 1.0);

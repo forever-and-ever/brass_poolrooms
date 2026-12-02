@@ -13,11 +13,10 @@ use brass_poolrooms::{
 
 use super::{
     forge::{
-        ForgeBatch, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad, fluted_knob,
-        frame_dt, paint_engraved_text, recessed_casing, sphere_dome, swatch_bay, swirl_wake,
-        torus_ring,
+        ForgeBatch, Liner, Spring1D, beveled_slab, cylinder_segment, cylinder_z, fluted_knob,
+        frame_dt, paint_engraved_text, sphere_dome, swatch_bay, swirl_wake, torus_ring,
     },
-    materials::{ENAMEL_OPTIMAL, Material},
+    materials::{ENAMEL_OPTIMAL, Material, finish},
     plates::{PlateFinish, forged_plate},
 };
 
@@ -191,11 +190,7 @@ impl Positioners {
         let hw = total_w * 0.5;
         let hh = total_h * 0.5;
         let mut batch = ForgeBatch::new(rect.center());
-        let casing = recessed_casing(hw, hh, hw - 6.0, hh - 6.0, 0.0, 3.0, 1.2);
-        let cavity = floor_quad(hw - 6.0, hh - 6.0, 0.08);
-        batch.shadow(&casing, -0.5, 170);
-        batch.forge(&casing, Material::Darkened(1.06));
-        batch.forge(&cavity, Material::Abyss);
+        Liner::lining([hw, hh]).faced(&mut batch, [hw - 6.0, hh - 6.0], finish::CAST);
 
         let divisors = [10_000.0_f32, 1_000.0, 100.0, 10.0, 1.0];
         let start_x = -(total_w * 0.5) + 10.0 + drum_w * 0.5;
@@ -327,11 +322,7 @@ impl Positioners {
 
         let mut batch = ForgeBatch::new(pad_center);
         let frame_hw = side * 0.5;
-        let casing = recessed_casing(frame_hw, frame_hw, pad_hw, pad_hw, 0.0, 3.2, 1.4);
-        let bed = floor_quad(pad_hw, pad_hw, 0.08);
-        batch.shadow(&casing, -0.5, 180);
-        batch.forge(&casing, Material::Darkened(1.04));
-        batch.forge(&bed, Material::Abyss);
+        Liner::lining([frame_hw, frame_hw]).faced(&mut batch, [pad_hw, pad_hw], finish::CAST);
 
         // Origin crosshair grooves
         let h_groove = beveled_slab(0.0, 0.0, pad_hw - 4.0, 0.6, 0.1, 0.4, 0.0);

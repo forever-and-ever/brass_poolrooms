@@ -12,8 +12,8 @@ use brass_poolrooms::{
 
 use super::forge::{
     ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
-    floor_quad, frame_dt, paint_engraved_text, recessed_casing, refusal_ping, rod,
-    rotate_around_x_hinge, sphere_dome, swatch_bay, tab_heading,
+    floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
+    sphere_dome, swatch_bay, tab_heading,
 };
 use super::lockout::{Edge, Grille};
 use super::materials::{
@@ -291,11 +291,7 @@ impl GuardedSwitch {
         let mut batch = ForgeBatch::new(center);
 
         // Deep heavy bronze casing + abyss well
-        let casing = recessed_casing(27.0, 27.0, 21.0, 21.0, 0.0, 3.6, 1.4);
-        let well = floor_quad(21.0, 21.0, 0.1);
-        batch.shadow(&casing, -0.6, 185);
-        batch.forge(&casing, Material::Darkened(1.06));
-        batch.forge(&well, Material::Abyss);
+        Liner::lining([27.0, 27.0]).faced(&mut batch, [21.0, 21.0], finish::CAST);
 
         // Inner plunger (danger vermilion / love / bare bronze)
         let elev = self.plunger.pos.clamp(0.0, 1.15);
@@ -866,11 +862,7 @@ impl SwitchgearTab {
         let hw = width * 0.5;
         let hh = height * 0.5;
         let mut batch = ForgeBatch::new(rect.center());
-        let casing = recessed_casing(hw, hh, hw - 18.0, hh - 8.0, 0.0, 3.2, 1.4);
-        let well = floor_quad(hw - 18.0, hh - 8.0, 0.08);
-        batch.shadow(&casing, -0.5, 170);
-        batch.forge(&casing, Material::Darkened(1.04));
-        batch.forge(&well, Material::Abyss);
+        Liner::lining([hw, hh]).faced(&mut batch, [hw - 18.0, hh - 8.0], finish::CAST);
 
         // 3D cylindrical drum body running horizontally between twin brass end-caps
         let drum_hw = hw - 22.0;
@@ -1018,11 +1010,7 @@ impl SwitchgearTab {
         let hw = width * 0.5;
         let hh = 21.0;
         let mut batch = ForgeBatch::new(rect.center() + vec2(shud_dx, 0.0));
-        let casing = recessed_casing(hw, hh, hw - 18.0, 7.5, 0.0, 2.6, 1.2);
-        let slot = floor_quad(hw - 18.0, 7.5, 0.08);
-        batch.shadow(&casing, -0.5, 175);
-        batch.forge(&casing, Material::Darkened(1.04));
-        batch.forge(&slot, Material::Abyss);
+        Liner::lining([hw, hh]).faced(&mut batch, [hw - 18.0, 7.5], finish::CAST);
 
         // Twin blued-steel guide rods inside the slot
         let rod_hw = hw - 20.0;

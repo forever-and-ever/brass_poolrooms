@@ -13,12 +13,12 @@ use brass_poolrooms::{
 
 use super::{
     forge::{
-        ForgeBatch, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad, frame_dt,
-        paint_engraved_text, recessed_casing, sphere_dome, swatch_bay, tab_heading, torus_ring,
+        ForgeBatch, Liner, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad,
+        frame_dt, paint_engraved_text, sphere_dome, swatch_bay, tab_heading, torus_ring,
     },
     materials::{
         ENAMEL_BONE, ENAMEL_CAUTION, ENAMEL_COBALT, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL,
-        ENAMEL_SOOT, Material, ink,
+        ENAMEL_SOOT, Material, finish, ink,
     },
     plates::{PlateFinish, forged_plate},
 };
@@ -336,11 +336,7 @@ impl InstrumentsTab {
         let frac = self.manometer_level.pos.clamp(0.0, 1.0);
 
         let mut batch = ForgeBatch::new(rect.center());
-        let casing = recessed_casing(hw, hh, hw - 14.0, 7.5, 0.0, 3.0, 1.2);
-        let tube_bed = floor_quad(hw - 14.0, 7.5, 0.08);
-        batch.shadow(&casing, -0.5, 170);
-        batch.forge(&casing, Material::Darkened(1.05));
-        batch.forge(&tube_bed, Material::Abyss);
+        Liner::lining([hw, hh]).faced(&mut batch, [hw - 14.0, 7.5], finish::CAST);
 
         // Liquid amber column inside the recessed capillary
         let inner_w = (hw - 16.0) * 2.0;
@@ -393,11 +389,7 @@ impl InstrumentsTab {
         let frac = frac.clamp(0.0, 1.0);
 
         let mut batch = ForgeBatch::new(tube_center);
-        let casing = recessed_casing(thw, thh, 6.5, thh - 8.0, 0.0, 2.8, 1.1);
-        let bed = floor_quad(6.5, thh - 8.0, 0.08);
-        batch.shadow(&casing, -0.5, 170);
-        batch.forge(&casing, Material::Darkened(1.04));
-        batch.forge(&bed, Material::Abyss);
+        Liner::lining([thw, thh]).faced(&mut batch, [6.5, thh - 8.0], finish::CAST);
 
         let inner_h = (thh - 10.0) * 2.0;
         let fill_h = (inner_h * frac).max(2.0);
@@ -490,10 +482,8 @@ impl InstrumentsTab {
         let hh = 42.0;
 
         let mut batch = ForgeBatch::new(center);
-        let casing = recessed_casing(hw, hh, hw - 7.0, hh - 7.0, 0.0, 3.2, 1.3);
         let face = floor_quad(hw - 7.0, hh - 7.0, 0.2);
-        batch.shadow(&casing, -0.5, 180);
-        batch.forge(&casing, Material::Darkened(1.05));
+        Liner::lining([hw, hh]).faced(&mut batch, [hw - 7.0, hh - 7.0], finish::CAST);
         batch.forge(
             &face,
             if bone_face {
@@ -580,8 +570,6 @@ impl InstrumentsTab {
                         let is_sel = i == self.selected_pigment;
 
                         let mut b = ForgeBatch::new(c);
-                        let pan = recessed_casing(20.0, 20.0, 15.0, 15.0, 0.0, 2.8, 1.1);
-                        let soot = floor_quad(15.0, 15.0, 0.12);
                         // Subdivided pigment cake so procedural rough-paint grain breathes across facets
                         let mut cake = Model::default();
                         for gx in 0..3 {
@@ -599,16 +587,15 @@ impl InstrumentsTab {
                                 ));
                             }
                         }
-                        b.shadow(&pan, -0.4, 175);
-                        b.forge(
-                            &pan,
+                        Liner::lining([20.0, 20.0]).faced(
+                            &mut b,
+                            [15.0, 15.0],
                             if is_sel {
                                 Material::Bronze(1.18)
                             } else {
                                 Material::Darkened(1.02)
                             },
                         );
-                        b.forge(&soot, Material::Abyss);
                         b.forge(
                             &cake,
                             Material::RoughEnamel {
@@ -653,14 +640,10 @@ impl InstrumentsTab {
             let cz = 1.6 + elev * 3.8;
             let pc = pos2(pr.center().x, pr.top() + 48.0);
             let mut pb = ForgeBatch::new(pc);
-            let sock = recessed_casing(34.0, 34.0, 27.0, 27.0, 0.0, 3.4, 1.5);
-            let well = floor_quad(27.0, 27.0, 0.1);
             let crown = beveled_slab(0.0, 0.0, 24.0, 24.0, 0.1, cz, 2.0);
             let soot = floor_quad(17.0, 17.0, cz + 0.05);
             let floor = beveled_slab(0.0, 0.0, 15.8, 15.8, cz + 0.06, cz + 0.4, 0.3);
-            pb.shadow(&sock, -0.5, 185);
-            pb.forge(&sock, Material::Darkened(1.06));
-            pb.forge(&well, Material::Abyss);
+            Liner::lining([34.0, 34.0]).faced(&mut pb, [27.0, 27.0], finish::CAST);
             pb.shadow(&crown, 0.1, 195);
             pb.forge(&crown, Material::Darkened(1.02 - 0.25 * (1.0 - elev)));
             pb.forge(&soot, Material::Abyss);

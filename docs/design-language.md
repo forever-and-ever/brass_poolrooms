@@ -84,6 +84,18 @@ Read this for the method. A dial is not installed this way and must not grow
 liners: its axle passes through a hole no wider than itself, so nothing shows
 round its knob but the panel.
 
+## The casing
+
+One casing is made, and it is fitted everywhere. Whatever is let into the
+panel goes into a hole cased with a Liner: one strip of thin dark sheet bent
+round inside the hole, standing off its sides, with the faceplate or plunger
+let into it across the same gap. An aperture through a faceplate takes the
+same sheet, driven in flush. No mechanism has a cast frame, a bezel or a
+raised rim of its own.
+
+Production chrome still casts its casings (`build/foundry_atlas.rs`). That
+is a debt against this section.
+
 ## Restraint
 
 - A mechanism shows only its fringes. Working parts stand on edge or under

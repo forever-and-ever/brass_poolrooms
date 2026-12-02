@@ -9,8 +9,8 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ForgeBatch, beveled_slab, cylinder_segment, cylinder_z, floor_quad, fluted_knob,
-    paint_engraved_text, recessed_casing, sphere_dome, swatch_bay, tab_heading, torus_ring,
+    ForgeBatch, Liner, beveled_slab, cylinder_segment, cylinder_z, fluted_knob,
+    paint_engraved_text, sphere_dome, swatch_bay, tab_heading, torus_ring,
 };
 use super::materials::{ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, ink};
 
@@ -257,8 +257,6 @@ impl AlloysTab {
         let c = pos2(rect.center().x, rect.top() + 40.0);
         let mut batch = ForgeBatch::new(c);
 
-        let plate = recessed_casing(112.0, 28.0, 96.0, 11.0, 0.0, 2.8, 1.4);
-        let well = floor_quad(96.0, 11.0, 0.1);
         let shaft = cylinder_segment(
             Vec3::new(-94.0, 0.0, 2.2),
             Vec3::new(94.0, 0.0, 2.2),
@@ -278,9 +276,11 @@ impl AlloysTab {
         let carriage = beveled_slab(18.0, 0.0, 22.0, 17.0, 2.2, 8.2, 2.2);
         let boss = torus_ring(18.0, 0.0, 8.2, 8.0, 2.0, 18, 8);
 
-        batch.shadow(&plate, -0.5, 175);
-        batch.forge(&plate, Material::Darkened(self.exposure));
-        batch.forge(&well, Material::Abyss);
+        Liner::lining([112.0, 28.0]).faced(
+            &mut batch,
+            [96.0, 11.0],
+            Material::Darkened(self.exposure),
+        );
         batch.shadow(&shaft, 0.1, 170);
         batch.forge(&shaft, sub_mat);
         batch.forge(&rivets, sub_mat);
@@ -328,12 +328,12 @@ impl AlloysTab {
         let (rect, _) = ui.allocate_exact_size(vec2(64.0, 86.0), Sense::hover());
         let c = pos2(rect.center().x, rect.top() + 34.0);
         let mut batch = ForgeBatch::new(c);
-        let outer = recessed_casing(24.0, 24.0, 17.0, 17.0, 0.0, 3.4, 1.4);
-        let soot = floor_quad(17.0, 17.0, 0.12);
         let paint = beveled_slab(0.0, 0.0, 15.6, 15.6, 0.15, 1.4, 0.3);
-        batch.shadow(&outer, -0.5, 180);
-        batch.forge(&outer, Material::Darkened(self.exposure));
-        batch.forge(&soot, Material::Abyss);
+        Liner::lining([24.0, 24.0]).faced(
+            &mut batch,
+            [17.0, 17.0],
+            Material::Darkened(self.exposure),
+        );
         batch.forge(&paint, Material::RoughEnamel { albedo: rgb, seed });
         batch.paint(ui.painter());
 
