@@ -81,23 +81,9 @@ pub use typography::{FontScale, TypeRole, spatial_font, spatial_font_in};
 pub use wheel::take_control_wheel;
 
 #[cfg(feature = "foundry-atelier")]
-pub(crate) use foundry::{DieTopology, StudyEtch, StudyEtchPalette};
+pub(crate) use foundry::optics::{Candidate, Charge, Finish, Lay, Rig};
 #[cfg(feature = "foundry-atelier")]
-pub(crate) use monoglyph::paint_study_etch;
-
-/// The brass candidate the optics atlas bakes for these registers.
-#[cfg(feature = "foundry-atelier")]
-pub(crate) fn optics_candidate(
-    charge: usize,
-    grain: usize,
-    room: usize,
-) -> foundry::optics::Candidate {
-    foundry::optics::Candidate {
-        charge: foundry::optics::CHARGES[charge],
-        grain: foundry::optics::GRAINS[grain],
-        room: foundry::optics::ROOMS[room],
-    }
-}
+pub(crate) use relief::{Blank, Floor, Mark, Pressing, Punch, paint as paint_pressing};
 
 const TYPEFACE: &[u8] = include_bytes!("../assets/fonts/poolrooms/PoolroomsTypewriter-Light.otf");
 

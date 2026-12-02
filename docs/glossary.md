@@ -2,8 +2,14 @@
 
 - **Aperture**: an opening through a casing that exposes an interior or admits
   a moving part.
+- **Blacking**: black lacquer flooded into a mark's recess and wiped off the
+  face. A narrow stroke keeps it to the brim; a broad floor is wiped thin in
+  the middle.
 - **Casing**: the rigid foundry-made body embedded in the substrate; it
   encloses and locates a mechanism but does not move with that mechanism.
+- **Die roll**: the edge of a crown dragged down and burnished where a punch
+  entered it. It lies outside the stroke and is what an eye straight in front
+  sees of a stamping.
 - **Detent**: one discrete stable position of a mechanism.
 - **Font scale**: the closed Standard (100%), Large (125%), or Extra Large
   (150%) preset applied to semantic application type before layout and
@@ -19,6 +25,8 @@
   out** only when this grille physically embodies its disabled state.
 - **Love paint**: the deep-pink, rough coating confined to the flat floor of a
   steep engraving. Its soot keyline exposes the underlying primer.
+- **Lay**: the direction a finishing tool's scratches run across a face. Their
+  depth is the face's **tooth**.
 - **Lead screw**: a threaded shaft whose fixed lead converts rotation into the
   axial travel of a captive nut. A screw scroll uses that nut as its visible
   scroll-position indicator.
@@ -44,6 +52,10 @@
   monoglyph or key well may terminate its trailing edge as an inert legend.
 - **Plunger**: the translating actuator seated in a casing. Its **crown** is the
   visible moving face presented to the hand.
+- **Pressing**: one brass part resolved to device pixels from a single lit
+  surface: its blank, the mark punched into its crown and the lay of its
+  finishing. The Foundry Optics Atelier's trial embodiment of a mechanism's
+  metal; production mechanisms are still forged as baked meshes.
 - **Radiator**: a held local source that emits periodic waves into the water
   without displacing visible hardware.
 - **Rail**: the bounded linear transport along which a carriage, roller, or

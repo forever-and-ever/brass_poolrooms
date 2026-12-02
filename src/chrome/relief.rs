@@ -1,12 +1,12 @@
-//! A die-sunk mark struck as real relief.
+//! A pressing: one brass part resolved to device pixels from its own surface.
 //!
-//! The typeface's outline becomes a recess punched into the crown: a rolled
-//! lip, a drafted wall, a coved toe and a rough floor. Every device pixel is
-//! resolved from samples of that surface, each lit by the key, shadowed by
-//! the wall above it, closed in by the cavity around it and soiled where
-//! oxide lodges. Every dimension is in points and nothing is authored in
-//! pixels, so a finer raster shows more of the same object and a coarser one
-//! less of it.
+//! A blank's faces, the mark a punch sinks into its crown and the scratches
+//! its finishing left are one field of heights. Every device pixel is
+//! resolved from samples of that field, each lit by the rig past whatever
+//! stands in its way, closed in by the cavity around it and darkened where
+//! patina or blacking lodges. Dimensions are in points, so a finer raster
+//! shows more of the same object; only a mark's stems are moved, onto the
+//! raster they will be read on, as a typeface is fitted to a small size.
 
 use std::{collections::HashMap, f32::consts::TAU, sync::Arc};
 
@@ -15,14 +15,19 @@ use egui::{
     Color32, ColorImage, Pos2, Rect, TextureHandle, TextureOptions, Vec2, mutex::Mutex, pos2, vec2,
 };
 
-use super::foundry::{
-    DANGER_PAINT, LOVE_PAINT, SootKeyline, StudyFloor,
-    optics::{self, Candidate, Sky, smoothstep},
+use super::{
+    MechanismSize,
+    foundry::{
+        DANGER_PAINT, LOVE_PAINT,
+        law::{
+            CASING_RIM_BEVEL, CASING_RIM_RISE, MOMENTARY_CASING_INSET, MONOGLYPH_BEVEL_DEPTH,
+            MONOGLYPH_REST, RIM_WIDTH, momentary_gauge,
+        },
+        optics::{self, Candidate, EYE, Lay, Sky, share, smoothstep},
+    },
+    monoglyph::ETCH_INK_PER_CROWN,
 };
 
-/// Irradiance of the key on a face turned squarely to it, in the units the
-/// room's sky is measured in.
-const KEY_IRRADIANCE: f32 = 0.58;
 /// How bright the cavity's own brass stands in for the sky it hides.
 const BOUNCE: f32 = 0.6;
 /// A mark whose mean stroke would fall below this many device pixels is cut
@@ -32,88 +37,147 @@ const LEAST_STROKE: f32 = 1.5;
 const LEAST_LAND: f32 = 1.75;
 /// The share of a stroke's half-width its wall and cove may take. The rest
 /// is floor, which carries the mark's tone at every size.
-const WALL_SHARE: f32 = 0.5;
-/// Pitch of the floor's coarsest grain and its rise, in points. Two finer
-/// octaves ride on it: a raster too coarse for those still shows this one.
+const WALL_SHARE: f32 = 0.35;
+/// Slope of a punch's wall from the crown's plane, and the radius its toe
+/// meets the floor at for each point of depth.
+const DRAFT: f32 = 1.308_997;
+const COVE: f32 = 0.55;
+/// How far from a mark the metal a punch throws up dies away, in points.
+const UPSET_RUN: f32 = 0.8;
+/// Pitch of a punched floor's coarsest grain and its rise, in points. Two
+/// finer octaves ride on it: a raster too coarse for those still shows this
+/// one.
 const GRAIN_PITCH: f32 = 2.4;
 const GRAIN_RISE: f32 = 0.16;
+/// Length and pitch of a lay's coarsest scratches and the rise of a full
+/// tooth, in points.
+const LAY_RUN: f32 = 11.0;
+const LAY_PITCH: f32 = 1.3;
+const LAY_RISE: f32 = 0.05;
+/// Pitch of the undulation a hand-dressed face is left with and the rise of
+/// a full waviness, in points.
+const WAVE_PITCH: f32 = 7.0;
+const WAVE_RISE: f32 = 0.2;
 /// Pitch of the screen an enamel was pulled through, in points.
 const WEAVE_PITCH: f32 = 0.7;
-/// How much of a full-depth recess the oxide holds, and how much of that the
-/// floor's high grain has shed. A shallower strike is a narrower crevice: the
-/// buffing wheel reaches less of it, and it keeps more oxide and a blacker
-/// one.
-const OXIDE_HOLD: f32 = 0.86;
-const OXIDE_BREAK: f32 = 0.14;
-/// Corner radius of a cameo's field, in points.
+/// The share of a recess's depth a wiping rag reaches into: hardly any of a
+/// stroke narrower than the first half-width, in points, and this much of
+/// one broader than the second. Below that, how much blacking the floor's
+/// high grain has shed.
+const WIPE: [f32; 2] = [0.12, 0.6];
+const WIPE_HALF: [f32; 2] = [0.6, 2.5];
+const BLACKING_BREAK: f32 = 0.14;
+/// The polish a punch leaves on the metal it drags down, in percent.
+const BURNISH: u8 = 88;
+/// What blacking returns of the light on it.
+const BLACKING: [f32; 3] = [0.040, 0.031, 0.024];
+/// What a full patina leaves of the brass under it.
+const PATINA: [f32; 3] = [0.46, 0.36, 0.27];
+/// How far in from a crown's edge handling keeps the brass bright, in points.
+const WEAR: f32 = 1.2;
+/// Rise of a crown's middle over its edge, in points.
+const CROWNING: f32 = 0.22;
+/// How much of the plunger's light a casing returns.
+const CASING_EXPOSURE: f32 = 0.58;
+/// A proud mark's ink per crown, the brass rim left round its field, and the
+/// field's corner radius, in points.
+const CAMEO_INK_PER_CROWN: f32 = 0.60;
+const CAMEO_RIM: f32 = 1.0;
 const FIELD_CORNER: f32 = 1.4;
 /// How much brighter than the crown a proud mark is buffed.
 const LAND_POLISH: f32 = 1.3;
-/// Impressions struck in one frame before the rest wait for the next.
-const STRIKES_PER_FRAME: u8 = 8;
+/// Pressings resolved in one frame before the rest wait for the next.
+const PRESSINGS_PER_FRAME: u8 = 4;
 /// Segments a curve of the outline is flattened into.
 const CURVE_STEPS: usize = 10;
 
-/// The cross-section a radiused punch leaves, in points and radians.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// The punch that sinks a mark and what was done to the recess after.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) struct Punch {
-    /// Floor below the crown.
+    /// Floor below the crown, in hundredths of a point.
+    pub(crate) depth: u8,
+    /// Radius the crown's edge is dragged down at, in hundredths of a point:
+    /// the die roll.
+    pub(crate) roll: u8,
+    /// Height of the metal thrown up round the mark, in hundredths of a
+    /// point.
+    pub(crate) upset: u8,
+    /// How much blacking the wiped recess still holds, in percent.
+    pub(crate) blacking: u8,
+    /// Whether the mark's stems are moved onto the raster.
+    pub(crate) fitted: bool,
+}
+
+/// The cross-section a punch leaves in a stroke, in points and radians: the
+/// crown's edge rolls over at `roll`, a wall drops at `draft` and meets the
+/// floor at `cove`.
+#[derive(Clone, Copy)]
+struct Section {
     depth: f32,
-    /// Radius the crown's edge rolls over at.
-    lip: f32,
-    /// Radius the wall meets the floor at.
+    roll: f32,
     cove: f32,
-    /// Slope of the wall from the crown's plane.
     draft: f32,
 }
 
-impl Punch {
-    pub(crate) const RADIUSED: Self = Self {
-        depth: 1.0,
-        lip: 0.16,
-        cove: 0.55,
-        draft: 1.308_997,
-    };
-
-    /// Horizontal runs of the lip, the wall and the cove.
-    fn runs(self) -> [f32; 3] {
-        let (sin, cos) = self.draft.sin_cos();
-        let wall_drop = (self.depth - (self.lip + self.cove) * (1.0 - cos)).max(0.0);
-        [self.lip * sin, wall_drop * cos / sin, self.cove * sin]
+impl Section {
+    /// A section of this depth. One too shallow for its radii has no wall,
+    /// and turns from roll to cove at a gentler slope.
+    fn new(depth: f32, roll: f32, cove: f32) -> Self {
+        let turn = (1.0 - depth / (roll + cove).max(1e-4))
+            .clamp(-1.0, 1.0)
+            .acos();
+        Self {
+            depth,
+            roll,
+            cove,
+            draft: DRAFT.min(turn),
+        }
     }
 
-    /// The same punch ground down in proportion until a stroke of half-width
-    /// `half` keeps its floor: a fine line is struck shallower than a broad
-    /// one.
-    fn fitted(self, half: f32) -> Self {
-        let [_, wall, cove] = self.runs();
-        let fit = (WALL_SHARE * half / (wall + cove)).min(1.0);
-        Self {
-            depth: self.depth * fit,
-            lip: self.lip * fit,
-            cove: self.cove * fit,
-            draft: self.draft,
-        }
+    /// The section `punch` leaves in a stroke of half-width `half`: ground
+    /// down until the stroke keeps its floor, so that a fine line is sunk
+    /// shallower than a broad one. The roll lies outside the stroke and is
+    /// not ground.
+    fn fitted(punch: Punch, half: f32) -> Self {
+        let (depth, roll) = (hundredths(punch.depth), hundredths(punch.roll));
+        let [_, wall, cove] = Self::new(depth, roll, COVE * depth).runs();
+        let fit = (WALL_SHARE * half / (wall + cove).max(1e-4)).min(1.0);
+        Self::new(depth * fit, roll, COVE * depth * fit)
+    }
+
+    /// Horizontal runs of the roll, the wall and the cove.
+    fn runs(self) -> [f32; 3] {
+        let (sin, cos) = self.draft.sin_cos();
+        let wall_drop = (self.depth - (self.roll + self.cove) * (1.0 - cos)).max(0.0);
+        [
+            self.roll * sin,
+            wall_drop * cos / sin.max(1e-4),
+            self.cove * sin,
+        ]
     }
 
     /// Depth below the crown, `inside` points within the outline.
     fn sink(self, inside: f32) -> f32 {
-        let [lip_run, wall_run, cove_run] = self.runs();
+        let [roll_run, wall_run, cove_run] = self.runs();
         let (sin, cos) = self.draft.sin_cos();
-        let along = inside + lip_run;
+        let along = inside + roll_run;
         if along <= 0.0 {
             0.0
-        } else if along < lip_run {
-            self.lip - (self.lip * self.lip - along * along).sqrt()
-        } else if along < lip_run + wall_run {
-            self.lip * (1.0 - cos) + (along - lip_run) * sin / cos
-        } else if along < lip_run + wall_run + cove_run {
-            let short = lip_run + wall_run + cove_run - along;
+        } else if along < roll_run {
+            self.roll - (self.roll * self.roll - along * along).sqrt()
+        } else if along < roll_run + wall_run {
+            self.roll * (1.0 - cos) + (along - roll_run) * sin / cos
+        } else if along < roll_run + wall_run + cove_run {
+            let short = roll_run + wall_run + cove_run - along;
             self.depth - (self.cove - (self.cove * self.cove - short * short).sqrt())
         } else {
             self.depth
         }
     }
+}
+
+fn hundredths(count: u8) -> f32 {
+    f32::from(count) / 100.0
 }
 
 /// Pen that flattens a glyph into line segments, in font units with y up.
@@ -168,12 +232,22 @@ impl ttf_parser::OutlineBuilder for Tracer {
     }
 }
 
+/// One straight run of an outline that lies across an axis: where it stands
+/// on that axis in device pixels, what it spans along the other in points,
+/// its length in device pixels, and whether the ink lies beyond it.
+struct Run {
+    at: f32,
+    span: [f32; 2],
+    length: f32,
+    leading: bool,
+}
+
 /// A glyph's outline in points about the centre of its ink, y down.
 struct Outline {
     segments: Vec<[Vec2; 2]>,
     area: f32,
     perimeter: f32,
-    half_extent: Vec2,
+    bounds: [Vec2; 2],
 }
 
 impl Outline {
@@ -196,25 +270,31 @@ impl Outline {
                 (f32::midpoint(low, high) - point.y) * scale,
             )
         };
-        let segments = tracer
-            .segments
-            .into_iter()
-            .map(|ends| ends.map(place))
-            .collect::<Vec<_>>();
-        let (area, perimeter) = segments
-            .iter()
-            .fold((0.0, 0.0), |(area, perimeter), [a, b]| {
-                (
-                    area + 0.5 * (a.x * b.y - a.y * b.x),
-                    perimeter + (*b - *a).length(),
-                )
-            });
-        Some(Self {
-            segments,
-            area: f32::abs(area),
-            perimeter,
-            half_extent: vec2(right - left, high - low) * (0.5 * scale),
-        })
+        let mut outline = Self {
+            segments: tracer
+                .segments
+                .into_iter()
+                .map(|ends| ends.map(place))
+                .collect(),
+            area: 0.0,
+            perimeter: 0.0,
+            bounds: [Vec2::ZERO; 2],
+        };
+        outline.measure();
+        Some(outline)
+    }
+
+    fn measure(&mut self) {
+        let (mut area, mut perimeter) = (0.0, 0.0);
+        let mut bounds = [Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)];
+        for &[a, b] in &self.segments {
+            area += 0.5 * (a.x * b.y - a.y * b.x);
+            perimeter += (b - a).length();
+            bounds = [bounds[0].min(a), bounds[1].max(a)];
+        }
+        self.area = f32::abs(area);
+        self.perimeter = perimeter;
+        self.bounds = bounds;
     }
 
     /// Distance of `point` from the outline: positive within the ink.
@@ -240,42 +320,487 @@ impl Outline {
             nearest.sqrt()
         }
     }
+
+    /// Fit the outline to a raster of `scale` device pixels a point whose
+    /// grid lies `phase` of a pixel from the outline's origin: every stem
+    /// takes a whole number of pixels and stands on pixel edges once swollen
+    /// by `swell` points, and the outline between stems follows them.
+    fn fit(&mut self, scale: f32, phase: Vec2, swell: f32) {
+        for axis in 0..2 {
+            let pins = self.pins(axis, scale, phase[axis], swell * scale);
+            for end in self.segments.iter_mut().flatten() {
+                end[axis] = (warp(&pins, end[axis] * scale + phase[axis]) - phase[axis]) / scale;
+            }
+        }
+        self.measure();
+    }
+
+    /// The straight runs of the outline that lie across `axis` and are
+    /// long enough to be seen as edges, in rising order.
+    fn runs(&self, axis: usize, scale: f32, phase: f32) -> Vec<Run> {
+        let other = 1 - axis;
+        let mut runs: Vec<Run> = Vec::new();
+        for &[a, b] in &self.segments {
+            let length = ((b[other] - a[other]) * scale).abs();
+            if length < 0.35 || ((b[axis] - a[axis]) * scale).abs() > 0.07 * length {
+                continue;
+            }
+            let at = f32::midpoint(a[axis], b[axis]) * scale + phase;
+            let span = [a[other].min(b[other]), a[other].max(b[other])];
+            let mut probe = (a + b) * 0.5;
+            probe[axis] += 0.25 / scale;
+            let leading = self.inside(probe) > 0.0;
+            match runs
+                .iter_mut()
+                .find(|run| run.leading == leading && (run.at - at).abs() < 0.2)
+            {
+                Some(run) => {
+                    run.at = (run.at * run.length + at * length) / (run.length + length);
+                    run.length += length;
+                    run.span = [run.span[0].min(span[0]), run.span[1].max(span[1])];
+                }
+                None => runs.push(Run {
+                    at,
+                    span,
+                    length,
+                    leading,
+                }),
+            }
+        }
+        runs.retain(|run| run.length >= 0.9);
+        runs.sort_by(|a, b| a.at.total_cmp(&b.at));
+        runs
+    }
+
+    /// Where the straight runs across `axis` stand and where each should:
+    /// pairs of device-pixel coordinates in rising order.
+    fn pins(&self, axis: usize, scale: f32, phase: f32, swell: f32) -> Vec<[f32; 2]> {
+        let runs = self.runs(axis, scale, phase);
+        // A stem is a leading run and the nearest trailing run that faces it.
+        let widest = (0.34 * (self.bounds[1] - self.bounds[0]).max_elem() * scale).max(2.5);
+        let mut paired = vec![false; runs.len()];
+        let mut stems = Vec::new();
+        for near in 0..runs.len() {
+            if !runs[near].leading {
+                continue;
+            }
+            let facing = (near + 1..runs.len()).find(|&far| {
+                let lap = runs[near].span[1].min(runs[far].span[1])
+                    - runs[near].span[0].max(runs[far].span[0]);
+                !runs[far].leading
+                    && !paired[far]
+                    && runs[far].at - runs[near].at <= widest
+                    && lap * scale > 0.5 * runs[near].length.min(runs[far].length)
+            });
+            if let Some(far) = facing {
+                paired[near] = true;
+                paired[far] = true;
+                stems.push([runs[near].at - swell, runs[far].at + swell]);
+            }
+        }
+
+        // Stems are stood in turn, each a whole number of pixels wide and a
+        // whole number from the one before it.
+        let mut pins = Vec::new();
+        let mut last: Option<[f32; 2]> = None;
+        for [near, far] in stems {
+            let width = (far - near).round().max(1.0);
+            let mut place = (0.5 * (near + far - width)).round();
+            if let Some([edge, stood]) = last {
+                let gap = near - edge;
+                if gap < 0.3 {
+                    continue;
+                }
+                place = if gap < 2.5 {
+                    stood + gap.round().max(1.0)
+                } else {
+                    place.max(stood + 2.0)
+                };
+            }
+            pins.push([near + swell, place + swell]);
+            pins.push([far - swell, place + width - swell]);
+            last = Some([far, place + width]);
+        }
+        // A run with no partner is the edge of a broad shape, and goes to
+        // the nearest pixel edge that keeps it clear of every stem.
+        for (run, _) in runs.iter().zip(&paired).filter(|(_, paired)| !**paired) {
+            let lean = if run.leading { -swell } else { swell };
+            let pin = [run.at, (run.at + lean).round() - lean];
+            let clear = pins.iter().all(|other: &[f32; 2]| {
+                (pin[0] - other[0]).abs() > 0.75
+                    && (pin[1] - other[1]) * (pin[0] - other[0]).signum() >= 0.5
+            });
+            if clear {
+                pins.push(pin);
+            }
+        }
+        pins.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        pins
+    }
 }
 
-/// The struck surface as heights in device pixels on a grid `step` pixels
-/// apart: zero on the crown, negative below it.
+/// Where `at` goes when the outline is drawn through `pins`: with its
+/// neighbours between two of them, and with the nearest beyond them all.
+fn warp(pins: &[[f32; 2]], at: f32) -> f32 {
+    let after = pins.partition_point(|pin| pin[0] <= at);
+    match (
+        after.checked_sub(1).map(|before| pins[before]),
+        pins.get(after),
+    ) {
+        (Some([from, to]), Some(&[next_from, next_to])) => {
+            to + (at - from) * (next_to - to) / (next_from - from)
+        }
+        (Some([from, to]), None) | (None, Some(&[from, to])) => at + to - from,
+        (None, None) => at,
+    }
+}
+
+/// What a sample of a blank is made of.
+#[derive(Clone, Copy, PartialEq)]
+enum Matter {
+    /// Nothing: the bench shows through.
+    Absent,
+    /// The dark a part stands in.
+    Abyss,
+    /// The fixed frame round a plunger.
+    Casing,
+    /// Brass as it was cut.
+    Stock,
+    /// Brass a finishing tool was drawn over: it carries the lay, and a
+    /// patina wherever handling has not worn it.
+    Dressed,
+}
+
+/// One point of a blank: its height in points, what it is made of and how
+/// far it lies in from the edge handling keeps bright.
+#[derive(Clone, Copy)]
+struct Site {
+    height: f32,
+    matter: Matter,
+    edge: f32,
+}
+
+/// A part before it is marked.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) enum Blank {
+    /// A monoglyph's plunger at rest in its casing.
+    Plunger(MechanismSize),
+    /// A bevelled plate.
+    Plate,
+    /// A ball standing half out of the bench.
+    Ball,
+    /// A turned bar lying down the bench.
+    Barrel,
+    /// A lead screw lying down the bench.
+    Screw,
+}
+
+impl Blank {
+    const PLATE_HALF: f32 = 15.0;
+    const PLATE_BEVEL: f32 = 2.0;
+    const BALL: f32 = 9.0;
+    const BARREL: [f32; 2] = [7.0, 10.0];
+    const SCREW_CORE: f32 = 1.55;
+    const SCREW_THREAD: f32 = 0.9;
+    const SCREW_LEAD: f32 = 6.23;
+    const SCREW_HALF: f32 = 12.0;
+
+    /// Half the rectangle the blank is seen in, in points.
+    pub(crate) fn half(self) -> Vec2 {
+        match self {
+            Self::Plunger(size) => Vec2::splat(0.5 * size.side()),
+            Self::Plate => Vec2::splat(Self::PLATE_HALF),
+            Self::Ball => Vec2::splat(Self::BALL),
+            Self::Barrel => Self::BARREL.into(),
+            Self::Screw => vec2(Self::SCREW_CORE + Self::SCREW_THREAD, Self::SCREW_HALF),
+        }
+    }
+
+    /// Half the side of the square face a mark may be punched into.
+    fn crown(self) -> Option<f32> {
+        match self {
+            Self::Plunger(size) => Some(momentary_gauge(size.side() as u8).top_half),
+            Self::Plate | Self::Ball | Self::Barrel | Self::Screw => None,
+        }
+    }
+
+    fn site(self, point: Vec2) -> Site {
+        let absent = Site {
+            height: 0.0,
+            matter: Matter::Absent,
+            edge: 0.0,
+        };
+        let reach = point.abs().max_elem();
+        match self {
+            Self::Plunger(size) => {
+                let gauge = momentary_gauge(size.side() as u8);
+                let casing = gauge.socket_half - MOMENTARY_CASING_INSET;
+                let well = casing - RIM_WIDTH;
+                let (height, matter) =
+                    if reach > casing || (reach <= well && reach > gauge.body_half) {
+                        (0.0, Matter::Abyss)
+                    } else if reach > well {
+                        let shoulder = (casing - reach).min(reach - well) / CASING_RIM_BEVEL;
+                        (CASING_RIM_RISE * shoulder.min(1.0), Matter::Casing)
+                    } else if reach > gauge.top_half {
+                        let down = (reach - gauge.top_half) / (gauge.body_half - gauge.top_half);
+                        (MONOGLYPH_REST - MONOGLYPH_BEVEL_DEPTH * down, Matter::Stock)
+                    } else {
+                        let out = point.length_sq() / (2.0 * gauge.top_half * gauge.top_half);
+                        (MONOGLYPH_REST + CROWNING * (1.0 - out), Matter::Dressed)
+                    };
+                Site {
+                    height,
+                    matter,
+                    edge: gauge.top_half - reach,
+                }
+            }
+            Self::Plate => {
+                let face = Self::PLATE_HALF - Self::PLATE_BEVEL;
+                Site {
+                    height: Self::PLATE_BEVEL.min(Self::PLATE_HALF - reach),
+                    matter: if reach > face {
+                        Matter::Stock
+                    } else {
+                        Matter::Dressed
+                    },
+                    edge: face - reach,
+                }
+            }
+            Self::Ball => {
+                let within = Self::BALL * Self::BALL - point.length_sq();
+                if within < 0.0 {
+                    return absent;
+                }
+                Site {
+                    height: within.sqrt(),
+                    matter: Matter::Dressed,
+                    edge: f32::INFINITY,
+                }
+            }
+            Self::Barrel => {
+                let [radius, _] = Self::BARREL;
+                Site {
+                    height: (radius * radius - point.x * point.x).max(0.0).sqrt(),
+                    matter: Matter::Dressed,
+                    edge: f32::INFINITY,
+                }
+            }
+            Self::Screw => {
+                let crest = Self::SCREW_CORE + Self::SCREW_THREAD;
+                let turn =
+                    point.y / Self::SCREW_LEAD - (point.x / crest).clamp(-1.0, 1.0).asin() / TAU;
+                let radius = Self::SCREW_CORE
+                    + Self::SCREW_THREAD * (0.5 + 0.5 * (TAU * turn).cos()).powi(2);
+                let within = radius * radius - point.x * point.x;
+                if within < 0.0 {
+                    return absent;
+                }
+                Site {
+                    height: within.sqrt(),
+                    matter: Matter::Stock,
+                    edge: f32::INFINITY,
+                }
+            }
+        }
+    }
+}
+
+/// What lies on the floor of a mark.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) enum Floor {
+    /// The brass the punch left.
+    Bare,
+    /// Nothing: the floor is cut away to the dark.
+    Void,
+    Danger,
+    Love,
+}
+
+/// A glyph of the production typeface punched into a crown.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct Mark {
+    pub(crate) glyph: char,
+    /// Whether the glyph stands proud at the crown's height in a sunk field,
+    /// rather than being sunk itself.
+    pub(crate) proud: bool,
+    pub(crate) floor: Floor,
+    pub(crate) punch: Punch,
+}
+
+/// A mark made ready to be punched at one raster.
+struct Cut {
+    mark: Mark,
+    outline: Outline,
+    section: Section,
+    swell: f32,
+    /// Side of a proud mark's field.
+    field: Option<f32>,
+    /// How far the crown's edge runs before it reaches the wall.
+    roll_run: f32,
+    /// How far from the wall the punch has dragged the crown.
+    drag: f32,
+    /// The share of the recess's depth a wiping rag has reached into.
+    wipe: f32,
+    /// The rectangle the punch moves any metal in.
+    reach: [Vec2; 2],
+}
+
+impl Cut {
+    fn new(mark: Mark, blank: Blank, scale: f32, phase: Vec2) -> Option<Self> {
+        let crown = 2.0 * blank.crown()?;
+        let (ink, least) = if mark.proud {
+            (CAMEO_INK_PER_CROWN, LEAST_LAND)
+        } else {
+            (ETCH_INK_PER_CROWN, LEAST_STROKE)
+        };
+        let mut outline = Outline::cut(mark.glyph, crown * ink)?;
+        // Half the mean width of a stroke is its area over its perimeter.
+        let stroke = outline.area / outline.perimeter;
+        let swell = (0.5 * least / scale - stroke).clamp(0.0, 0.5 * stroke);
+        if mark.punch.fitted {
+            outline.fit(scale, phase, swell);
+        }
+        let field = mark.proud.then_some(crown - 2.0 * CAMEO_RIM);
+        let half = match field {
+            None => outline.area / outline.perimeter + swell,
+            Some(field) => (field * field - outline.area) / (4.0 * field + outline.perimeter),
+        };
+        let section = Section::fitted(mark.punch, half);
+        let [roll_run, ..] = section.runs();
+        let upset = hundredths(mark.punch.upset).signum();
+        let margin = Vec2::splat(roll_run + swell + 5.0 * UPSET_RUN * upset);
+        let reach = match field {
+            None => [outline.bounds[0] - margin, outline.bounds[1] + margin],
+            Some(field) => [
+                Vec2::splat(-0.5 * field) - margin,
+                Vec2::splat(0.5 * field) + margin,
+            ],
+        };
+        Some(Self {
+            mark,
+            outline,
+            section,
+            swell,
+            field,
+            roll_run,
+            drag: roll_run + UPSET_RUN * upset,
+            wipe: WIPE[0] + (WIPE[1] - WIPE[0]) * smoothstep(WIPE_HALF[0], WIPE_HALF[1], half),
+            reach,
+        })
+    }
+
+    fn reaches(&self, point: Vec2) -> bool {
+        let [min, max] = self.reach;
+        point.x >= min.x && point.y >= min.y && point.x <= max.x && point.y <= max.y
+    }
+
+    /// How far `point` lies within what the punch sinks, and whether it is
+    /// on a proud mark's land. A sunk mark keeps its drawn floor and rolls
+    /// the crown round it; a proud one shares the roll between its land and
+    /// the field, or a fine land would be all shoulder and no top.
+    fn inside(&self, point: Vec2) -> (f32, bool) {
+        let ink = self.outline.inside(point) + self.swell;
+        match self.field {
+            None => (ink, false),
+            Some(field) => (
+                square(point, 0.5 * field, FIELD_CORNER).min(-ink) - 0.5 * self.roll_run,
+                ink > 0.0,
+            ),
+        }
+    }
+}
+
+/// One sample of a pressing's surface.
+#[derive(Clone, Copy)]
+struct Sample {
+    /// In device pixels above the bench.
+    height: f32,
+    matter: Matter,
+    edge: f32,
+    /// The share of the punch's depth this sample was sunk.
+    sunk: f32,
+    /// The floor's grain here, in `-1.0..=1.0`.
+    rough: f32,
+    /// How much of this sample's surface the punch dragged and left bright.
+    burnish: f32,
+    proud: bool,
+}
+
+/// A pressing's surface as heights in device pixels on a grid `step` pixels
+/// apart.
 struct Ground {
     heights: Vec<f32>,
+    solid: Vec<bool>,
     columns: usize,
     rows: usize,
     step: f32,
+    /// The tallest height: nothing above it stands in a light's way.
+    ceiling: f32,
 }
 
 impl Ground {
-    fn height(&self, column: isize, row: isize) -> f32 {
+    fn index(&self, column: isize, row: isize) -> usize {
         let column = column.clamp(0, self.columns as isize - 1) as usize;
         let row = row.clamp(0, self.rows as isize - 1) as usize;
-        self.heights[row * self.columns + column]
+        row * self.columns + column
+    }
+
+    fn height(&self, column: isize, row: isize) -> f32 {
+        self.heights[self.index(column, row)]
+    }
+
+    /// Rise of the surface a step along `(across, down)`, taken from
+    /// whichever neighbours are of the part's own metal.
+    fn slope(&self, column: isize, row: isize, across: isize, down: isize) -> f32 {
+        let here = self.height(column, row);
+        let rise = |column, row| {
+            let index = self.index(column, row);
+            self.solid[index].then(|| self.heights[index] - here)
+        };
+        match (
+            rise(column + across, row + down),
+            rise(column - across, row - down),
+        ) {
+            (Some(ahead), Some(behind)) => 0.5 * (ahead - behind),
+            (Some(ahead), None) => ahead,
+            (None, Some(behind)) => -behind,
+            (None, None) => 0.0,
+        }
     }
 
     fn normal(&self, column: isize, row: isize) -> Vec3 {
-        let across = self.height(column + 1, row) - self.height(column - 1, row);
-        let down = self.height(column, row + 1) - self.height(column, row - 1);
-        Vec3::new(-across, -down, 2.0 * self.step).normalized()
+        Vec3::new(
+            -self.slope(column, row, 1, 0),
+            -self.slope(column, row, 0, 1),
+            self.step,
+        )
+        .normalized()
     }
 
-    /// The share of the key's card that sees this sample over the wall
-    /// up-screen of it.
-    fn lit(&self, column: isize, row: isize, reach: usize) -> f32 {
+    /// The share of a lamp `toward` that sees this sample past whatever
+    /// stands between them.
+    fn lit(&self, column: isize, row: isize, toward: Vec3) -> f32 {
+        let run = toward.x.hypot(toward.y);
+        let (across, down) = (toward.x / run, toward.y / run);
         let here = self.height(column, row) + 0.02;
         let mut open = 0_u8;
-        for rise in [1.35_f32, 1.732, 2.25] {
+        for steep in [0.78_f32, 1.0, 1.3] {
+            let rise = steep * self.step * toward.z / run;
             for sway in [-0.2_f32, 0.0, 0.2] {
-                let clear = (1..=reach).all(|pace| {
-                    let pace = pace as f32;
-                    let over = (column as f32 + sway * pace).round() as isize;
-                    self.height(over, row - pace as isize) <= here + pace * self.step * rise
-                });
+                let mut pace = 1.0;
+                let clear = loop {
+                    let level = here + pace * rise;
+                    if level > self.ceiling {
+                        break true;
+                    }
+                    let over = column as f32 + (across - sway * down) * pace;
+                    let up = row as f32 + (down + sway * across) * pace;
+                    if self.height(over.round() as isize, up.round() as isize) > level {
+                        break false;
+                    }
+                    pace += 1.0;
+                };
                 open += u8::from(clear);
             }
         }
@@ -335,223 +860,264 @@ fn grain(point: Vec2, seed: u32) -> f32 {
     upper + (lower - upper) * v
 }
 
-/// Which side of a mark's outline the punch sinks.
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Relief {
-    /// The mark is sunk into the crown.
-    Intaglio,
-    /// A square field of this side, in points, is sunk around the mark, which
-    /// stands proud at the crown's height.
-    Cameo { field: f32 },
+/// The relief of a full tooth at `point`, in `-1.0..=1.0`: long scratches
+/// along the lay, or pits where there is none.
+fn scratches(point: Vec2, lay: Lay) -> f32 {
+    let [along, across] = match lay {
+        Lay::Tumbled => {
+            return 0.6 * grain(point / LAY_PITCH, 0x51ed)
+                + 0.4 * grain(point / (0.45 * LAY_PITCH), 0x2f0b);
+        }
+        Lay::Across => [point.x, point.y],
+        Lay::Down => [point.y, point.x],
+    };
+    0.45 * grain(vec2(along / LAY_RUN, across / LAY_PITCH), 0x51ed)
+        + 0.35
+            * grain(
+                vec2(along / (0.6 * LAY_RUN), across / (0.45 * LAY_PITCH)),
+                0x2f0b,
+            )
+        + 0.20
+            * grain(
+                vec2(along / (1.7 * LAY_RUN), across / (2.2 * LAY_PITCH)),
+                0x9c41,
+            )
 }
 
-/// One mark to strike: a glyph of the production typeface whose ink spans
-/// `extent` points, which side of it sinks, the floor left there, the brass
-/// it is struck into and the oxide lodged in it.
-#[derive(Clone, Copy)]
-pub(crate) struct Strike {
-    pub(crate) glyph: char,
-    pub(crate) extent: f32,
-    pub(crate) relief: Relief,
-    pub(crate) floor: StudyFloor,
+/// One part to press: the blank, the mark punched into its crown and the
+/// brass, finish and light it is made and seen in.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct Pressing {
+    pub(crate) blank: Blank,
+    pub(crate) mark: Option<Mark>,
     pub(crate) stock: Candidate,
-    pub(crate) soot: SootKeyline,
 }
 
-/// A struck mark resolved to device pixels, and where its raster begins
-/// relative to the pixel holding the mark's centre.
+/// A pressing resolved to device pixels, and where its raster begins
+/// relative to the pixel holding the pressing's centre.
 struct Impression {
     size: [usize; 2],
     pixels: Vec<Color32>,
     min: Vec2,
 }
 
-impl Strike {
-    /// Strike at `scale` device pixels per point, the mark's centre lying
-    /// `phase` of a pixel into its pixel.
-    fn impress(self, scale: f32, phase: Vec2) -> Option<Impression> {
-        let outline = Outline::cut(self.glyph, self.extent)?;
-        // Half the mean width of a stroke is its area over its perimeter.
-        let stroke = outline.area / outline.perimeter;
-        let least = match self.relief {
-            Relief::Intaglio => LEAST_STROKE,
-            Relief::Cameo { .. } => LEAST_LAND,
-        };
-        let swell = (0.5 * least / scale - stroke).clamp(0.0, 0.5 * stroke);
-        let (half, bound) = match self.relief {
-            Relief::Intaglio => (stroke + swell, outline.half_extent + Vec2::splat(swell)),
-            Relief::Cameo { field } => (
-                (field * field - outline.area) / (4.0 * field + outline.perimeter),
-                Vec2::splat(0.5 * field),
-            ),
-        };
-        let punch = Punch::RADIUSED.fitted(half);
-        let fit = punch.depth / Punch::RADIUSED.depth;
-        let [lip_run, ..] = punch.runs();
-        let reach = (bound + Vec2::splat(lip_run + 0.5)) * scale;
+impl Pressing {
+    /// Resolve at `scale` device pixels per point, the pressing's centre
+    /// lying `phase` of a pixel into its pixel.
+    fn impress(self, scale: f32, phase: Vec2) -> Impression {
+        let reach = self.blank.half() * scale;
         let (min, max) = ((phase - reach).floor(), (phase + reach).ceil());
         let size = [(max.x - min.x) as usize, (max.y - min.y) as usize];
-        let fine = ((6.0 / scale).round() as usize).clamp(2, 6);
+        let fine = ((4.0 / scale).round() as usize).clamp(2, 4);
         let (columns, rows) = (size[0] * fine, size[1] * fine);
         let step = 1.0 / fine as f32;
-        let seed = self.glyph as u32;
+        let Candidate { finish, rig, .. } = self.stock;
+        let cut = self
+            .mark
+            .and_then(|mark| Cut::new(mark, self.blank, scale, phase));
+        let tooth = LAY_RISE * share(finish.tooth);
+        let wave = WAVE_RISE * share(finish.waviness);
+        // No two faces a hand has dressed undulate alike.
+        let seed = self.mark.map_or(0x7f4a, |mark| mark.glyph as u32);
 
-        let mut insides = Vec::with_capacity(columns * rows);
-        let mut prouds = Vec::with_capacity(columns * rows);
-        let mut roughs = Vec::with_capacity(columns * rows);
-        let mut heights = Vec::with_capacity(columns * rows);
-        let rise = GRAIN_RISE.min(0.2 * punch.depth);
+        let mut samples = Vec::with_capacity(columns * rows);
         for row in 0..rows {
             for column in 0..columns {
-                let sample = min + vec2(column as f32 + 0.5, row as f32 + 0.5) * step;
-                let point = (sample - phase) / scale;
-                let mark = outline.inside(point) + swell;
-                let inside = match self.relief {
-                    Relief::Intaglio => mark,
-                    Relief::Cameo { field } => square(point, 0.5 * field, FIELD_CORNER).min(-mark),
-                };
-                let rough = 0.5 * grain(point / GRAIN_PITCH, seed)
-                    + 0.33 * grain(point / (0.45 * GRAIN_PITCH), !seed)
-                    + 0.17 * grain(point / (0.2 * GRAIN_PITCH), seed.rotate_left(16));
-                let sunk = punch.sink(inside);
-                let bed = smoothstep(0.82, 1.0, sunk / punch.depth);
-                insides.push(inside);
-                prouds.push(self.relief != Relief::Intaglio && mark > 0.0);
-                roughs.push(rough);
-                heights.push(-(sunk + rise * bed * rough) * scale);
+                let place = min + vec2(column as f32 + 0.5, row as f32 + 0.5) * step;
+                let point = (place - phase) / scale;
+                let Site {
+                    mut height,
+                    matter,
+                    edge,
+                } = self.blank.site(point);
+                let (mut sunk, mut rough, mut burnish, mut proud) = (0.0, 0.0, 0.0, false);
+                if matter == Matter::Dressed {
+                    if let Some(cut) = cut.as_ref().filter(|cut| cut.reaches(point)) {
+                        let (inside, land) = cut.inside(point);
+                        let section = cut.section;
+                        let sink = section.sink(inside);
+                        sunk = sink / section.depth.max(1e-4);
+                        burnish = 1.0 - smoothstep(0.0, cut.drag, -inside);
+                        proud = land;
+                        rough = 0.5 * grain(point / GRAIN_PITCH, seed)
+                            + 0.33 * grain(point / (0.45 * GRAIN_PITCH), !seed)
+                            + 0.17 * grain(point / (0.2 * GRAIN_PITCH), seed.rotate_left(16));
+                        let bed = smoothstep(0.82, 1.0, sunk);
+                        height -= sink + GRAIN_RISE.min(0.2 * section.depth) * bed * rough;
+                        if cut.field.is_none() {
+                            height += hundredths(cut.mark.punch.upset)
+                                * (inside.min(0.0) / UPSET_RUN).exp()
+                                * (1.0 - sunk);
+                        }
+                    }
+                    height += tooth * (1.0 - sunk) * scratches(point, finish.lay);
+                    height += wave
+                        * (0.7 * grain(point / WAVE_PITCH, seed ^ 0x77)
+                            + 0.3 * grain(point / (0.45 * WAVE_PITCH), seed ^ 0x1234));
+                }
+                samples.push(Sample {
+                    height: height * scale,
+                    matter,
+                    edge,
+                    sunk,
+                    rough,
+                    burnish,
+                    proud,
+                });
             }
         }
+        let solid = |sample: &Sample| !matches!(sample.matter, Matter::Absent | Matter::Abyss);
         let ground = Ground {
-            heights,
+            heights: samples.iter().map(|sample| sample.height).collect(),
+            solid: samples.iter().map(solid).collect(),
             columns,
             rows,
             step,
+            ceiling: samples
+                .iter()
+                .filter(|sample| solid(sample))
+                .fold(0.0, |ceiling, sample| ceiling.max(sample.height)),
         };
 
-        let eye = Vec3::new(0.0, 0.0, 1.0);
-        let room = optics::room_irradiance(self.stock.room);
-        let crown = optics::brass(eye, eye, self.stock, Sky::OPEN);
-        let land = optics::develop(crown.map(|channel| channel * LAND_POLISH), 1.0);
-        let tone = optics::srgb_to_linear(self.soot.srgb());
-        // Liver-of-sulphur brown, deepening to black as the tone falls.
-        let soot = [1.0, 0.72, 0.42].map(|warmth| warmth * (0.02 + 6.0 * tone) * fit);
-        let hold = OXIDE_HOLD + (0.98 - OXIDE_HOLD) * (1.0 - fit);
-        let lodge = 0.24 - 0.22 * ((self.soot.width_pixels() - 0.5) / 0.75).clamp(0.0, 1.0);
-        let pigment = match self.floor {
-            StudyFloor::Bright | StudyFloor::Void => None,
-            StudyFloor::Danger(_) => Some(DANGER_PAINT),
-            StudyFloor::Love(_) => Some(LOVE_PAINT),
-        }
-        .map(|paint| {
+        let room = optics::room_irradiance(rig);
+        let crown = optics::brass(EYE, self.stock, Sky::OPEN);
+        let floor = self
+            .mark
+            .map(|mark| (mark.floor, share(mark.punch.blacking)));
+        let wipe = cut.as_ref().map_or(0.0, |cut| cut.wipe);
+        let burnished = Candidate {
+            finish: optics::Finish {
+                tooth: 0,
+                polish: finish.polish.max(BURNISH),
+                ..finish
+            },
+            ..self.stock
+        };
+        let pigment = |paint: Color32| {
             let [r, g, b, _] = paint.to_array();
             [r, g, b].map(optics::srgb_to_linear)
-        });
-        let shadow_reach = (punch.depth * scale / (1.35 * step)).ceil() as usize + 1;
-        let sky_reach = ((1.6 * punch.depth * scale / step).ceil() as usize).clamp(2, 16);
+        };
+        let sky_reach = ((1.5 * scale / step).ceil() as usize).clamp(3, 12);
 
         let mut pixels = Vec::with_capacity(size[0] * size[1]);
         for y in 0..size[1] {
             for x in 0..size[0] {
                 let mut light = [0.0_f32; 3];
-                let mut owned = 0.0_f32;
+                let mut owned = 0_u32;
                 for row in y * fine..(y + 1) * fine {
                     for column in x * fine..(x + 1) * fine {
-                        let inside = insides[row * columns + column];
-                        let proud = prouds[row * columns + column];
-                        if inside <= -lip_run {
-                            if proud {
-                                for channel in 0..3 {
-                                    light[channel] += land[channel];
-                                }
-                                owned += 1.0;
+                        let sample = samples[row * columns + column];
+                        match sample.matter {
+                            Matter::Absent => continue,
+                            Matter::Abyss => {
+                                owned += 1;
+                                continue;
                             }
-                            continue;
+                            Matter::Casing | Matter::Stock | Matter::Dressed => {}
                         }
-                        let rough = roughs[row * columns + column];
                         let (column, row) = (column as isize, row as isize);
-                        let depth = -ground.height(column, row) / (punch.depth * scale);
                         let normal = ground.normal(column, row);
-                        let lit = ground.lit(column, row, shadow_reach);
                         let open = ground.open(column, row, sky_reach);
-                        let facing = normal.dot(optics::key()).max(0.0);
+                        let lamp = |toward, strength: u8| {
+                            if strength == 0 {
+                                0.0
+                            } else {
+                                ground.lit(column, row, toward)
+                            }
+                        };
+                        let sky = Sky {
+                            open,
+                            key: lamp(optics::key(), rig.key),
+                            rake: lamp(optics::rake(), rig.rake),
+                            mirror: open * open,
+                        };
                         let matte = |albedo: [f32; 3]| -> [f32; 3] {
+                            let lamps = optics::lamp_irradiance(normal, rig, sky);
                             std::array::from_fn(|channel| {
                                 albedo[channel]
                                     * (room[channel] * open
-                                        + KEY_IRRADIANCE * facing * lit
+                                        + lamps
                                         + BOUNCE * crown[channel] * (1.0 - open))
                             })
                         };
-                        let sky = Sky {
-                            ambient: open,
-                            key: lit,
-                            mirror: open * open,
+                        // Handling keeps edges and proud metal bright, and a
+                        // punch drags bright metal down through the oxide:
+                        // patina holds only in the middle of a face.
+                        let (exposure, held) = match sample.matter {
+                            Matter::Casing => (CASING_EXPOSURE, 1.0),
+                            Matter::Dressed if sample.proud => (LAND_POLISH, 0.0),
+                            Matter::Dressed => (
+                                1.0,
+                                smoothstep(0.0, WEAR, sample.edge) * (1.0 - sample.burnish),
+                            ),
+                            Matter::Stock | Matter::Absent | Matter::Abyss => (1.0, 0.0),
                         };
-                        let polish = if proud { LAND_POLISH } else { 1.0 };
-                        let metal = optics::brass(normal, eye, self.stock, sky)
-                            .map(|channel| channel * polish);
-                        let bed = smoothstep(0.82, 1.0, depth);
-                        let oxide = hold
-                            * smoothstep(lodge, lodge + 0.35, depth)
-                            * (1.0 - OXIDE_BREAK * bed * (0.5 + 0.5 * rough));
-                        let mut face = mix(metal, matte(soot), oxide);
-                        match (self.floor, pigment) {
-                            (StudyFloor::Void, _) => {
-                                face = mix(face, [0.0; 3], smoothstep(0.30, 0.65, depth));
-                            }
-                            (_, Some(pigment)) => {
-                                // Ink wets the wall nearly to its lip,
-                                // bridges the floor's valleys and thins
-                                // over its peaks.
-                                let thin = smoothstep(0.35, 0.8, rough);
-                                let cover = smoothstep(0.12, 0.40, depth) * (1.0 - 0.7 * thin);
-                                let point = vec2(column as f32, row as f32) * (step / scale);
-                                let weave = 1.0
-                                    + 0.07
-                                        * (TAU * point.x / WEAVE_PITCH).sin()
-                                        * (TAU * point.y / WEAVE_PITCH).sin();
-                                let body = (0.80 + 0.20 * (1.0 - thin)) * weave;
-                                face =
-                                    mix(face, matte(pigment.map(|channel| channel * body)), cover);
-                            }
-                            (_, None) => {}
+                        let film = share(finish.patina) * held;
+                        let mut metal = optics::brass(normal, self.stock, sky);
+                        if sample.burnish > 0.0 {
+                            metal =
+                                mix(metal, optics::brass(normal, burnished, sky), sample.burnish);
                         }
-                        let own = if inside >= 0.0 || proud {
-                            1.0
-                        } else {
-                            smoothstep(-lip_run, -0.25 * lip_run, inside)
-                        };
-                        let display = optics::develop(face, 1.0);
+                        let mut face: [f32; 3] = std::array::from_fn(|channel| {
+                            metal[channel] * exposure * (1.0 + (PATINA[channel] - 1.0) * film)
+                        });
+                        if let Some((floor, blacking)) = floor.filter(|_| sample.sunk > 0.0) {
+                            let bed = smoothstep(0.82, 1.0, sample.sunk);
+                            let lodged = blacking
+                                * smoothstep(wipe, wipe + 0.3, sample.sunk)
+                                * (1.0 - BLACKING_BREAK * bed * (0.5 + 0.5 * sample.rough));
+                            face = mix(face, matte(BLACKING), lodged);
+                            match floor {
+                                Floor::Bare => {}
+                                Floor::Void => {
+                                    face = mix(face, [0.0; 3], smoothstep(0.30, 0.65, sample.sunk));
+                                }
+                                Floor::Danger | Floor::Love => {
+                                    let paint = pigment(if floor == Floor::Danger {
+                                        DANGER_PAINT
+                                    } else {
+                                        LOVE_PAINT
+                                    });
+                                    // Ink wets the wall nearly to its lip,
+                                    // bridges the floor's valleys and thins
+                                    // over its peaks.
+                                    let thin = smoothstep(0.35, 0.8, sample.rough);
+                                    let cover =
+                                        smoothstep(0.12, 0.40, sample.sunk) * (1.0 - 0.7 * thin);
+                                    let point = vec2(column as f32, row as f32) * (step / scale);
+                                    let weave = 1.0
+                                        + 0.07
+                                            * (TAU * point.x / WEAVE_PITCH).sin()
+                                            * (TAU * point.y / WEAVE_PITCH).sin();
+                                    let body = (0.80 + 0.20 * (1.0 - thin)) * weave;
+                                    face = mix(
+                                        face,
+                                        matte(paint.map(|channel| channel * body)),
+                                        cover,
+                                    );
+                                }
+                            }
+                        }
+                        let display = optics::develop(face, rig);
                         for channel in 0..3 {
-                            light[channel] += display[channel] * own;
+                            light[channel] += display[channel];
                         }
-                        owned += own;
+                        owned += 1;
                     }
                 }
-                pixels.push(if owned > 0.0 {
-                    let [r, g, b] = light.map(|channel| optics::linear_to_srgb(channel / owned));
-                    let cover = (owned / (fine * fine) as f32 * 255.0).round() as u8;
+                pixels.push(if owned > 0 {
+                    let [r, g, b] =
+                        light.map(|channel| optics::linear_to_srgb(channel / owned as f32));
+                    let cover = (owned as f32 / (fine * fine) as f32 * 255.0).round() as u8;
                     Color32::from_rgba_unmultiplied(r, g, b, cover)
                 } else {
                     Color32::TRANSPARENT
                 });
             }
         }
-        Some(Impression { size, pixels, min })
+        Impression { size, pixels, min }
     }
 }
-
-/// What tells one impression from another.
-type Die = (
-    char,
-    u32,
-    (u8, u32),
-    (u8, u32),
-    Candidate,
-    (u32, u8),
-    u32,
-    [u8; 2],
-);
 
 #[derive(Clone)]
 struct Coin {
@@ -560,42 +1126,40 @@ struct Coin {
     size: Vec2,
 }
 
-/// Every impression struck so far, each kept as a texture, and how many the
-/// present frame has struck.
-#[derive(Default)]
-struct Mint {
-    coins: HashMap<Die, Option<Coin>>,
-    frame: u64,
-    struck: u8,
+/// The pressing last resolved for one place on the bench.
+struct Berth {
+    pressing: Pressing,
+    coin: Coin,
+    seen: u64,
 }
 
-/// Paint `strike` centred on `centre`, device pixel for device pixel.
-pub(crate) fn paint(painter: &egui::Painter, clip: Rect, centre: Pos2, strike: Strike) {
+/// Every berth filled so far, each kept as a texture, and how many pressings
+/// the present frame has resolved.
+#[derive(Default)]
+struct Mint {
+    berths: HashMap<(egui::Id, u32, [u8; 2]), Berth>,
+    frame: u64,
+    pressed: u8,
+}
+
+/// Paint `pressing` centred on `centre` in the berth `berth` names, device
+/// pixel for device pixel, or every pixel `loupe` wide. A berth whose
+/// pressing has changed shows the one it holds until its turn at the press
+/// comes round.
+pub(crate) fn paint(
+    painter: &egui::Painter,
+    clip: Rect,
+    centre: Pos2,
+    berth: egui::Id,
+    pressing: Pressing,
+    loupe: f32,
+) {
     let scale = painter.pixels_per_point();
     let place = centre.to_vec2() * scale;
     let whole = place.floor();
     let phase = ((place - whole) * 8.0).round();
-    let floor = match strike.floor {
-        StudyFloor::Bright => (0, 0),
-        StudyFloor::Void => (1, 0),
-        StudyFloor::Danger(seed) => (2, seed),
-        StudyFloor::Love(seed) => (3, seed),
-    };
-    let relief = match strike.relief {
-        Relief::Intaglio => (0, 0),
-        Relief::Cameo { field } => (1, field.to_bits()),
-    };
-    let die = (
-        strike.glyph,
-        strike.extent.to_bits(),
-        relief,
-        floor,
-        strike.stock,
-        (strike.soot.width_pixels().to_bits(), strike.soot.srgb()),
-        scale.to_bits(),
-        [phase.x as u8, phase.y as u8],
-    );
-    // The mint is taken out of the context before it is used: striking loads
+    let key = (berth, scale.to_bits(), [phase.x as u8, phase.y as u8]);
+    // The mint is taken out of the context before it is used: pressing loads
     // a texture, which needs the context in turn.
     let mint = painter.ctx().data_mut(|data| {
         data.get_temp_mut_or_default::<Arc<Mutex<Mint>>>(egui::Id::new("brass relief mint"))
@@ -605,32 +1169,80 @@ pub(crate) fn paint(painter: &egui::Painter, clip: Rect, centre: Pos2, strike: S
     let frame = painter.ctx().cumulative_frame_nr();
     if mint.frame != frame {
         mint.frame = frame;
-        mint.struck = 0;
-    }
-    if !mint.coins.contains_key(&die) {
-        // A bench of marks is struck across a few frames, never in one.
-        if mint.struck == STRIKES_PER_FRAME {
-            painter.ctx().request_repaint();
-            return;
+        mint.pressed = 0;
+        // A bench the eye has left gives its berths up.
+        if mint.berths.len() > 1024 {
+            mint.berths.retain(|_, berth| berth.seen + 1 >= frame);
         }
-        mint.struck += 1;
-        let coin = strike.impress(scale, phase / 8.0).map(|impression| Coin {
-            min: impression.min,
-            size: vec2(impression.size[0] as f32, impression.size[1] as f32),
-            texture: painter.ctx().load_texture(
-                "brass relief",
-                ColorImage::new(impression.size, impression.pixels),
-                TextureOptions::NEAREST,
-            ),
-        });
-        let _absent = mint.coins.insert(die, coin);
     }
-    if let Some(Some(coin)) = mint.coins.get(&die) {
-        let _mark = painter.with_clip_rect(clip).image(
-            coin.texture.id(),
-            Rect::from_min_size(((whole + coin.min) / scale).to_pos2(), coin.size / scale),
+    if mint
+        .berths
+        .get(&key)
+        .is_none_or(|held| held.pressing != pressing)
+    {
+        // A bench of pressings is resolved across a few frames, never in one.
+        if mint.pressed == PRESSINGS_PER_FRAME {
+            painter.ctx().request_repaint();
+        } else {
+            mint.pressed += 1;
+            let impression = pressing.impress(scale, phase / 8.0);
+            let coin = Coin {
+                min: impression.min,
+                size: vec2(impression.size[0] as f32, impression.size[1] as f32),
+                texture: painter.ctx().load_texture(
+                    "brass pressing",
+                    ColorImage::new(impression.size, impression.pixels),
+                    TextureOptions::NEAREST,
+                ),
+            };
+            let _stale = mint.berths.insert(
+                key,
+                Berth {
+                    pressing,
+                    coin,
+                    seen: frame,
+                },
+            );
+        }
+    }
+    if let Some(held) = mint.berths.get_mut(&key) {
+        held.seen = frame;
+        let corner = (whole + held.coin.min) / scale - centre.to_vec2();
+        let _pressing = painter.with_clip_rect(clip).image(
+            held.coin.texture.id(),
+            Rect::from_min_size(centre + corner * loupe, held.coin.size * (loupe / scale)),
             Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
             Color32::WHITE,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Fitting exists to put every straight edge of a mark on a pixel edge,
+    /// whatever raster the mark falls on and wherever on it.
+    #[test]
+    fn fitted_runs_stand_on_pixel_edges() {
+        let swell = 0.06;
+        for scale in [1.0, 1.25, 2.0] {
+            for phase in [0.0, 0.375, 0.5] {
+                let mut outline = Outline::cut('✚', 11.0).unwrap();
+                outline.fit(scale, Vec2::splat(phase), swell);
+                for axis in 0..2 {
+                    let runs = outline.runs(axis, scale, phase);
+                    assert!(runs.len() >= 4, "the cross lost edges across axis {axis}");
+                    for run in runs {
+                        let lean = if run.leading { -swell } else { swell };
+                        let edge = run.at + lean * scale;
+                        assert!(
+                            (edge - edge.round()).abs() < 1e-2,
+                            "at {scale} px/pt, phase {phase}: axis {axis} has an edge at {edge}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

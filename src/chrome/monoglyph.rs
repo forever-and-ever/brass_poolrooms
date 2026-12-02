@@ -12,8 +12,6 @@ use egui::{
     Atom, Button, CursorIcon, FontId, Pos2, Rect, Response, Sense, Vec2, WidgetInfo, WidgetType,
 };
 
-#[cfg(feature = "foundry-atelier")]
-use super::relief::{Relief, Strike};
 use super::{MechanismSize, Symbol, foundry};
 
 use super::mechanism::{CouplingPorts, CouplingTarget, sealed};
@@ -22,12 +20,8 @@ use super::plunger::{
     PlungerWake, SpringLaw,
 };
 
-const ETCH_INK_PER_CROWN: f32 = 0.68;
-/// A proud mark's ink per crown, and the brass rim left round its field.
-#[cfg(feature = "foundry-atelier")]
-const CAMEO_INK_PER_CROWN: f32 = 0.60;
-#[cfg(feature = "foundry-atelier")]
-const CAMEO_RIM: f32 = 1.0;
+/// A sunk mark's ink per crown.
+pub(super) const ETCH_INK_PER_CROWN: f32 = 0.68;
 const BRIGHT_CUT_DEPTH: f32 = 0.72;
 const FLAT_CUT_DEPTH: f32 = 0.96;
 const SPRING_LAW: SpringLaw = SpringLaw {
@@ -611,63 +605,6 @@ fn etch(
             );
         }
     }
-}
-
-#[cfg(feature = "foundry-atelier")]
-pub(crate) fn paint_study_etch(
-    painter: &egui::Painter,
-    clip: Rect,
-    origin: Pos2,
-    glyph: char,
-    finish: MonoglyphFinish,
-    treatment: foundry::StudyEtch,
-    elevation: f32,
-    top_half: f32,
-) {
-    let depth = finish.depth();
-    let floor_scale = foundry::perspective_scale(elevation - depth);
-    let floor = match finish {
-        MonoglyphFinish::BrightCut => foundry::StudyFloor::Bright,
-        MonoglyphFinish::Void => foundry::StudyFloor::Void,
-        MonoglyphFinish::Danger => foundry::StudyFloor::Danger(glyph as u32),
-        MonoglyphFinish::Love => foundry::StudyFloor::Love(glyph as u32),
-    };
-    let crown = top_half * 2.0 * floor_scale;
-    let enamelled = matches!(
-        floor,
-        foundry::StudyFloor::Danger(_) | foundry::StudyFloor::Love(_)
-    );
-    let relief = match treatment.topology {
-        foundry::DieTopology::Radiused => Some(false),
-        foundry::DieTopology::Raised => Some(true),
-        foundry::DieTopology::Hybrid => Some(enamelled),
-        _ => None,
-    };
-    if let Some(cameo) = relief {
-        let (relief, ink) = if cameo {
-            let field = crown - 2.0 * CAMEO_RIM;
-            (Relief::Cameo { field }, CAMEO_INK_PER_CROWN)
-        } else {
-            (Relief::Intaglio, ETCH_INK_PER_CROWN)
-        };
-        super::relief::paint(
-            painter,
-            clip,
-            origin,
-            Strike {
-                glyph,
-                extent: crown * ink,
-                relief,
-                floor,
-                stock: treatment.stock,
-                soot: treatment.keyline,
-            },
-        );
-        return;
-    }
-    let galley = inscription(painter, glyph, crown);
-    let pos = origin - galley.mesh_bounds.center().to_vec2();
-    foundry::study_etch(painter, clip, pos, galley, treatment, floor);
 }
 
 #[allow(

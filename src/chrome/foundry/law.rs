@@ -7,7 +7,25 @@ pub(crate) const MECHANISM_SIDE_MEDIUM: u8 = 24;
 pub(crate) const MECHANISM_SIDE_LARGE: u8 = 32;
 pub(crate) const RIM_WIDTH: f32 = 1.0;
 pub(crate) const MOMENTARY_CASING_INSET: f32 = RIM_WIDTH;
+/// Rise of a casing's rim over the substrate.
+#[allow(
+    dead_code,
+    reason = "cut by the build-time geometry compiler; the library reads it only for the atelier's pressings"
+)]
+pub(crate) const CASING_RIM_RISE: f32 = 0.42;
+/// Run of each bevel of a casing's rim.
+#[allow(
+    dead_code,
+    reason = "cut by the build-time geometry compiler; the library reads it only for the atelier's pressings"
+)]
+pub(crate) const CASING_RIM_BEVEL: f32 = 0.18;
 pub(crate) const MONOGLYPH_REST: f32 = 3.25;
+/// Drop of a monoglyph plunger's bevel from its crown to its body.
+#[allow(
+    dead_code,
+    reason = "cut by the build-time geometry compiler; the library reads it only for the atelier's pressings"
+)]
+pub(crate) const MONOGLYPH_BEVEL_DEPTH: f32 = 0.95;
 pub(crate) const MONOGLYPH_LATCH: f32 = -4.85;
 pub(crate) const MONOGLYPH_PRESS: f32 = -7.15;
 #[allow(

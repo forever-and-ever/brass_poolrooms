@@ -2,34 +2,31 @@
 //! feature-gated out of production dependencies, and rendered by the same
 //! egui/WGPU path as shipped mechanisms.
 
-use std::sync::Arc;
+use std::{
+    fmt::{Debug, Display},
+    hash::Hash,
+    ops::RangeInclusive,
+    sync::Arc,
+};
 
 use crate::{
     chrome::{
-        self, DieTopology, ForgedMesh, ForgedVertex, MechanismSize, Monoglyph, MonoglyphFinish,
-        StudyEtch, StudyEtchPalette, Symbol,
+        self, Blank, Candidate, Charge, Finish, Floor, ForgedMesh, ForgedVertex, Lay, Mark,
+        MechanismSize, Monoglyph, MonoglyphFinish, Pressing, Punch, Rail, Rig, Symbol,
     },
-    egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2},
+    egui::{
+        self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2,
+        emath::Numeric,
+    },
 };
 
 type BakedVertex = ForgedVertex;
 type BakedMesh = ForgedMesh;
-type BakedColor = [u8; 4];
 
 #[derive(Clone, Copy)]
 struct BakedStudyCell {
     button: BakedMesh,
     plate: BakedMesh,
-}
-
-#[derive(Clone, Copy)]
-struct BakedOpticsCell {
-    buttons: [BakedMesh; 3],
-    sockets: [BakedMesh; 3],
-    plate: BakedMesh,
-    sphere: BakedMesh,
-    cylinder: BakedMesh,
-    screw: BakedMesh,
 }
 
 mod material_atlas {
@@ -38,15 +35,10 @@ mod material_atlas {
     include!(concat!(env!("OUT_DIR"), "/material_study_atlas.rs"));
 }
 
-mod optics_atlas {
-    use super::{BakedColor, BakedMesh, BakedOpticsCell, BakedVertex};
-
-    include!(concat!(env!("OUT_DIR"), "/optics_atelier_atlas.rs"));
-}
-
-const SOOT_WIDTHS: [u8; 4] = [4, 6, 8, 10];
-const SOOT_SRGB: [u8; 4] = [0, 10, 26, 46];
-const DIFFICULT_SYMBOLS: [Symbol; 7] = [
+/// The marks that try a punch hardest, and the two plainest for a control.
+const TRIAL_SYMBOLS: [Symbol; 9] = [
+    Symbol::Add,
+    Symbol::Confirm,
     Symbol::Settings,
     Symbol::Save,
     Symbol::Rename,
@@ -56,118 +48,223 @@ const DIFFICULT_SYMBOLS: [Symbol; 7] = [
     Symbol::Visibility,
 ];
 
+/// Charges to start from, named for the alloys they are drawn after.
+const ALLOYS: [(&str, Charge); 9] = [
+    ("PRODUCTION", charge([104, 86, 58], [196, 170, 124])),
+    ("YELLOW", charge([132, 99, 35], [238, 202, 103])),
+    ("CARTRIDGE 70/30", charge([126, 100, 44], [236, 208, 120])),
+    ("NAVAL", charge([118, 96, 40], [228, 204, 112])),
+    ("MUNTZ 60/40", charge([140, 114, 52], [240, 220, 140])),
+    ("ALUMINIUM BRONZE", charge([128, 108, 56], [226, 206, 140])),
+    ("GILDING 95/5", charge([128, 84, 44], [226, 170, 110])),
+    ("PHOSPHOR BRONZE", charge([118, 88, 58], [214, 176, 128])),
+    ("NICKEL SILVER", charge([112, 106, 88], [214, 208, 186])),
+];
+
+const fn charge(body: [u8; 3], glint: [u8; 3]) -> Charge {
+    Charge { body, glint }
+}
+
+/// Rigs to start from.
+const RIGS: [(&str, Rig); 5] = [
+    ("BLACK ROOM", rig(100, 0, 0, 0, 0, 0)),
+    ("OVERHEAD CARD", rig(100, 0, 100, 100, 0, 0)),
+    ("FURNACE LINE", rig(100, 0, 0, 0, 100, 0)),
+    ("DARK FIELD", DARK_FIELD),
+    ("RAKED", rig(30, 150, 40, 0, 0, 10)),
+];
+
+const DARK_FIELD: Rig = rig(60, 100, 140, 60, 0, 0);
+
+const fn rig(key: u8, rake: u8, card: u8, strip: u8, furnace: u8, fill: u8) -> Rig {
+    Rig {
+        key,
+        rake,
+        card,
+        strip,
+        furnace,
+        fill,
+        exposure: 100,
+    }
+}
+
+/// Punches to start from, each with the account of its making.
+const PUNCHES: [(&str, &str, Punch); 4] = [
+    (
+        "STAMPED AND BLACKED",
+        "a rolled punch · blacking flooded in and wiped off the face",
+        STAMPED_AND_BLACKED,
+    ),
+    (
+        "STAMPED BARE",
+        "the same punch · the recess left as it fell",
+        punch(100, 120, 0, 0),
+    ),
+    (
+        "HAND STAMPED",
+        "driven deep and never dressed · the upset left standing · blacked",
+        punch(130, 70, 30, 80),
+    ),
+    (
+        "CUT SHARP",
+        "no roll: an engraver's line, the control for every punch · blacked",
+        punch(100, 0, 0, 90),
+    ),
+];
+
+const STAMPED_AND_BLACKED: Punch = punch(100, 120, 0, 90);
+
+const fn punch(depth: u8, roll: u8, upset: u8, blacking: u8) -> Punch {
+    Punch {
+        depth,
+        roll,
+        upset,
+        blacking,
+        fitted: true,
+    }
+}
+
+/// A whole setting of the register: an alloy and its temper, how its face
+/// was left, the rig over it and the punch that marks it.
+#[derive(Clone, Copy, PartialEq)]
+struct Look {
+    alloy: Charge,
+    /// Degrees the alloy's hue is turned toward green, and the percentages
+    /// its chroma and its body's lightness are scaled by.
+    hue: i8,
+    chroma: u8,
+    value: u8,
+    face: Finish,
+    rig: Rig,
+    punch: Punch,
+    relief: ReliefLaw,
+}
+
+/// Looks to start from.
+const LOOKS: [(&str, Look); 6] = [
+    (
+        "TONED BRASS",
+        look(
+            2,
+            finish(Lay::Across, 50, 35, 45, 40),
+            DARK_FIELD,
+            STAMPED_AND_BLACKED,
+            ReliefLaw::ByFinish,
+        ),
+    ),
+    (
+        "BRIGHT BRASS",
+        look(
+            1,
+            finish(Lay::Across, 40, 35, 30, 10),
+            rig(100, 0, 100, 100, 0, 0),
+            punch(100, 100, 0, 95),
+            ReliefLaw::ByFinish,
+        ),
+    ),
+    (
+        "KEY PLATE",
+        look(
+            2,
+            finish(Lay::Across, 50, 35, 45, 45),
+            DARK_FIELD,
+            STAMPED_AND_BLACKED,
+            ReliefLaw::Proud,
+        ),
+    ),
+    (
+        "OLD BRONZE",
+        look(
+            0,
+            finish(Lay::Down, 40, 35, 45, 70),
+            DARK_FIELD,
+            punch(100, 100, 0, 90),
+            ReliefLaw::Proud,
+        ),
+    ),
+    (
+        "NICKEL",
+        look(
+            8,
+            finish(Lay::Tumbled, 60, 50, 30, 25),
+            DARK_FIELD,
+            STAMPED_AND_BLACKED,
+            ReliefLaw::ByFinish,
+        ),
+    ),
+    (
+        "RAKED BARE",
+        look(
+            3,
+            finish(Lay::Across, 60, 35, 60, 55),
+            rig(30, 150, 40, 0, 0, 10),
+            punch(100, 120, 20, 0),
+            ReliefLaw::Sunk,
+        ),
+    ),
+];
+
+const fn look(alloy: usize, face: Finish, rig: Rig, punch: Punch, relief: ReliefLaw) -> Look {
+    Look {
+        alloy: ALLOYS[alloy].1,
+        hue: 0,
+        chroma: 100,
+        value: 100,
+        face,
+        rig,
+        punch,
+        relief,
+    }
+}
+
+const fn finish(lay: Lay, tooth: u8, polish: u8, waviness: u8, patina: u8) -> Finish {
+    Finish {
+        lay,
+        tooth,
+        polish,
+        waviness,
+        patina,
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 enum Bench {
     #[default]
     Forge,
-    Topologies,
-    Soot,
+    Punches,
     Legacy,
     Mandate,
 }
 
 impl Bench {
-    const ALL: [Self; 5] = [
-        Self::Forge,
-        Self::Topologies,
-        Self::Soot,
-        Self::Legacy,
-        Self::Mandate,
-    ];
+    const ALL: [Self; 4] = [Self::Forge, Self::Punches, Self::Legacy, Self::Mandate];
 
     const fn name(self) -> &'static str {
         match self {
             Self::Forge => "JUDGMENT SURFACE",
-            Self::Topologies => "DIE TOPOLOGIES",
-            Self::Soot => "SOOT MATRIX",
+            Self::Punches => "PUNCHES",
             Self::Legacy => "PRODUCTION CONTROL",
             Self::Mandate => "WORKING MANDATE",
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum BrassCharge {
-    Current,
-    Warm,
-    Yellow,
-    Pale,
+/// Which side of a mark's outline the punch sinks.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum ReliefLaw {
+    Sunk,
+    Proud,
+    /// Bare and void marks sunk; an enamel screened into a field round a
+    /// proud mark, because colour needs area.
+    ByFinish,
 }
 
-impl BrassCharge {
-    const ALL: [Self; 4] = [Self::Current, Self::Warm, Self::Yellow, Self::Pale];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Current => "CURRENT",
-            Self::Warm => "WARM",
-            Self::Yellow => "YELLOW",
-            Self::Pale => "PALE",
-        }
-    }
-
-    const fn atlas_index(self) -> usize {
-        match self {
-            Self::Current => 0,
-            Self::Warm => 1,
-            Self::Yellow => 2,
-            Self::Pale => 3,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ToolMark {
-    Isotropic,
-    Horizontal,
-    Vertical,
-}
-
-impl ToolMark {
-    const ALL: [Self; 3] = [Self::Isotropic, Self::Horizontal, Self::Vertical];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Isotropic => "ISOTROPIC",
-            Self::Horizontal => "HORIZONTAL",
-            Self::Vertical => "VERTICAL",
-        }
-    }
-
-    const fn atlas_index(self) -> usize {
-        match self {
-            Self::Isotropic => 0,
-            Self::Horizontal => 1,
-            Self::Vertical => 2,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum LightRoom {
-    Black,
-    Overhead,
-    Furnace,
-}
-
-impl LightRoom {
-    const ALL: [Self; 3] = [Self::Black, Self::Overhead, Self::Furnace];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Black => "BLACK",
-            Self::Overhead => "OVERHEAD CARD",
-            Self::Furnace => "FURNACE LINE",
-        }
-    }
-
-    const fn atlas_index(self) -> usize {
-        match self {
-            Self::Black => 0,
-            Self::Overhead => 1,
-            Self::Furnace => 2,
-        }
-    }
+impl ReliefLaw {
+    const ALL: [(&str, Self); 3] = [
+        ("SUNK", Self::Sunk),
+        ("PROUD IN A SUNK FIELD", Self::Proud),
+        ("BY FINISH", Self::ByFinish),
+    ];
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -181,23 +278,13 @@ enum FinishLaw {
 }
 
 impl FinishLaw {
-    const ALL: [Self; 5] = [
-        Self::Semantic,
-        Self::BrightCut,
-        Self::Void,
-        Self::Danger,
-        Self::Love,
+    const ALL: [(&str, Self); 5] = [
+        ("SEMANTIC", Self::Semantic),
+        ("BRIGHT CUT", Self::BrightCut),
+        ("VOID", Self::Void),
+        ("DANGER", Self::Danger),
+        ("LOVE", Self::Love),
     ];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Semantic => "SEMANTIC",
-            Self::BrightCut => "BRIGHT CUT",
-            Self::Void => "VOID",
-            Self::Danger => "DANGER",
-            Self::Love => "LOVE",
-        }
-    }
 
     const fn resolve(self, symbol: Symbol) -> MonoglyphFinish {
         match self {
@@ -213,28 +300,18 @@ impl FinishLaw {
 /// Persistent state for the feature-gated Foundry Optics Atelier.
 pub struct FoundryOpticsAtelier {
     bench: Bench,
-    soot_symbol: Symbol,
-    charge: BrassCharge,
-    tool_mark: ToolMark,
-    room: LightRoom,
-    topology: DieTopology,
+    symbol: Symbol,
+    look: Look,
     finish: FinishLaw,
-    soot_width: u8,
-    soot_srgb: u8,
 }
 
 impl Default for FoundryOpticsAtelier {
     fn default() -> Self {
         Self {
             bench: Bench::Forge,
-            soot_symbol: Symbol::Settings,
-            charge: BrassCharge::Yellow,
-            tool_mark: ToolMark::Isotropic,
-            room: LightRoom::Overhead,
-            topology: DieTopology::Hybrid,
+            symbol: Symbol::Settings,
+            look: LOOKS[0].1,
             finish: FinishLaw::Semantic,
-            soot_width: 8,
-            soot_srgb: 10,
         }
     }
 }
@@ -244,10 +321,10 @@ impl FoundryOpticsAtelier {
     pub fn show(&mut self, ui: &mut egui::Ui) {
         let _title = ui.label(chrome::title("FOUNDRY OPTICS ATELIER"));
         let _law = ui.label(chrome::muted(
-            "native-scale verdicts · production fonts and meshes · egui tessellation · WGPU composite",
+            "native-scale verdicts · every part one lit surface resolved to device pixels · egui and WGPU composite",
         ));
         ui.add_space(12.0);
-        self.control_panel(ui);
+        self.register(ui);
         ui.add_space(12.0);
         let _tabs = ui.horizontal_wrapped(|ui| {
             for bench in Bench::ALL {
@@ -258,210 +335,381 @@ impl FoundryOpticsAtelier {
 
         match self.bench {
             Bench::Forge => self.forge_bench(ui),
-            Bench::Topologies => self.topology_bench(ui),
-            Bench::Soot => self.soot_bench(ui),
+            Bench::Punches => self.punch_bench(ui),
             Bench::Legacy => legacy_bench(ui),
             Bench::Mandate => working_mandate(ui),
         }
     }
 
-    fn control_panel(&mut self, ui: &mut egui::Ui) {
+    fn register(&mut self, ui: &mut egui::Ui) {
         let _panel = egui::Frame::new()
             .fill(chrome::SURFACE)
             .stroke(Stroke::new(1.0_f32, chrome::EDGE_STRONG))
             .inner_margin(12)
             .show(ui, |ui| {
                 let _title = ui.label(chrome::eyebrow("CENTRAL FOUNDRY REGISTER"));
-                let _selection = ui.label(chrome::muted(format!(
-                    "LINEAR-LIGHT BLINN · {} BRASS · {} TOOL · {} · {} · {}",
-                    self.charge.name(),
-                    self.tool_mark.name(),
-                    self.room.name(),
-                    self.topology.name(),
-                    self.finish.name(),
-                )));
                 ui.add_space(8.0);
-                selector_axis(
+
+                axis(ui, "LOOK", |ui| choices(ui, &mut self.look, LOOKS));
+                note(
                     ui,
-                    "BRASS CHARGE",
-                    &mut self.charge,
-                    BrassCharge::ALL,
-                    |x| x.name(),
+                    "a look sets every dial below at once · start from the nearest and move the dials",
                 );
-                selector_axis(ui, "TOOL MARK", &mut self.tool_mark, ToolMark::ALL, |x| {
-                    x.name()
+
+                axis(ui, "ALLOY", |ui| choices(ui, &mut self.look.alloy, ALLOYS));
+                rails(ui, |ui| {
+                    dial(ui, "HUE", &mut self.look.hue, -16..=16, 1.0, "°");
+                    dial(ui, "CHROMA", &mut self.look.chroma, 50..=150, 5.0, "%");
+                    dial(ui, "VALUE", &mut self.look.value, 60..=140, 5.0, "%");
+                    let Charge { body, glint } = self.charge();
+                    let _poured = ui.label(chrome::muted(format!(
+                        "BODY {} · GLINT {}",
+                        hex(body),
+                        hex(glint)
+                    )));
                 });
-                selector_axis(ui, "LIGHT ROOM", &mut self.room, LightRoom::ALL, |x| {
-                    x.name()
+                note(
+                    ui,
+                    "an alloy is a body colour and a mirror tint · HUE turns both from red toward green · CHROMA greys or enriches them · VALUE darkens or pales the body",
+                );
+
+                axis(ui, "FACE", |ui| {
+                    choices(
+                        ui,
+                        &mut self.look.face.lay,
+                        [
+                            ("TUMBLED", Lay::Tumbled),
+                            ("DRAWN ACROSS", Lay::Across),
+                            ("DRAWN DOWN", Lay::Down),
+                        ],
+                    );
                 });
-                selector_axis(
-                    ui,
-                    "DIE TOPOLOGY",
-                    &mut self.topology,
-                    DieTopology::ALL,
-                    |x| x.name(),
-                );
-                selector_axis(ui, "FACE FINISH", &mut self.finish, FinishLaw::ALL, |x| {
-                    x.name()
+                rails(ui, |ui| {
+                    dial(ui, "TOOTH", &mut self.look.face.tooth, 0..=100, 5.0, "%");
+                    dial(ui, "POLISH", &mut self.look.face.polish, 0..=100, 5.0, "%");
+                    dial(ui, "WAVINESS", &mut self.look.face.waviness, 0..=100, 5.0, "%");
+                    dial(ui, "PATINA", &mut self.look.face.patina, 0..=100, 5.0, "%");
                 });
-                selector_axis(
+                note(
                     ui,
-                    "SOOT WIDTH",
-                    &mut self.soot_width,
-                    SOOT_WIDTHS,
-                    |x| match x {
-                        4 => "0.50 PX",
-                        6 => "0.75 PX",
-                        8 => "1.00 PX",
-                        10 => "1.25 PX",
-                        _ => unreachable!("the soot-width register is closed"),
-                    },
+                    "the lay is the direction the finishing tool's scratches run · TOOTH is their depth · POLISH the fineness of the last abrasive · WAVINESS how far a hand-dressed face undulates out of flat · PATINA the oxide left wherever neither handling nor the punch has rubbed it off",
                 );
-                selector_axis(
+
+                axis(ui, "LIGHT RIG", |ui| choices(ui, &mut self.look.rig, RIGS));
+                rails(ui, |ui| {
+                    dial(ui, "KEY", &mut self.look.rig.key, 0..=150, 5.0, "%");
+                    dial(ui, "RAKE", &mut self.look.rig.rake, 0..=150, 5.0, "%");
+                    dial(ui, "FILL", &mut self.look.rig.fill, 0..=150, 5.0, "%");
+                    dial(ui, "EXPOSURE", &mut self.look.rig.exposure, 50..=150, 5.0, "%");
+                });
+                rails(ui, |ui| {
+                    dial(ui, "CARD", &mut self.look.rig.card, 0..=150, 5.0, "%");
+                    dial(ui, "STRIP", &mut self.look.rig.strip, 0..=150, 5.0, "%");
+                    dial(ui, "FURNACE", &mut self.look.rig.furnace, 0..=150, 5.0, "%");
+                });
+                note(
                     ui,
-                    "SOOT TONE",
-                    &mut self.soot_srgb,
-                    SOOT_SRGB,
-                    |x| match x {
-                        0 => "sRGB 0",
-                        10 => "sRGB 10",
-                        26 => "sRGB 26",
-                        46 => "sRGB 46",
-                        _ => unreachable!("the soot-tone register is closed"),
-                    },
+                    "KEY the foundry's lamp, 60° above the top horizon · RAKE a soft box low over the left · FILL an even dome · CARD a white card overhead · STRIP an upright strip to the right · FURNACE a hot line below · card, strip and soft box light only what is tilted toward them",
                 );
-                let _register = ui.label(chrome::muted(self.topology.register()));
+
+                axis(ui, "PUNCH", |ui| {
+                    for (name, _, punch) in PUNCHES {
+                        let _choice = ui.selectable_value(&mut self.look.punch, punch, name);
+                    }
+                });
+                rails(ui, |ui| {
+                    dial(ui, "DEPTH", &mut self.look.punch.depth, 20..=160, 10.0, "");
+                    dial(ui, "ROLL", &mut self.look.punch.roll, 0..=160, 10.0, "");
+                    dial(ui, "UPSET", &mut self.look.punch.upset, 0..=60, 5.0, "");
+                    dial(ui, "BLACKING", &mut self.look.punch.blacking, 0..=100, 5.0, "%");
+                });
+                note(
+                    ui,
+                    "in hundredths of a point · DEPTH the floor below the crown · ROLL the radius the punch drags the crown's edge down at · UPSET the metal thrown up round the mark · BLACKING what a wiped recess still holds",
+                );
+                axis(ui, "STEMS", |ui| {
+                    choices(
+                        ui,
+                        &mut self.look.punch.fitted,
+                        [("AS DRAWN", false), ("FITTED TO THE RASTER", true)],
+                    );
+                });
+                axis(ui, "RELIEF", |ui| choices(ui, &mut self.look.relief, ReliefLaw::ALL));
+                axis(ui, "FINISH", |ui| choices(ui, &mut self.finish, FinishLaw::ALL));
             });
     }
 
-    fn forge_bench(&self, ui: &mut egui::Ui) {
+    fn forge_bench(&mut self, ui: &mut egui::Ui) {
         heading(
             ui,
             "SHARED GEOMETRY COUPONS",
-            "Every coupon and symbol crown below is selected from the same complete alloy × tool-mark × room atlas.",
+            "Each coupon at its actual size and under a 3× loupe, in the selected alloy, face and rig.",
         );
-        geometry_coupons(ui, self.candidate_index());
+        coupons(ui, self.candidate());
         ui.add_space(18.0);
-        study_witness(ui, self);
-    }
-
-    fn soot_bench(&mut self, ui: &mut egui::Ui) {
         heading(
             ui,
-            "SOOT KEYLINE CALIBRATION",
-            "Width is measured in physical pixels; tone is the exact 8-bit sRGB value submitted to the same egui glyph-atlas composite used by the selected die prototype.",
+            "LOUPE",
+            "One mark at its three gauges, each beside the same device pixels four times over.",
         );
-        let _symbols = ui.horizontal_wrapped(|ui| {
-            let _label = ui.label(chrome::eyebrow("DIE"));
-            for symbol in DIFFICULT_SYMBOLS {
-                let _choice = ui.selectable_value(&mut self.soot_symbol, symbol, symbol.name());
+        self.trial_axis(ui);
+        ui.add_space(10.0);
+        let _loupe = ui.horizontal(|ui| {
+            for size in MechanismSize::ALL {
+                let pressing = self.pressing(self.symbol, size, self.look.punch, self.look.relief);
+                let berth = ("mark", self.symbol.name(), size);
+                let _actual = press(ui, berth, pressing, 1.0);
+                ui.add_space(6.0);
+                let _loupe = press(ui, berth, pressing, 4.0);
+                ui.add_space(22.0);
             }
         });
-        ui.add_space(12.0);
-
-        for srgb in SOOT_SRGB {
-            let _row = ui.horizontal_top(|ui| {
-                let _axis = ui.add_sized(
-                    [108.0, 86.0],
-                    egui::Label::new(chrome::eyebrow(format!(
-                        "sRGB {srgb}\n{:>3}% CODE",
-                        u16::from(srgb) * 100 / 255
-                    ))),
-                );
-                for eighth_pixels in SOOT_WIDTHS {
-                    study_soot_cell(ui, self, eighth_pixels, srgb);
-                }
-            });
-            ui.add_space(6.0);
-        }
-        ui.add_space(8.0);
-        let _note = ui.label(chrome::muted(
-            "Fractional candidates remain subpixel offsets in the production font-atlas composite; they are not SDF reconstructions.",
-        ));
+        ui.add_space(18.0);
+        self.witness(ui);
     }
 
-    fn topology_bench(&mut self, ui: &mut egui::Ui) {
+    fn punch_bench(&mut self, ui: &mut egui::Ui) {
         heading(
             ui,
-            "DIE STROKE TOPOLOGIES",
-            "All nine stroke families share the selected alloy, tool mark, room, finish, soot, font atlas, and S/M/L gauges. Select a family here to send it to the complete witness.",
+            "PUNCHES",
+            "Every punch sunk and proud in the selected alloy, face, rig and finish: the three gauges, and Medium under a 4× loupe. Select one to send it to the register.",
         );
-        let _symbols = ui.horizontal_wrapped(|ui| {
-            let _label = ui.label(chrome::eyebrow("MARK"));
-            for symbol in DIFFICULT_SYMBOLS {
-                let _choice = ui.selectable_value(&mut self.soot_symbol, symbol, symbol.name());
-            }
-        });
+        self.trial_axis(ui);
         ui.add_space(14.0);
-        for row in DieTopology::ALL.chunks(3) {
+        for (name, account, punch) in PUNCHES {
             let _row = ui.horizontal_top(|ui| {
-                for &topology in row {
-                    topology_cell(ui, self, topology);
+                for (relief_name, relief) in [ReliefLaw::ALL[0], ReliefLaw::ALL[1]] {
+                    self.punch_cell(ui, name, account, punch, relief_name, relief);
                 }
             });
             ui.add_space(8.0);
         }
-        ui.add_space(12.0);
-        let _frontier = egui::Frame::new()
+    }
+
+    fn punch_cell(
+        &mut self,
+        ui: &mut egui::Ui,
+        name: &str,
+        account: &str,
+        punch: Punch,
+        relief_name: &str,
+        relief: ReliefLaw,
+    ) {
+        let selected = self.look.punch == punch && self.look.relief == relief;
+        let _cell = egui::Frame::new()
             .fill(chrome::SURFACE)
-            .stroke(Stroke::new(1.0_f32, chrome::HOT))
+            .stroke(Stroke::new(
+                if selected { 1.5 } else { 1.0 },
+                if selected { chrome::HOT } else { chrome::EDGE },
+            ))
             .inner_margin(10)
             .show(ui, |ui| {
-                let _title = ui.label(chrome::eyebrow("RELIEF-COMPILER BOUNDARY"));
-                let _body = ui.label(chrome::muted(
-                    "These are exact screen-space prototypes: production glyph masks, egui tessellation, and WGPU compositing with tabulated relief passes. They compare topology honestly at native size, but become physical dies only after the Foundry compiles authored S/M/L contours into wall normals, toe occlusion, and floor geometry.",
-                ));
+                let _column = ui.vertical(|ui| {
+                    ui.set_width(400.0);
+                    if ui
+                        .selectable_label(selected, format!("{name} · {relief_name}"))
+                        .clicked()
+                    {
+                        self.look.punch = punch;
+                        self.look.relief = relief;
+                    }
+                    let _account = ui.label(chrome::muted(account));
+                    ui.add_space(7.0);
+                    let _gauges = ui.horizontal(|ui| {
+                        for size in MechanismSize::ALL {
+                            let pressing = self.pressing(self.symbol, size, punch, relief);
+                            let berth = ("punch", name, relief, self.symbol.name(), size);
+                            let _actual = press(ui, berth, pressing, 1.0);
+                            ui.add_space(9.0);
+                            if size == MechanismSize::Medium {
+                                let _loupe = press(ui, berth, pressing, 4.0);
+                                ui.add_space(9.0);
+                            }
+                        }
+                    });
+                });
             });
     }
 
-    fn candidate_index(&self) -> usize {
-        debug_assert_eq!(optics_atlas::CHARGE_COUNT, BrassCharge::ALL.len());
-        let index = (self.charge.atlas_index() * optics_atlas::GRAIN_COUNT
-            + self.tool_mark.atlas_index())
-            * optics_atlas::ROOM_COUNT
-            + self.room.atlas_index();
-        debug_assert!(index < optics_atlas::CANDIDATE_COUNT);
-        index
+    fn trial_axis(&mut self, ui: &mut egui::Ui) {
+        let _symbols = ui.horizontal_wrapped(|ui| {
+            let _label = ui.label(chrome::eyebrow("MARK"));
+            for symbol in TRIAL_SYMBOLS {
+                let _choice = ui.selectable_value(&mut self.symbol, symbol, symbol.name());
+            }
+        });
     }
 
-    fn treatment(&self, topology: DieTopology, soot_width: u8, soot_srgb: u8) -> StudyEtch {
-        let colors = optics_atlas::ETCH_PALETTES[self.candidate_index()];
-        StudyEtch::new(
-            topology,
-            StudyEtchPalette {
-                surface: color(colors[0]),
-                key_wall: color(colors[1]),
-                lee_wall: color(colors[2]),
-                flank: color(colors[3]),
-            },
-            soot_width,
-            soot_srgb,
-            chrome::optics_candidate(
-                self.charge.atlas_index(),
-                self.tool_mark.atlas_index(),
-                self.room.atlas_index(),
-            ),
+    fn witness(&self, ui: &mut egui::Ui) {
+        heading(
+            ui,
+            "COMPLETE SYMBOL WITNESS",
+            "Medium is the primary reading gauge. Every mark is sunk by the selected punch under the selected relief and finish. A gauge scored through is one the mark refuses, shown here only to be judged.",
+        );
+        let column_count = 3;
+        let band = Symbol::ALL.len().div_ceil(column_count);
+        ui.columns(column_count, |columns| {
+            for (column, symbols) in columns.iter_mut().zip(Symbol::ALL.chunks(band)) {
+                gauge_header(column);
+                column.add_space(8.0);
+                for &symbol in symbols {
+                    self.witness_row(column, symbol);
+                    column.add_space(7.0);
+                }
+            }
+        });
+        ui.add_space(14.0);
+        let _warning = egui::Frame::new()
+            .fill(chrome::SURFACE)
+            .stroke(Stroke::new(1.0_f32, chrome::EDGE))
+            .inner_margin(10)
+            .show(ui, |ui| {
+                admission(ui);
+            });
+    }
+
+    fn witness_row(&self, ui: &mut egui::Ui, symbol: Symbol) {
+        let _row = ui.horizontal(|ui| {
+            let _name = ui.add_sized(
+                [84.0, MechanismSize::Large.side()],
+                egui::Label::new(chrome::eyebrow(symbol.name())),
+            );
+            for size in MechanismSize::ALL {
+                let _cell = egui::Frame::new()
+                    .fill(if size == MechanismSize::Medium {
+                        chrome::SURFACE
+                    } else {
+                        Color32::TRANSPARENT
+                    })
+                    .inner_margin(4)
+                    .show(ui, |ui| {
+                        let response = press(
+                            ui,
+                            ("mark", symbol.name(), size),
+                            self.pressing(symbol, size, self.look.punch, self.look.relief),
+                            1.0,
+                        );
+                        if size < symbol.least_gauge() {
+                            score_refused(ui, response.rect);
+                        }
+                        let _hover = response.on_hover_text(format!(
+                            "{} · {} · {}",
+                            symbol.name(),
+                            size_name(size),
+                            self.finish.resolve(symbol).name(),
+                        ));
+                    });
+            }
+        });
+    }
+
+    /// The selected alloy as the temper dials leave it.
+    fn charge(&self) -> Charge {
+        self.look.alloy.tempered(
+            f32::from(self.look.hue).to_radians(),
+            f32::from(self.look.chroma) / 100.0,
+            f32::from(self.look.value) / 100.0,
         )
+    }
+
+    fn candidate(&self) -> Candidate {
+        Candidate {
+            charge: self.charge(),
+            finish: self.look.face,
+            rig: self.look.rig,
+        }
+    }
+
+    fn pressing(
+        &self,
+        symbol: Symbol,
+        size: MechanismSize,
+        punch: Punch,
+        relief: ReliefLaw,
+    ) -> Pressing {
+        let floor = match self.finish.resolve(symbol) {
+            MonoglyphFinish::BrightCut => Floor::Bare,
+            MonoglyphFinish::Void => Floor::Void,
+            MonoglyphFinish::Danger => Floor::Danger,
+            MonoglyphFinish::Love => Floor::Love,
+        };
+        Pressing {
+            blank: Blank::Plunger(size),
+            mark: Some(Mark {
+                glyph: symbol.glyph(),
+                proud: match relief {
+                    ReliefLaw::Sunk => false,
+                    ReliefLaw::Proud => true,
+                    ReliefLaw::ByFinish => matches!(floor, Floor::Danger | Floor::Love),
+                },
+                floor,
+                punch,
+            }),
+            stock: self.candidate(),
+        }
     }
 }
 
-fn selector_axis<T: Copy + PartialEq, const N: usize>(
-    ui: &mut egui::Ui,
-    label: &str,
-    selected: &mut T,
-    options: [T; N],
-    name: impl Fn(T) -> &'static str,
-) {
+/// One row of the register: its name, then whatever `fill` lays beside it.
+fn axis(ui: &mut egui::Ui, label: &str, fill: impl FnOnce(&mut egui::Ui)) {
     let _axis = ui.horizontal_wrapped(|ui| {
-        let _label = ui.add_sized([110.0, 18.0], egui::Label::new(chrome::eyebrow(label)));
-        for option in options {
-            let _choice = ui.selectable_value(selected, option, name(option));
-        }
+        let _label = ui.add_sized([84.0, 18.0], egui::Label::new(chrome::eyebrow(label)));
+        fill(ui);
     });
 }
 
-fn color([r, g, b, a]: BakedColor) -> Color32 {
-    Color32::from_rgba_unmultiplied(r, g, b, a)
+/// One row of the register's rails, under the names of the row above.
+fn rails(ui: &mut egui::Ui, fill: impl FnOnce(&mut egui::Ui)) {
+    let _rails = ui.horizontal(|ui| {
+        // A rail is taller than its name: the row is given its height
+        // before the first name is centred in it.
+        ui.set_min_height(40.0);
+        ui.add_space(84.0);
+        fill(ui);
+    });
+}
+
+/// Named settings of `selected`, each taken whole.
+fn choices<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    selected: &mut T,
+    options: impl IntoIterator<Item = (&'static str, T)>,
+) {
+    for (name, option) in options {
+        let _choice = ui.selectable_value(selected, option, name);
+    }
+}
+
+/// A rail over one quantity in steps of `step`, named before it and read
+/// out after.
+fn dial<N: Numeric + Display>(
+    ui: &mut egui::Ui,
+    label: &str,
+    value: &mut N,
+    span: RangeInclusive<N>,
+    step: f64,
+    unit: &str,
+) {
+    let stations = ((span.end().to_f64() - span.start().to_f64()) / step).round() as u16 + 1;
+    let _label = ui.add_sized([66.0, 18.0], egui::Label::new(chrome::eyebrow(label)));
+    let _rail = Rail::new(value, span)
+        .detents(stations)
+        .pass_wheel()
+        .width(96.0)
+        .show(ui);
+    let _reading = ui.add_sized(
+        [38.0, 18.0],
+        egui::Label::new(chrome::muted(format!("{value}{unit}"))),
+    );
+}
+
+fn note(ui: &mut egui::Ui, text: &str) {
+    let _note = ui.label(chrome::muted(text));
+    ui.add_space(8.0);
+}
+
+fn hex([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02X}{g:02X}{b:02X}")
 }
 
 fn heading(ui: &mut egui::Ui, title: &str, law: &str) {
@@ -470,301 +718,78 @@ fn heading(ui: &mut egui::Ui, title: &str, law: &str) {
     ui.add_space(14.0);
 }
 
-fn geometry_coupons(ui: &mut egui::Ui, candidate_index: usize) {
-    let cell = optics_atlas::CELLS[candidate_index];
-    let (rect, _response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 132.0), Sense::hover());
-    let painter = ui.painter_at(rect);
-    let _bed = painter.rect_filled(rect, 1.0, chrome::SURFACE);
-    let _edge = painter.rect_stroke(
-        rect,
-        1.0,
-        Stroke::new(1.0_f32, chrome::EDGE),
-        StrokeKind::Inside,
-    );
-    let step = rect.width() / 5.0;
-    let centers = (0..5).map(|index| rect.left() + step * (index as f32 + 0.5));
-    for (center, name) in centers
-        .clone()
-        .zip(["CROWN", "BEVEL", "SPHERE", "BARREL", "SCREW"])
-    {
-        let _label = painter.text(
-            Pos2::new(center, rect.top() + 11.0),
-            Align2::CENTER_TOP,
-            name,
-            chrome::TypeRole::Annotation.monospace(ui.style()),
-            chrome::MUTED,
-        );
-    }
-    let centers = centers.collect::<Vec<_>>();
-    let origin_y = rect.top() + 80.0;
-    let button_origin = Pos2::new(centers[0], origin_y);
-    let socket = Rect::from_center_size(button_origin, Vec2::splat(32.0));
-    let _void = painter.rect_filled(socket, 1.0, Color32::from_rgb(2, 2, 3));
-    paint_mesh(
-        &painter,
-        socket.shrink(1.0),
-        optics_atlas::BUTTON_SHADOWS[2],
-        button_origin,
-    );
-    paint_mesh(&painter, socket.shrink(1.0), cell.buttons[2], button_origin);
-    paint_mesh(&painter, socket, cell.sockets[2], button_origin);
-    paint_mesh(
-        &painter,
-        rect.shrink(1.0),
-        optics_atlas::PLATE_SHADOW,
-        Pos2::new(centers[1], origin_y),
-    );
-    paint_mesh(
-        &painter,
-        rect.shrink(1.0),
-        cell.plate,
-        Pos2::new(centers[1], origin_y),
-    );
-    paint_mesh(
-        &painter,
-        rect.shrink(1.0),
-        cell.sphere,
-        Pos2::new(centers[2], origin_y),
-    );
-    paint_mesh(
-        &painter,
-        rect.shrink(1.0),
-        cell.cylinder,
-        Pos2::new(centers[3], origin_y),
-    );
-    paint_mesh(
-        &painter,
-        rect.shrink(1.0),
-        cell.screw,
-        Pos2::new(centers[4], origin_y),
-    );
-    let _law = painter.text(
-        Pos2::new(rect.center().x, rect.bottom() - 12.0),
-        Align2::CENTER_CENTER,
-        "same candidate law · actual-size meshes",
-        chrome::TypeRole::Annotation.monospace(ui.style()),
-        chrome::MUTED,
-    );
-}
-
-fn study_witness(ui: &mut egui::Ui, atelier: &FoundryOpticsAtelier) {
-    heading(
-        ui,
-        "COMPLETE SYMBOL WITNESS",
-        "Medium is the primary reading gauge. Every mark uses the selected topology and finish law. A struck-through gauge is one the mark refuses, shown here only to be judged.",
-    );
-    let candidate = optics_atlas::CELLS[atelier.candidate_index()];
-    let treatment = atelier.treatment(atelier.topology, atelier.soot_width, atelier.soot_srgb);
-    let column_count = 3;
-    let band = Symbol::ALL.len().div_ceil(column_count);
-    ui.columns(column_count, |columns| {
-        for (column, symbols) in columns.iter_mut().zip(Symbol::ALL.chunks(band)) {
-            gauge_header(column);
-            column.add_space(8.0);
-            for &symbol in symbols {
-                study_symbol_row(
-                    column,
-                    symbol,
-                    &candidate,
-                    atelier.finish.resolve(symbol),
-                    treatment,
-                );
-                column.add_space(7.0);
-            }
-        }
-    });
-    ui.add_space(14.0);
-    let _warning = egui::Frame::new()
+fn coupons(ui: &mut egui::Ui, stock: Candidate) {
+    let _bed = egui::Frame::new()
         .fill(chrome::SURFACE)
         .stroke(Stroke::new(1.0_f32, chrome::EDGE))
-        .inner_margin(10)
+        .inner_margin(12)
         .show(ui, |ui| {
-            admission(ui);
-        });
-}
-
-fn study_symbol_row(
-    ui: &mut egui::Ui,
-    symbol: Symbol,
-    candidate: &BakedOpticsCell,
-    finish: MonoglyphFinish,
-    treatment: StudyEtch,
-) {
-    let _row = ui.horizontal(|ui| {
-        let _name = ui.add_sized(
-            [84.0, MechanismSize::Large.side()],
-            egui::Label::new(chrome::eyebrow(symbol.name())),
-        );
-        for size in MechanismSize::ALL {
-            let _cell = egui::Frame::new()
-                .fill(if size == MechanismSize::Medium {
-                    chrome::SURFACE
-                } else {
-                    Color32::TRANSPARENT
-                })
-                .inner_margin(4)
-                .show(ui, |ui| {
-                    let response = study_monoglyph(ui, symbol, size, candidate, finish, treatment);
-                    if size < symbol.least_gauge() {
-                        strike_refused(ui, response.rect);
-                    }
-                    let _hover = response.on_hover_text(format!(
-                        "{} · {} · {} · {}",
-                        symbol.name(),
-                        size_name(size),
-                        finish.name(),
-                        treatment.topology.name(),
-                    ));
-                });
-        }
-    });
-}
-
-fn study_monoglyph(
-    ui: &mut egui::Ui,
-    symbol: Symbol,
-    size: MechanismSize,
-    candidate: &BakedOpticsCell,
-    finish: MonoglyphFinish,
-    treatment: StudyEtch,
-) -> egui::Response {
-    let side = size.side();
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(side), Sense::hover());
-    let origin = pixel_center(rect, side, ui.pixels_per_point());
-    let socket = Rect::from_center_size(origin, Vec2::splat(side));
-    let painter = ui.painter();
-    let gauge = gauge_index(size);
-    let _void = painter.rect_filled(socket, 1.0, Color32::from_rgb(2, 2, 3));
-    paint_mesh(
-        painter,
-        socket.shrink(1.0),
-        optics_atlas::BUTTON_SHADOWS[gauge],
-        origin,
-    );
-    paint_mesh(
-        painter,
-        socket.shrink(1.0),
-        candidate.buttons[gauge],
-        origin,
-    );
-    chrome::paint_study_etch(
-        painter,
-        socket.shrink(1.0),
-        origin,
-        symbol.glyph(),
-        finish,
-        treatment,
-        3.25,
-        side * 0.5 * (89.0 / 132.0),
-    );
-    paint_mesh(painter, socket, candidate.sockets[gauge], origin);
-    response
-}
-
-fn pixel_center(rect: Rect, side: f32, pixels_per_point: f32) -> Pos2 {
-    let casing_side = side - 2.0;
-    let physical_side = (casing_side * pixels_per_point).round() as u32;
-    let phase = if physical_side.is_multiple_of(2) {
-        0.0
-    } else {
-        0.5
-    };
-    let snap = |coordinate: f32| {
-        ((coordinate * pixels_per_point - phase).round() + phase) / pixels_per_point
-    };
-    Pos2::new(snap(rect.center().x), snap(rect.center().y))
-}
-
-const fn gauge_index(size: MechanismSize) -> usize {
-    match size {
-        MechanismSize::Small => 0,
-        MechanismSize::Medium => 1,
-        MechanismSize::Large => 2,
-    }
-}
-
-fn topology_cell(ui: &mut egui::Ui, atelier: &mut FoundryOpticsAtelier, topology: DieTopology) {
-    let selected = atelier.topology == topology;
-    let candidate = optics_atlas::CELLS[atelier.candidate_index()];
-    let treatment = atelier.treatment(topology, atelier.soot_width, atelier.soot_srgb);
-    let finish = atelier.finish.resolve(atelier.soot_symbol);
-    let _cell = egui::Frame::new()
-        .fill(chrome::SURFACE)
-        .stroke(Stroke::new(
-            if selected { 1.5 } else { 1.0 },
-            if selected { chrome::HOT } else { chrome::EDGE },
-        ))
-        .inner_margin(10)
-        .show(ui, |ui| {
-            let _column = ui.vertical(|ui| {
-                ui.set_width(326.0);
-                let _select = ui.selectable_value(&mut atelier.topology, topology, topology.name());
-                let _register = ui.label(chrome::muted(topology.register()));
-                ui.add_space(7.0);
-                let _gauges = ui.horizontal(|ui| {
-                    for size in MechanismSize::ALL {
-                        let _button = study_monoglyph(
-                            ui,
-                            atelier.soot_symbol,
-                            size,
-                            &candidate,
-                            finish,
-                            treatment,
-                        );
-                        ui.add_space(9.0);
-                    }
-                });
-            });
-        });
-}
-
-fn study_soot_cell(ui: &mut egui::Ui, atelier: &FoundryOpticsAtelier, eighth_pixels: u8, srgb: u8) {
-    let selected = eighth_pixels == atelier.soot_width && srgb == atelier.soot_srgb;
-    let candidate = optics_atlas::CELLS[atelier.candidate_index()];
-    let treatment = atelier.treatment(atelier.topology, eighth_pixels, srgb);
-    let finish = atelier.finish.resolve(atelier.soot_symbol);
-    let _cell = egui::Frame::new()
-        .fill(chrome::SURFACE)
-        .stroke(Stroke::new(
-            if selected { 1.5 } else { 1.0 },
-            if selected { chrome::HOT } else { chrome::EDGE },
-        ))
-        .inner_margin(8)
-        .show(ui, |ui| {
-            ui.set_width(176.0);
-            let _label = ui.label(chrome::eyebrow(format!(
-                "{:.2} PX · sRGB {srgb}{}",
-                f32::from(eighth_pixels) / 8.0,
-                if selected { " · SELECTED" } else { "" },
-            )));
-            ui.add_space(6.0);
-            let _specimens = ui.horizontal(|ui| {
-                for size in MechanismSize::ALL {
-                    let response = study_monoglyph(
-                        ui,
-                        atelier.soot_symbol,
-                        size,
-                        &candidate,
-                        finish,
-                        treatment,
-                    );
-                    let _hover = response.on_hover_text(format!(
-                        "{} · {} · {:.2} physical-pixel soot · sRGB {srgb}",
-                        atelier.soot_symbol.name(),
-                        size_name(size),
-                        f32::from(eighth_pixels) / 8.0,
-                    ));
+            let _row = ui.horizontal(|ui| {
+                for (name, blank) in [
+                    ("CROWN", Blank::Plunger(MechanismSize::Large)),
+                    ("BEVEL", Blank::Plate),
+                    ("BALL", Blank::Ball),
+                    ("BARREL", Blank::Barrel),
+                    ("SCREW", Blank::Screw),
+                ] {
+                    let _coupon = ui.vertical(|ui| {
+                        let _name = ui.label(chrome::eyebrow(name));
+                        ui.add_space(6.0);
+                        let _pair = ui.horizontal(|ui| {
+                            let pressing = Pressing {
+                                blank,
+                                mark: None,
+                                stock,
+                            };
+                            let _actual = press(ui, ("coupon", name), pressing, 1.0);
+                            ui.add_space(8.0);
+                            let _loupe = press(ui, ("coupon", name), pressing, 3.0);
+                        });
+                    });
+                    ui.add_space(26.0);
                 }
             });
         });
+}
+
+/// Lay `pressing` in the berth `berth` names, every device pixel of it
+/// `loupe` pixels wide. Two cells naming one berth show one raster.
+fn press(
+    ui: &mut egui::Ui,
+    berth: impl Hash + Debug,
+    pressing: Pressing,
+    loupe: f32,
+) -> egui::Response {
+    let span = pressing.blank.half() * 2.0;
+    let (rect, response) = ui.allocate_exact_size(span * loupe, Sense::hover());
+    let pixels_per_point = ui.pixels_per_point();
+    // A blank an odd number of device pixels across is centred in a pixel,
+    // an even one on a pixel edge, so that its own edges fall on the raster.
+    let snap = |centre: f32, span: f32| {
+        let phase = if ((span * pixels_per_point).round() as u32).is_multiple_of(2) {
+            0.0
+        } else {
+            0.5
+        };
+        ((centre * pixels_per_point - phase).round() + phase) / pixels_per_point
+    };
+    let centre = Pos2::new(snap(rect.center().x, span.x), snap(rect.center().y, span.y));
+    chrome::paint_pressing(
+        ui.painter(),
+        rect.expand(1.0),
+        centre,
+        egui::Id::new(berth),
+        pressing,
+        loupe,
+    );
+    response
 }
 
 fn production_witness(ui: &mut egui::Ui) {
     heading(
         ui,
         "COMPLETE SYMBOL WITNESS",
-        "Every cell is a live production Monoglyph. Medium is the primary reading gauge. A struck-through gauge is one the mark refuses: no Monoglyph can be forged there.",
+        "Every cell is a live production Monoglyph. Medium is the primary reading gauge. A gauge scored through is one the mark refuses: no Monoglyph can be forged there.",
     );
     let column_count = 3;
     let band = Symbol::ALL.len().div_ceil(column_count);
@@ -792,9 +817,9 @@ fn production_witness(ui: &mut egui::Ui) {
         });
 }
 
-/// Strike a gauge its mark refuses.
-fn strike_refused(ui: &egui::Ui, rect: Rect) {
-    let _strike = ui.painter().line_segment(
+/// Score through a gauge its mark refuses.
+fn score_refused(ui: &egui::Ui, rect: Rect) {
+    let _score = ui.painter().line_segment(
         [rect.left_bottom(), rect.right_top()],
         Stroke::new(1.0_f32, chrome::MUTED),
     );
@@ -846,7 +871,7 @@ fn symbol_row(ui: &mut egui::Ui, symbol: Symbol) {
                     if size < symbol.least_gauge() {
                         let (rect, _refused) =
                             ui.allocate_exact_size(Vec2::splat(size.side()), Sense::hover());
-                        strike_refused(ui, rect);
+                        score_refused(ui, rect);
                         return;
                     }
                     let _button = Monoglyph::symbol(symbol)
@@ -1058,37 +1083,42 @@ fn working_mandate(ui: &mut egui::Ui) {
     heading(
         ui,
         "WORKING HYPOTHESIS",
-        "Directional die relief and a yellower linear-light brass response are the current research vector, not a production decision.",
+        "A stamped mark is read by three tones, and a small one only if each has a device pixel to itself. This is the current research vector, not a production decision.",
     );
     mandate(
         ui,
-        "STRUCK RELIEF",
-        "A mark is a punched surface resolved from samples at device resolution, not a stack of offset stencils. The punch is ground down in proportion to the stroke, so a fine mark keeps its floor. Oxide lodges where a buffing wheel cannot reach, so a fine mark reads black and a broad floor shows its grain. An enamel is screened into a field round a proud mark: colour needs area.",
+        "ONE SURFACE",
+        "A crown, the mark punched into it and the scratches its finishing left are one field of heights. Every device pixel is resolved from samples of that field, each lit by the rig past whatever stands in its way. Nothing is a stencil laid over something else.",
     );
     mandate(
         ui,
-        "SHADOWED STAMP",
-        "Soot belongs primarily on the key-occluded wall and toe. A uniform comic-book perimeter is the control, not the destination.",
+        "THREE TONES",
+        "A mark reads as stamped where three tones meet: the face in the middle, blacking below it and a burnished lip above it. A face exposed to the top of the film leaves the lip no headroom, and the mark reads as printed. Patina on the face and lights that miss it buy that headroom.",
     );
     mandate(
         ui,
-        "LINEAR-LIGHT BLINN",
-        "Evaluate illumination and exposure in linear light, then encode once. Retain a broad metallic lobe at native pixel scale instead of relying on a subpixel glint.",
+        "DIE ROLL",
+        "An eye at infinity never sees an upright wall. What shows a stamping is the crown's edge dragged down round the punch and burnished by it. It lies outside the stroke, which therefore keeps its floor, and it must run about a device pixel to be seen at all.",
     );
     mandate(
         ui,
-        "YELLOWER BRASS",
-        "Rotate the charge away from chocolate oxide while preserving dark-value reach, colored specular response, and coherent fixed-key geometry.",
+        "FITTED STEMS",
+        "A stem that straddles two rows of pixels is grey in both. Each stem is moved to stand on pixel edges a whole number of pixels wide, and the outline between stems follows, as a typeface is fitted to a small size. Curves and diagonals keep their drawn weight.",
     );
     mandate(
         ui,
-        "TOOL-MARK ANISOTROPY",
-        "Treat machining direction as an independent surface-role parameter. Compare it against the same isotropic material and environment before admitting it by part.",
+        "DARK FIELD",
+        "A card, a strip and a soft box are seen only in reflection: they light whatever is tilted toward them and leave a flat face alone. The key alone lights the face and the lip alike and flattens the stamping.",
     );
     mandate(
         ui,
-        "FURNACE LINE",
-        "Retain the low hot-horizon environment as an independent light-rig trial. Its reflected band must earn use without recoloring every surface into furnace light.",
+        "LAY",
+        "The lay is the direction a finishing tool's scratches run. Coarse scratches show as streaks; finer ones only spread a highlight across themselves. It replaces the tool-mark axis, which changed that spread on a crown with one normal and so could not be seen.",
+    );
+    mandate(
+        ui,
+        "ALLOY",
+        "A charge is a body colour and a mirror tint. The register's alloys are starting points drawn after real ones; the temper dials move between them, and the reading beside the dials is the charge to freeze.",
     );
     mandate(
         ui,
@@ -1098,7 +1128,7 @@ fn working_mandate(ui: &mut egui::Ui) {
     mandate(
         ui,
         "JUDGMENT SURFACE",
-        "Actual-size native WGPU is authoritative. Enlargements diagnose raster structure only. Browser publication remains gated on fixed-DPR native/browser image comparison.",
+        "Actual-size native WGPU is authoritative. The loupe repeats the same device pixels and diagnoses raster structure only. Browser publication remains gated on fixed-DPR native/browser image comparison.",
     );
 }
 

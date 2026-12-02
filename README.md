@@ -164,11 +164,12 @@ finishes and inks by name from one table
 5. **Materials**: eight-material 3D foundry specimens (Bronze, Darkened,
    Polished, Blued Steel, Verdigris Patina, Warm Bone Enamel, Oil-Rubbed Pewter,
    Domed Jewel Glass) and semantic contrast rigs.
-6. **Optics**: the complete material, lighting, soot, die-topology, and
-   S/M/L symbol-gauge judgment bench. Its radiused, raised and hybrid dies are
-   struck as relief: each mark is a punched surface resolved from samples at
-   device resolution, lit, shadowed and soiled, and an enamel is screened into
-   a field round a proud mark.
+6. **Optics**: the alloy, face, light-rig, punch and S/M/L symbol-gauge
+   judgment bench. Every part on it is a pressing: a crown, the mark punched
+   into it and the scratches of its finishing are one surface, resolved from
+   samples at device resolution under a rig of mixable lights. A mark's stems
+   are fitted to the raster, its recess is blacked or enamelled, and an
+   enamel is screened into a field round a proud mark.
 7. **Type**: the complete Computer Modern / Courier lineage, hinting,
    fractional-phase, coverage-transfer, and tooltip-optics witness.
 8. **Water & Cursors**: interactive submerged forcing pool, `LoadingRaft` and

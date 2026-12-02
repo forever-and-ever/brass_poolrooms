@@ -219,19 +219,19 @@ case "$gallery" in
                 # The symbol witness lies below the register; strike it, then
                 # return the shared scroll to the top for the benches after.
                 xdotool mousemove --window "$window" 660 620
-                xdotool click --repeat 9 --delay 40 5
-                sleep 2.5
+                xdotool click --repeat 14 --delay 40 5
+                sleep 8
                 import -window "$window" "$out/foundry-optics-witness.png"
-                xdotool click --repeat 12 --delay 40 4
+                xdotool click --repeat 20 --delay 40 4
                 sleep 0.5
                 # The same witness in live production Monoglyphs.
-                xdotool mousemove --window "$window" 407 518
+                xdotool mousemove --window "$window" 272 892
                 xdotool click 1
                 xdotool mousemove --window "$window" 660 620
-                xdotool click --repeat 4 --delay 40 5
+                xdotool click --repeat 9 --delay 40 5
                 sleep 1.5
                 import -window "$window" "$out/foundry-optics-production.png"
-                xdotool click --repeat 12 --delay 40 4
+                xdotool click --repeat 20 --delay 40 4
                 sleep 0.5
             fi
         done

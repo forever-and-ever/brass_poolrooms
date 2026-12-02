@@ -16,12 +16,12 @@ use brass_foundry::{
 };
 
 use crate::foundry_law::{
-    DARK_AMBIENT, DARK_BROAD_SHINE, DARK_BROAD_WEIGHT, DARK_DIFFUSE_WEIGHT, DARK_EXPOSURE,
-    DARK_GLINT_SHINE, DARK_GLINT_WEIGHT, DARK_REFLECTION_CELL, DARK_TONE_CEILING, EYE_Z, HALF_Y,
-    HALF_Z, LIGHT_Y, LIGHT_Z, MECHANISM_SIDE_LARGE, MECHANISM_SIDE_MEDIUM, MECHANISM_SIDE_SMALL,
-    MECHANISM_SIDES, MOMENTARY_CASING_INSET, MONOGLYPH_LATCH, MONOGLYPH_PRESS, MONOGLYPH_REST,
-    MomentaryGauge, RIM_WIDTH, bronze_rgb, material_terms, momentary_gauge, monoglyph_shade,
-    polished_metal_tone,
+    CASING_RIM_BEVEL, CASING_RIM_RISE, DARK_AMBIENT, DARK_BROAD_SHINE, DARK_BROAD_WEIGHT,
+    DARK_DIFFUSE_WEIGHT, DARK_EXPOSURE, DARK_GLINT_SHINE, DARK_GLINT_WEIGHT, DARK_REFLECTION_CELL,
+    DARK_TONE_CEILING, EYE_Z, HALF_Y, HALF_Z, LIGHT_Y, LIGHT_Z, MECHANISM_SIDE_LARGE,
+    MECHANISM_SIDE_MEDIUM, MECHANISM_SIDE_SMALL, MECHANISM_SIDES, MOMENTARY_CASING_INSET,
+    MONOGLYPH_BEVEL_DEPTH, MONOGLYPH_LATCH, MONOGLYPH_PRESS, MONOGLYPH_REST, MomentaryGauge,
+    RIM_WIDTH, bronze_rgb, material_terms, momentary_gauge, monoglyph_shade, polished_metal_tone,
 };
 
 const POSE_COUNT: usize = 32;
@@ -41,7 +41,6 @@ const POSE_MAX: f32 = 4.22;
 const BODY_ROOT: f32 = POSE_MIN - BEVEL_DEPTH - 2.4;
 
 const MONOGLYPH_POSE_COUNT: usize = 32;
-const MONOGLYPH_BEVEL_DEPTH: f32 = 0.95;
 const MONOGLYPH_POSE_MIN: f32 = -7.55;
 const MONOGLYPH_POSE_MAX: f32 = 4.30;
 const MONOGLYPH_BODY_ROOT: f32 = -11.0;
@@ -454,34 +453,6 @@ pub(crate) fn bake(
     bake_sort_toggle(sort_toggle_path)?;
     bake_material_study(material_study_path)?;
     bake_longinus_cursor(longinus_cursor_path)
-}
-
-pub(crate) struct OpticsCoupons {
-    pub(crate) buttons: [Model; 3],
-    pub(crate) sockets: [Model; 3],
-    pub(crate) plate: Model,
-    pub(crate) screw: Model,
-}
-
-pub(crate) fn optics_coupons() -> OpticsCoupons {
-    let gauges = MECHANISM_SIDES.map(momentary_gauge);
-    OpticsCoupons {
-        buttons: gauges.map(|gauge| monoglyph_plunger(MONOGLYPH_REST, gauge)),
-        sockets: gauges.map(momentary_socket),
-        plate: bail_plate(bail_gauge(MECHANISM_SIDE_LARGE)),
-        screw: optics_screw(),
-    }
-}
-
-fn optics_screw() -> Model {
-    let mut screw = Model::default();
-    for turn in -2..=1 {
-        screw.append(scroll_screw(0.0).transformed(
-            |position| position + V3::new(0.0, turn as f32 * SCROLL_LEAD, 0.0),
-            |normal| normal,
-        ));
-    }
-    screw
 }
 
 fn bake_checkbox(path: &Path) -> io::Result<()> {
@@ -1610,8 +1581,8 @@ fn monoglyph_plunger(elevation: f32, gauge: MomentaryGauge) -> Model {
 }
 
 fn momentary_socket(gauge: MomentaryGauge) -> Model {
-    const RISE: f32 = 0.42;
-    const BEVEL_RUN: f32 = 0.18;
+    const RISE: f32 = CASING_RIM_RISE;
+    const BEVEL_RUN: f32 = CASING_RIM_BEVEL;
     const FACE_WIDTH: f32 = RIM_WIDTH - 2.0 * BEVEL_RUN;
     const _: () = assert!(FACE_WIDTH > 0.0);
 
