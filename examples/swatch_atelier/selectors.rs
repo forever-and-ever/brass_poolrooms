@@ -19,7 +19,7 @@ use self::{
 };
 use super::{
     forge::{swatch_bay, tab_heading},
-    switchgear::yoke_toggle,
+    switchgear::{Fitting, yoke_toggle},
 };
 
 /// Water impulse of a stop struck at the drive's full pace, and the closing
@@ -377,7 +377,7 @@ impl Default for SelectorsTab {
             dials: [
                 DialBay::new(
                     "06 · DIAL ANATOMY AT TWICE SIZE",
-                    "fluted knob hauled by its spindle through a sprung hitch under the crown · ball detent in a notched ring, a bone mark on every notch's bearing · stamped plaques, each with its nearest corner drawn out to where the nose meets it",
+                    "a plain bronze knob, its face crowned, carrying a triangular nose · its detent and its hitch out of sight beneath it, the notches cut round the ring · stamped plaques, each with its nearest corner drawn out to where the nose meets it",
                     &WATCH,
                     2.0,
                     1,
@@ -398,7 +398,7 @@ impl Default for SelectorsTab {
                 ),
                 DialBay::new(
                     "09 · TWO STATIONS & LOCKOUT",
-                    "the cage fills the hand volume over the knob · the nose and the plaques stay legible through it",
+                    "the plunger's wire mesh, pillowed over the knob from a frame on the escutcheon · the nose and the plaques stay legible through it",
                     &UNITS,
                     1.0,
                     0,
@@ -429,8 +429,7 @@ impl SelectorsTab {
                 water,
                 "selector-covers",
                 &mut self.fitted,
-                "FITTED",
-                "LIFTED",
+                Fitting::free(["FITTED", "LIFTED"]),
             );
             ui.add_space(28.0);
             let _ = ui.label(chrome::eyebrow("LOCKOUT GRILLES"));
@@ -439,8 +438,7 @@ impl SelectorsTab {
                 water,
                 "selector-lockout",
                 &mut self.locked,
-                "LOCKED",
-                "FREE",
+                Fitting::free(["LOCKED", "FREE"]),
             );
         });
         ui.add_space(10.0);

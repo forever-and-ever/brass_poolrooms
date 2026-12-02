@@ -9,6 +9,8 @@ mod swatch_atelier {
     pub mod font_raster;
     pub mod forge;
     pub mod instruments;
+    pub mod lockout;
+    pub mod materials;
     pub mod plates;
     pub mod positioners;
     pub mod selectors;
@@ -32,7 +34,7 @@ use swatch_atelier::{
     plates::{PlatesTab, gang_switch_bar},
     positioners::Positioners,
     selectors::SelectorsTab,
-    switchgear::{SwitchgearTab, yoke_toggle},
+    switchgear::{Fitting, SwitchgearTab, yoke_toggle},
     water_cursors::WaterCursorsTab,
 };
 
@@ -169,8 +171,7 @@ impl Exhibit for SwatchAtelier {
                             water,
                             "atelier-master-wet",
                             &mut self.tab_wet[self.active_tab],
-                            "WET",
-                            "DRY",
+                            Fitting::free(["WET", "DRY"]),
                         );
                         ui.add_space(10.0);
                         let _ = ui.label(TypeRole::Annotation.text(if self.tab_wet[self.active_tab] {

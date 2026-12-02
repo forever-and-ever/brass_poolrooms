@@ -13,10 +13,12 @@ use brass_poolrooms::{
 
 use super::{
     forge::{
+        ForgeBatch, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad, frame_dt,
+        paint_engraved_text, recessed_casing, sphere_dome, swatch_bay, tab_heading, torus_ring,
+    },
+    materials::{
         ENAMEL_BONE, ENAMEL_CAUTION, ENAMEL_COBALT, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL,
-        ENAMEL_SOOT, ForgeBatch, Material, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
-        floor_quad, frame_dt, paint_engraved_text, recessed_casing, sphere_dome, swatch_bay,
-        tab_heading, torus_ring,
+        ENAMEL_SOOT, Material, ink,
     },
     plates::{PlateFinish, forged_plate},
 };
@@ -379,7 +381,7 @@ impl InstrumentsTab {
             format!("{:>3.0}%", frac * 100.0),
             TypeRole::Annotation.monospace(ui.style()),
             chrome::HOT,
-            Color32::from_rgb(6, 5, 5),
+            ink::KEYLINE,
         );
     }
 
@@ -427,7 +429,7 @@ impl InstrumentsTab {
             label,
             TypeRole::Annotation.monospace(ui.style()),
             chrome::MUTED,
-            Color32::from_rgb(8, 7, 6),
+            ink::KEYLINE,
         );
         paint_engraved_text(
             ui.painter(),
@@ -435,7 +437,7 @@ impl InstrumentsTab {
             format!("{:>3.0}%", frac * 100.0),
             TypeRole::Annotation.monospace(ui.style()),
             chrome::TEXT,
-            Color32::from_rgb(8, 7, 6),
+            ink::KEYLINE,
         );
     }
 
@@ -477,7 +479,7 @@ impl InstrumentsTab {
             } else {
                 chrome::MUTED
             },
-            Color32::from_rgb(8, 7, 6),
+            ink::KEYLINE,
         );
     }
 
@@ -557,7 +559,7 @@ impl InstrumentsTab {
             format!("{title} · {:>3.0}", value.clamp(0.0, 1.0) * 100.0),
             TypeRole::Annotation.monospace(ui.style()),
             chrome::TEXT,
-            Color32::from_rgb(8, 7, 6),
+            ink::KEYLINE,
         );
     }
 
@@ -622,7 +624,7 @@ impl InstrumentsTab {
                             *name,
                             TypeRole::Annotation.monospace(ui.style()),
                             if is_sel { chrome::HOT } else { chrome::MUTED },
-                            Color32::from_rgb(8, 7, 6),
+                            ink::KEYLINE,
                         );
                     }
                 });
@@ -684,7 +686,7 @@ impl InstrumentsTab {
                 format!("COAT: {name}"),
                 TypeRole::Annotation.monospace(ui.style()),
                 chrome::HOT,
-                Color32::from_rgb(8, 7, 6),
+                ink::KEYLINE,
             );
         });
     }

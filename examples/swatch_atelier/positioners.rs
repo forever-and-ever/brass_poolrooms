@@ -13,10 +13,11 @@ use brass_poolrooms::{
 
 use super::{
     forge::{
-        ENAMEL_OPTIMAL, ForgeBatch, Material, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
-        floor_quad, fluted_knob, frame_dt, paint_engraved_text, recessed_casing, sphere_dome,
-        swatch_bay, swirl_wake, torus_ring,
+        ForgeBatch, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad, fluted_knob,
+        frame_dt, paint_engraved_text, recessed_casing, sphere_dome, swatch_bay, swirl_wake,
+        torus_ring,
     },
+    materials::{ENAMEL_OPTIMAL, Material},
     plates::{PlateFinish, forged_plate},
 };
 

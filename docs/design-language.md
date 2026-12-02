@@ -1,0 +1,118 @@
+# Poolrooms Design Language
+
+How to decide what a Poolrooms mechanism looks like. `docs/glossary.md` names
+the parts and `AGENTS.md` holds the hard rules. This is the reasoning behind
+both, for the cases no rule reaches.
+
+## The test
+
+A Poolrooms control is a thing somebody made. Before drawing one, say how it
+was made and installed: what was cut from which stock, with which tool, in
+what order, and what holds each part where it sits. Then draw what that work
+leaves visible from the front, and nothing else.
+
+The maker is a fitter in a 1940s instrument shop, building the control panel
+of a prototype computer in heavier metal than it needs. He has plate, sheet,
+bar, wire and a few castings; a shear, a brake, a drill press, a lathe and a
+file; rivets, screws and a welding set. He works carefully and decorates
+nothing. His work is rough only where honest assembly is rough: parts are
+made separately and brought together, and the places where they meet are left
+as they came.
+
+Every visible feature answers to that account. A line, an edge, a gap or a
+highlight that no step of the work produced is ornament: remove it. A step
+that would have left a mark, where the drawing shows none, makes the object a
+rendering rather than a thing: put the mark in.
+
+## Working top-down
+
+1. Say what the control decides and what the hand does to it.
+2. Choose the plainest mechanism that would do that.
+3. Narrate its making and its installation as steps you could hand to the
+   fitter.
+4. For each step, ask what it leaves to be seen from straight in front: an
+   edge, a thickness, a gap, a seam, a fastener, a shadow.
+5. Draw those. Strike whatever no step accounts for.
+
+The narration is the design. Keep it beside the code that draws the part, so
+that whoever changes the part changes the account first and the picture
+second.
+
+## What the work leaves behind
+
+These follow from the test. They are the kinds of evidence to look for, not a
+kit to apply: a seam drawn where nothing was bent is as false as a missing
+one.
+
+- Parts are separate. Two parts made apart meet at a gap, however fine, and
+  one usually stands a little proud of the other. They never flow into each
+  other.
+- Stock shows how it was worked. Sheet shows its gauge at a cut edge, takes a
+  radius at a bend, and closes on itself at a seam nobody welded. Plate is
+  cut square, its edge barely broken. Turned work is round, and a face the
+  hand rests on is faintly crowned.
+- Something holds every part. It may be out of sight, but it must be
+  imaginable. Where it shows, a fastener stands where the load is and nowhere
+  else.
+- An opening is finished. Where something moves through a plate, the opening
+  is lined, so the moving part meets the liner and not the plate's raw edge.
+- What moves has room to move, and something that stops it.
+
+## A worked example: the toggle
+
+1. A rectangular hole is cut in the panel.
+2. The hole is lined with one strip of sheet, bent round three corners and
+   closed at the fourth.
+3. A faceplate is let into the lined hole. Something behind holds it level
+   with the panel.
+4. The aperture in the faceplate, where the lever comes through, is lined the
+   same way, so the lever cannot strike the faceplate.
+5. The lever is a shaft pivoted behind the faceplate, with a yoke across its
+   throw for the hand.
+
+From the front that leaves the lips of two liners, each with three round
+bends and one open seam; a gap between each liner and whatever abuts it; the
+square corners of each cut hole showing behind the round bends; a plain
+faceplate; a shaft going down into the dark; a yoke and its shadow. It leaves
+no collar, no bezel and no screw heads, because no step put any there.
+
+Read this for the method. A dial is not installed this way and must not grow
+liners.
+
+## Restraint
+
+- A mechanism shows only its fringes. Working parts stand on edge or under
+  cover. A gear train or a linkage laid flat to be admired is steampunk.
+- A part whose only work is to look mechanical goes. The dial lost its buffer
+  springs, its pilot jewels, its spindle cap and its index line this way.
+- Structure is bare metal, in the foundry's bronze. Tinted and blued steel
+  read as paint. Colour belongs to enamel, where it carries meaning.
+- Round glowing lights are out. One at every station reads as a submarine
+  saloon.
+- The reference is the control panel of a 1940s prototype computer in heavier
+  metal, not the Nautilus.
+
+## Lockout
+
+Every mechanism is locked out the same way: under the plunger's Lockout
+Grille, a fine welded wire mesh pillowed over the hand volume. A grille is
+generated from two things, the outline its frame follows and the relief it
+must clear, with the wire, weld and frame stock and the pitch held fixed. A
+mechanism supplies those two things. It does not get a lockout of its own
+design.
+
+## How it is seen
+
+- One eye, at infinity, straight in front. Sightlines are parallel (an
+  orthographic view), so no part implies a vanishing point and any two parts
+  can stand side by side. An upright wall is therefore never seen. Depth is
+  carried by chamfers, crowned faces, round stock seen side-on, and cast
+  shadows: give a part these, or it reads flat.
+- One key light, 60° above the top horizon.
+- One table of materials. A part asks for a finish or an ink by name and
+  carries no colour or exposure of its own, so a change of material or of
+  lighting is made once.
+
+The foundry still forges for a point eye 80 points above each die
+(`EYE_Z` in `foundry/src/lib.rs`). That is a debt against this section, not
+a second law. The Swatch Atelier already forges for the parallel eye.

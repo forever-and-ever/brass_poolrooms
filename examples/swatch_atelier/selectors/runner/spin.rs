@@ -4,8 +4,6 @@
 
 use std::f32::consts::PI;
 
-use brass_poolrooms::egui::Color32;
-
 use super::{super::motion::Stop, works::Bar};
 
 /// Footprint of one frame bar. Adjacent stations share it, so the bars land
@@ -30,6 +28,8 @@ pub const MARGIN: f32 = 3.5;
 pub const CLEAR: f32 = 0.75;
 pub const REACH: f32 = 10.0;
 pub const POST: f32 = 6.0;
+/// Height of a stanchion.
+pub const POST_TOP: f32 = 5.4;
 /// Axis height of every stop.
 pub const STOP_AXIS: f32 = 6.0;
 /// Frame underside and crown; crystal underside and table.
@@ -57,10 +57,6 @@ pub const CORD: f32 = 0.6;
 /// the shipped rail's own law.
 pub const AREA_PER_IMPULSE: f32 = 2_000.0;
 pub const IMPULSE_CEILING: f32 = 1.6;
-
-pub const SOOT: Color32 = Color32::from_rgb(24, 22, 20);
-pub const ABYSS: Color32 = Color32::from_rgb(3, 3, 4);
-pub const LAMP: Color32 = Color32::from_rgb(255, 186, 104);
 
 /// What the engraved bed is made of.
 #[derive(Clone, Copy, PartialEq, Eq)]

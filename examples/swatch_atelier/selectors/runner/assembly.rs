@@ -22,8 +22,10 @@ use super::{
         prism, shifted, slab,
     },
 };
-use crate::swatch_atelier::forge::{
-    ENAMEL_CAUTION, Material, cylinder_segment, cylinder_z, sphere_dome,
+use crate::swatch_atelier::{
+    forge::{cylinder_segment, cylinder_z, sphere_dome},
+    lockout::{self, Edge, Grille},
+    materials::{Material, finish, ink},
 };
 
 /// One option's engraving, set in type.
@@ -74,25 +76,19 @@ impl Works<'_> {
         let outline = gauge.outline();
         let lip = gauge.fore() + COMB;
         let first = gauge.stations.first().copied().unwrap_or(0.0);
-        let mark = |name, along: f32, across: f32, height: f32| Landmark {
+        let mark = |name, along: f32, across: f32| Landmark {
             name,
-            at: self.bench.spot(Vec3::new(along, across, height)),
+            at: self.bench.spot([along, across]),
             fore: across < 0.0,
         };
         let mut marks = vec![
-            mark("NOTCHED COMB", first - NOTCH - 3.0, lip - 1.2, WAY_TOP),
-            mark(
-                "DETENT BALL",
-                place,
-                lip + BALL * (1.0 - self.seat),
-                2.0 + BALL,
-            ),
-            mark("BEZEL", place + outline[0] - 8.0, 1.5 - outline[1], CROWN),
+            mark("NOTCHED COMB", first - NOTCH - 3.0, lip - 1.2),
+            mark("DETENT BALL", place, lip + BALL * (1.0 - self.seat)),
+            mark("BEZEL", place + outline[0] - 8.0, 1.5 - outline[1]),
             mark(
                 "SAPPHIRE CRYSTAL",
                 place + gauge.window()[0] * 0.45,
                 -gauge.bed + 3.0,
-                TABLE,
             ),
             mark(
                 match self.spin.drive {
@@ -101,14 +97,8 @@ impl Works<'_> {
                 },
                 f32::midpoint(place + outline[0], gauge.ends[1]),
                 -(gauge.bed + 0.5 + WAY * 0.5),
-                WAY_TOP,
             ),
-            mark(
-                "STANCHION",
-                gauge.ends[1] + POST * 0.5,
-                -gauge.bed * 0.5,
-                5.4,
-            ),
+            mark("STANCHION", gauge.ends[1] + POST * 0.5, -gauge.bed * 0.5),
             mark(
                 match self.spin.arrest {
                     Arrest::Sprung => "SPRUNG BUFFER",
@@ -117,38 +107,33 @@ impl Works<'_> {
                 },
                 gauge.ends[0] + 4.5,
                 1.0,
-                STOP_AXIS,
             ),
         ];
-        let [reach, lane, height] = gauge.axle();
+        let [reach, lane, _] = gauge.axle();
         match (self.spin.drive, gauge.trench()) {
             (Drive::Cord, Some([near, far])) => marks.extend([
                 mark(
                     "SHOE",
                     place + outline[0] + 1.2,
                     gauge.bed + 0.5 + WAY * 0.5,
-                    6.0,
                 ),
                 mark(
                     "HITCH SPRING",
                     f32::midpoint(drive, place) - 5.0,
                     near + SLOT * 0.5,
-                    -1.2,
                 ),
                 mark(
                     "CAPSTAN",
                     gauge.trench_along()[0] + SHEAVE + 2.0,
                     f32::midpoint(near, far),
-                    PIT + 2.3,
                 ),
                 mark(
                     "TUNING CORD",
                     gauge.ends[1] - 20.0,
                     f32::midpoint(near, far) + SHEAVE,
-                    PIT + 1.1,
                 ),
             ]),
-            _ => marks.push(mark("PINION", place + reach, lane, height + PINION)),
+            _ => marks.push(mark("PINION", place + reach, lane)),
         }
         marks
     }
@@ -179,32 +164,32 @@ impl Works<'_> {
         self.fixtures(&mut high, &mut cast);
         let mut top = self.bench.fresh();
         let facets = self.runner(&mut top, &mut cast);
+        if locked {
+            self.grille(&mut top, &mut cast);
+        }
         let mut scene = self.bed(inscriptions);
         scene.push(cast.shape(painter.pixels_per_point()));
-        let floor = self.bench.rect(
-            Vec3::new(gauge.ends[0], -gauge.bed, 0.0),
-            Vec3::new(gauge.ends[1], gauge.bed, 0.0),
-        );
+        let floor = self
+            .bench
+            .rect([gauge.ends[0], -gauge.bed], [gauge.ends[1], gauge.bed]);
         let bed = painter.with_clip_rect(floor);
         bed.extend(scene.iter().cloned());
         let _ = painter.add(high.shape(painter.pixels_per_point()));
-        let station = Vec3::new(self.carriage.place, 0.0, 0.0);
+        let place = self.carriage.place;
         for facet in facets {
-            let Some([along, across]) = self.lens.shift(facet.centre, facet.normal) else {
+            let Some([along, across]) = self.lens.shift(facet.centre.z, facet.normal) else {
                 continue;
             };
-            let aperture = self
-                .bench
-                .rect(facet.span[0] + station, facet.span[1] + station);
+            let aperture = self.bench.rect(
+                [facet.span[0].x + place, facet.span[0].y],
+                [facet.span[1].x + place, facet.span[1].y],
+            );
             let bend = self.bench.swing(along, across);
             bed.with_clip_rect(aperture)
                 .extend(scene.iter().cloned().map(|mut shape| {
                     shape.translate(bend);
                     shape
                 }));
-        }
-        if locked {
-            self.grille(&mut top);
         }
         let _ = painter.add(top.shape(painter.pixels_per_point()));
     }
@@ -214,7 +199,7 @@ impl Works<'_> {
         let gauge = self.gauge;
         let along = gauge.plate_along();
         let across = gauge.plate_across();
-        let plate = Material::Darkened(1.0);
+        let plate = finish::CAST;
         let rise = [SOLE_PLATE, 0.0];
         let Some(trench) = gauge.trench() else {
             let whole = Bar {
@@ -223,8 +208,8 @@ impl Works<'_> {
                 rise,
                 bevel: 0.8,
             };
-            low.shadow_span(&whole, SOLE_PLATE, 170);
-            low.forge_span(&whole, plate);
+            low.shadow_bar(&whole, SOLE_PLATE, 170);
+            low.forge_bar(&whole, plate);
             return;
         };
         let pit = gauge.trench_along();
@@ -240,22 +225,22 @@ impl Works<'_> {
             rise,
             bevel: 0.8,
         };
-        low.shadow_span(&aft, SOLE_PLATE, 170);
-        low.forge_span(
+        low.shadow_bar(&aft, SOLE_PLATE, 170);
+        low.forge_bar(
             &Bar {
                 along: pit,
                 across: trench,
                 rise: [PIT - 0.4, PIT],
                 bevel: 0.0,
             },
-            Material::Abyss,
+            finish::ABYSS,
         );
-        low.forge_span(&fore, plate);
-        low.forge_span(&aft, plate);
+        low.forge_bar(&fore, plate);
+        low.forge_bar(&aft, plate);
         for (side, edge) in [(0, along[0]), (1, along[1])] {
             let half = (pit[side] - edge).abs() * 0.5;
-            let mut ends = [Some(0.0); 2];
-            ends[side] = Some(0.8);
+            let mut ends = [0.0; 2];
+            ends[side] = 0.8;
             low.forge(
                 f32::midpoint(edge, pit[side]),
                 &slab(
@@ -294,10 +279,7 @@ impl Works<'_> {
         let place = self.carriage.place;
         let axis = f32::midpoint(near, far);
         let level = PIT + 1.1;
-        let cord = Material::RoughEnamel {
-            albedo: [186.0, 166.0, 126.0],
-            seed: 3,
-        };
+        let cord = finish::CORD;
         let sheaves = [pit[0] + SHEAVE + 2.0, pit[1] - SHEAVE - 2.0];
         let tether = self.tether(sheaves);
         let turn = drive / SHEAVE;
@@ -305,7 +287,7 @@ impl Works<'_> {
             low.forge(
                 station,
                 &cylinder_z(0.0, axis, PIT + 0.2, PIT + 1.6, SHEAVE, SHEAVE - 0.5, 20),
-                Material::Bronze(if side == 0 { 1.05 } else { 0.9 }),
+                finish::MACHINED,
             );
             let mut holes = Model::default();
             for index in 0..3 {
@@ -320,11 +302,11 @@ impl Works<'_> {
                     8,
                 ));
             }
-            low.forge(station, &holes, Material::Abyss);
+            low.forge(station, &holes, finish::ABYSS);
             low.forge(
                 station,
                 &cylinder_z(0.0, axis, PIT + 1.6, PIT + 2.3, 1.5, 1.2, 10),
-                Material::BluedSteel(1.1),
+                finish::DARK,
             );
             // The half wrap around the outside of the sheave.
             let outward = if side == 0 { -1.0 } else { 1.0 };
@@ -369,7 +351,7 @@ impl Works<'_> {
                     5.0,
                     0.38,
                 ),
-                Material::Pewter(1.3),
+                finish::SPRING,
             );
         }
         low.forge(
@@ -380,7 +362,7 @@ impl Works<'_> {
                 [PIT + 0.3, PIT + 2.2],
                 Sides::all(0.4),
             ),
-            Material::Bronze(0.95),
+            finish::MACHINED,
         );
     }
 
@@ -396,12 +378,12 @@ impl Works<'_> {
                 [-1.6, SOLE],
                 Sides::all(0.5),
             ),
-            Material::Bronze(0.95),
+            finish::MACHINED,
         );
         low.forge(
             place,
             &sphere_dome(0.0, near + SLOT * 0.5, SOLE, 1.2, 1.2, 0.9, 4, 8, true),
-            Material::BluedSteel(1.15),
+            finish::POLISHED,
         );
     }
 
@@ -409,14 +391,14 @@ impl Works<'_> {
     fn cover(&self, low: &mut Bench, [near, far]: [f32; 2]) {
         let gauge = self.gauge;
         let pit = gauge.trench_along();
-        low.forge_span(
+        low.forge_bar(
             &Bar {
                 along: pit,
                 across: [near + SLOT, far],
                 rise: [-0.2, 1.0],
                 bevel: 0.5,
             },
-            Material::Darkened(1.1),
+            finish::DARK,
         );
         let screws = ((pit[1] - pit[0]) / 90.0).ceil().max(1.0);
         for index in 0..=screws as u32 {
@@ -434,7 +416,7 @@ impl Works<'_> {
                     8,
                     true,
                 ),
-                Material::BluedSteel(1.1),
+                finish::MACHINED,
             );
         }
     }
@@ -443,11 +425,11 @@ impl Works<'_> {
     /// on the bed.
     fn fixtures(&self, high: &mut Bench, cast: &mut Bench) {
         let gauge = self.gauge;
-        let steel = Material::BluedSteel(1.0);
+        let stock = finish::DARK;
         for side in [-1.0, 1.0] {
             let way = gauge.way(side);
-            cast.shadow_span(&way, 0.0, 120);
-            high.forge_span(&way, steel);
+            cast.shadow_bar(&way, 0.0, 120);
+            high.forge_bar(&way, stock);
             if self.spin.drive != Drive::Rack {
                 continue;
             }
@@ -466,11 +448,11 @@ impl Works<'_> {
             );
             let span = gauge.ends.map(|end| (end / RACK_PITCH).round() as i32);
             for index in span[0] + 1..span[1] {
-                high.forge(index as f32 * RACK_PITCH, &tooth, steel);
+                high.forge(index as f32 * RACK_PITCH, &tooth, stock);
             }
         }
 
-        // The comb: lands of blued steel whose V notches seat the ball.
+        // The comb: lands whose V notches seat the ball.
         let fore = gauge.fore();
         let lip = fore + COMB;
         let apex = lip - BALL;
@@ -491,24 +473,24 @@ impl Works<'_> {
             } else {
                 land.push([from - middle, lip]);
             }
-            high.forge(middle, &prism(&land, [0.0, WAY_TOP]), steel);
+            high.forge(middle, &prism(&land, [0.0, WAY_TOP]), stock);
         }
 
         let law = self.spin.arrest.law();
         for (side, outward) in [(0_usize, -1.0_f32), (1, 1.0)] {
             let face = gauge.ends[side];
             let hold = gauge.bed + WAY + 1.5;
-            let stanchion = slab(POST * 0.5, [-hold, hold], [0.0, 5.4], Sides::all(1.1));
+            let stanchion = slab(POST * 0.5, [-hold, hold], [0.0, POST_TOP], Sides::all(1.1));
             let post = face + outward * POST * 0.5;
             cast.shadow(post, &stanchion, 0.0, 130);
-            high.forge(post, &stanchion, Material::Bronze(1.0));
+            high.forge(post, &stanchion, finish::MACHINED);
             for screw in [-1.0, 1.0] {
                 high.forge(
                     post,
                     &sphere_dome(
                         0.0,
                         screw * (gauge.bed + 2.5),
-                        5.4,
+                        POST_TOP,
                         1.3,
                         1.3,
                         0.9,
@@ -516,7 +498,7 @@ impl Works<'_> {
                         8,
                         true,
                     ),
-                    Material::BluedSteel(1.15),
+                    finish::DARK,
                 );
             }
             let depression = self.carriage.stops[side].min(law.stroke);
@@ -533,21 +515,17 @@ impl Works<'_> {
         let gauge = self.gauge;
         let bench = self.bench;
         let scale = self.spin.scale;
-        let flat = |along: f32, across: f32| bench.spot(Vec3::new(along, across, 0.0));
+        let flat = |along: f32, across: f32| bench.spot([along, across]);
         let bone = self.spin.bed == Bed::Bone;
         let floor = if bone {
             let [r, g, b, _] =
-                Material::BoneEnamel(1.0).shade(Vertex::new(Vec3::ZERO, Vec3::new(0.0, 0.0, 1.0)));
+                finish::BONE.shade(Vertex::new(Vec3::ZERO, Vec3::new(0.0, 0.0, 1.0)));
             Color32::from_rgb(r, g, b)
         } else {
-            ABYSS
+            ink::ABYSS
         };
         let (ink, faint, rule) = if bone {
-            (
-                SOOT,
-                Color32::from_rgb(98, 88, 74),
-                Color32::from_rgb(150, 140, 122),
-            )
+            (ink::SOOT, ink::SOOT_FAINT, ink::SOOT_RULE)
         } else {
             (chrome::TEXT, chrome::MUTED, chrome::EDGE)
         };
@@ -577,7 +555,7 @@ impl Works<'_> {
                     let (along, across) = (ring * depth * cosine, ring * depth * sine);
                     pool.colored_vertex(
                         flat(self.carriage.place + along, across),
-                        LAMP.gamma_multiply(0.34 * glow(along, across)),
+                        ink::LAMP.gamma_multiply(0.34 * glow(along, across)),
                     );
                 }
             }
@@ -670,7 +648,7 @@ impl Works<'_> {
         mount(
             top,
             &sphere_dome(0.0, ball, 2.0, BALL, BALL, BALL, 5, 10, true),
-            Material::Polished,
+            finish::POLISHED,
         );
         mount(
             top,
@@ -680,7 +658,7 @@ impl Works<'_> {
                 [0.8, SOLE + 1.4],
                 Sides::all(0.7),
             ),
-            Material::Darkened(1.15),
+            finish::DARK,
         );
 
         let ways = gauge.bed + 0.5 + WAY * 0.5;
@@ -694,7 +672,7 @@ impl Works<'_> {
                         end * (outline[0] + 1.2),
                         side * ways,
                     ),
-                    Material::Darkened(1.15),
+                    finish::DARK,
                 );
                 continue;
             }
@@ -716,7 +694,7 @@ impl Works<'_> {
                         end * (outline[0] - 0.4 + stretch * 0.5),
                         side * lane + cheek * (PINION_FACE * 0.5 + 0.5),
                     ),
-                    Material::Darkened(1.15),
+                    finish::DARK,
                 );
             }
             let turn = (place + end * reach) / PINION + PI - PI / PINION_TEETH as f32;
@@ -726,7 +704,7 @@ impl Works<'_> {
                 side * lane,
             );
             cast.shadow(place, &pitched(&wheel, rock, WAY_TOP), 0.0, 105);
-            mount(top, &wheel, Material::Bronze(1.05));
+            mount(top, &wheel, finish::MACHINED);
         }
 
         let (pane, facets) = crystal(window, TABLE, &RIM);
@@ -743,7 +721,11 @@ impl Works<'_> {
         mount(
             top,
             &bezel,
-            Material::Bronze(if self.gripped { 1.16 } else { 1.04 }),
+            if self.gripped {
+                finish::GRIPPED
+            } else {
+                finish::MACHINED
+            },
         );
         for (end, side) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             mount(
@@ -759,60 +741,33 @@ impl Works<'_> {
                     8,
                     true,
                 ),
-                Material::BluedSteel(1.2),
+                finish::DARK,
             );
         }
         facets
     }
 
-    /// The Lockout Grille: fixed stock filling the hand volume over the rail.
-    fn grille(&self, top: &mut Bench) {
+    /// The Lockout Grille: the plunger's mesh, pillowed over the whole rail
+    /// from one stanchion to the other.
+    fn grille(&self, top: &mut Bench, cast: &mut Bench) {
         let gauge = self.gauge;
-        let hold = gauge.bed + WAY + 2.0;
-        let along = [gauge.ends[0] - POST * 0.5, gauge.ends[1] + POST * 0.5];
-        let height = CROWN + 3.0;
-        let stock = Material::BluedSteel(1.1);
-        let rail = |top: &mut Bench, across: f32| {
-            let half = (along[1] - along[0]) * 0.5;
-            top.forge(
-                f32::midpoint(along[0], along[1]),
-                &cylinder_segment(
-                    Vec3::new(-half, across, height),
-                    Vec3::new(half, across, height),
-                    0.8,
-                    0.8,
-                    6,
-                ),
-                stock,
-            );
-        };
-        for across in [-hold, 0.0, hold] {
-            rail(top, across);
-        }
-        let bars = ((along[1] - along[0]) / 14.0).round().max(1.0);
-        for index in 0..=bars as u32 {
-            let station = along[0] + (along[1] - along[0]) * index as f32 / bars;
-            top.forge(
-                station,
-                &cylinder_segment(
-                    Vec3::new(0.0, -hold, height),
-                    Vec3::new(0.0, hold, height),
-                    0.7,
-                    0.7,
-                    6,
-                ),
-                stock,
-            );
-        }
-        for station in along {
-            for across in [-hold, hold] {
-                top.forge(
-                    station,
-                    &cylinder_z(0.0, across, 0.0, height, 1.3, 1.1, 8),
-                    stock,
-                );
+        let [low, high] = gauge.ends;
+        let travel = (high - low) * 0.5;
+        let hold = gauge.bed + WAY + 1.5;
+        let frame = gauge.outline()[1];
+        let grille = Grille::over(Edge::square([travel + POST + 1.5, hold + 1.5]), |x, y| {
+            if x.abs() <= travel && y.abs() <= frame {
+                CROWN
+            } else if x.abs() <= travel + POST && y.abs() <= hold {
+                POST_TOP
+            } else {
+                0.0
             }
-        }
+        })
+        .die(0.0);
+        let middle = f32::midpoint(low, high);
+        cast.shadow(middle, &grille, 0.0, lockout::SHADE);
+        top.forge(middle, &grille, finish::MACHINED);
     }
 }
 
@@ -825,23 +780,23 @@ fn stop(arrest: Arrest, depression: f32) -> Vec<(Model, Material)> {
         Arrest::Sprung => vec![
             (
                 cylinder_segment(on_axis(1.0 - POST), on_axis(2.2), 2.4, 2.4, 10),
-                Material::Darkened(1.15),
+                finish::DARK,
             ),
             (
                 cylinder_segment(on_axis(2.2), on_axis(3.0), 2.9, 2.9, 10),
-                Material::BluedSteel(1.1),
+                finish::CAST,
             ),
             (
                 cylinder_segment(on_axis(3.0), on_axis(face - 1.4), 0.8, 0.8, 6),
-                Material::Polished,
+                finish::POLISHED,
             ),
             (
                 coil(on_axis(3.0), on_axis(face - 1.4), 2.0, 4.0, 0.42),
-                Material::Pewter(1.35),
+                finish::SPRING,
             ),
             (
                 cylinder_segment(on_axis(face - 1.4), on_axis(face), 3.1, 3.1, 12),
-                Material::Bronze(1.1),
+                finish::MACHINED,
             ),
         ],
         Arrest::Rubber => {
@@ -857,7 +812,7 @@ fn stop(arrest: Arrest, depression: f32) -> Vec<(Model, Material)> {
                         0.7,
                         0.0,
                     ),
-                    Material::Darkened(1.1),
+                    finish::DARK,
                 ),
                 (
                     shifted(
@@ -865,33 +820,30 @@ fn stop(arrest: Arrest, depression: f32) -> Vec<(Model, Material)> {
                         1.4 + length * 0.5,
                         0.0,
                     ),
-                    Material::RoughEnamel {
-                        albedo: [58.0, 52.0, 46.0],
-                        seed: 7,
-                    },
+                    finish::RUBBER,
                 ),
             ]
         }
         Arrest::Dashpot => vec![
             (
                 cylinder_segment(on_axis(1.0 - POST), on_axis(4.6), 3.0, 3.0, 12),
-                Material::Pewter(1.15),
+                finish::DARK,
             ),
             (
                 cylinder_z(1.6, 0.0, STOP_AXIS + 3.0, STOP_AXIS + 3.02, 0.8, 0.8, 8),
-                Material::Abyss,
+                finish::ABYSS,
             ),
             (
                 cylinder_segment(on_axis(4.6), on_axis(5.4), 2.2, 2.2, 10),
-                Material::BluedSteel(1.1),
+                finish::CAST,
             ),
             (
                 cylinder_segment(on_axis(5.4), on_axis(face - 1.0), 1.1, 1.1, 8),
-                Material::Polished,
+                finish::POLISHED,
             ),
             (
                 cylinder_segment(on_axis(face - 1.0), on_axis(face), 2.4, 2.0, 10),
-                Material::Bronze(1.1),
+                finish::MACHINED,
             ),
         ],
     }
@@ -899,8 +851,7 @@ fn stop(arrest: Arrest, depression: f32) -> Vec<(Model, Material)> {
 
 /// Caution hatching confined to `cell`: enamel bands at 45 degrees.
 fn hazard(cell: Rect, pitch: f32) -> Vec<Shape> {
-    let [r, g, b] = ENAMEL_CAUTION;
-    let enamel = Color32::from_rgb(r as u8, g as u8, b as u8).gamma_multiply(0.82);
+    let enamel = ink::HAZARD.gamma_multiply(0.82);
     let mut bands = Vec::new();
     let mut start = cell.left() - cell.height();
     while start < cell.right() {

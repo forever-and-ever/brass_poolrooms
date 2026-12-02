@@ -1,20 +1,20 @@
-//! The runner bench: a pushbroom view through the shared foundry, and the
-//! stock every runner is assembled from. Dies are authored in the rail frame:
-//! x along the rail, y across it, z toward the viewer, with the engraved bed
+//! The runner bench: where a rail's dies stand on screen, and the stock
+//! every runner is assembled from. Dies are authored in the rail frame: x
+//! along the rail, y across it, z toward the viewer, with the engraved bed
 //! in the assembly plane.
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use brass_foundry::{EYE_Z, LIGHT_Y, LIGHT_Z, Model, Vec3, Vertex};
+use brass_foundry::{Model, Vec3, Vertex};
 use brass_poolrooms::egui::{Pos2, Rect, Shape, Vec2, vec2};
 
-use crate::swatch_atelier::forge::{Forged, Forging, Laid, Material, cylinder_segment, forged};
+use crate::swatch_atelier::{
+    forge::{Forging, Laid, cylinder_segment, forged},
+    materials::Material,
+};
 
-/// A rail is translation-invariant, so its camera is a line rather than a
-/// point: the eye rides above every station and perspective survives only
-/// across the rail. The bench warps each die so that the foundry's point
-/// camera composes exactly that view. Contacts along the rail stay true, and
-/// one runner pose is valid at every station.
+/// A rail's place on screen. The atelier's eye is at infinity, so one die
+/// serves every station it stands at. A ladder runs its rail down-screen.
 pub struct Bench {
     datum: Pos2,
     scale: f32,
@@ -23,8 +23,7 @@ pub struct Bench {
 }
 
 impl Bench {
-    /// A bench whose rail origin sits at screen position `datum`. A ladder
-    /// runs its rail down-screen.
+    /// A bench whose rail origin sits at screen position `datum`.
     pub fn new(datum: Pos2, scale: f32, ladder: bool) -> Self {
         Self {
             datum,
@@ -49,13 +48,13 @@ impl Bench {
         turned * self.scale
     }
 
-    /// Screen position of a rail-frame point.
-    pub fn spot(&self, point: Vec3) -> Pos2 {
-        self.datum + self.swing(point.x, point.y * EYE_Z / (EYE_Z - point.z))
+    /// Screen position of the rail-frame point `[along, across]`.
+    pub fn spot(&self, [along, across]: [f32; 2]) -> Pos2 {
+        self.datum + self.swing(along, across)
     }
 
     /// Screen rectangle spanned by two rail-frame points.
-    pub fn rect(&self, a: Vec3, b: Vec3) -> Rect {
+    pub fn rect(&self, a: [f32; 2], b: [f32; 2]) -> Rect {
         Rect::from_two_pos(self.spot(a), self.spot(b))
     }
 
@@ -65,68 +64,37 @@ impl Bench {
         (if self.ladder { offset.y } else { offset.x }) / self.scale
     }
 
-    fn turned(&self, model: &Model, warp: impl Fn(Vec3) -> Vec3) -> Model {
-        if self.ladder {
-            model.transformed(
-                |point| warp(point.rotate_z(FRAC_PI_2)),
-                |normal| normal.rotate_z(FRAC_PI_2),
-            )
+    fn strike(&mut self, station: f32, model: &Model, forging: Forging) {
+        let struck = if self.ladder {
+            let turn = |vector: Vec3| vector.rotate_z(FRAC_PI_2);
+            forged(&model.transformed(turn, turn), forging)
         } else {
-            model.transformed(warp, |normal| normal)
-        }
-    }
-
-    fn stamp(&mut self, station: f32, forged: &Forged) {
+            forged(model, forging)
+        };
         let origin = self.datum + self.swing(station, 0.0);
-        forged.lay(&mut self.laid, origin, self.scale);
+        struck.lay(&mut self.laid, origin, self.scale);
     }
 
     /// Forge a die standing at `station` along the rail.
     pub fn forge(&mut self, station: f32, model: &Model, material: Material) {
-        let ladder = self.ladder;
-        let posed = self.turned(model, |point| {
-            let squeeze = (EYE_Z - point.z) / EYE_Z;
-            if ladder {
-                Vec3::new(point.x, point.y * squeeze, point.z)
-            } else {
-                Vec3::new(point.x * squeeze, point.y, point.z)
-            }
-        });
-        self.stamp(station, &forged(&posed, Forging::Lit(material)));
+        self.strike(station, model, Forging::Lit(material));
     }
 
     /// Cast the die's key-light shadow onto the plane `receiver`.
     pub fn shadow(&mut self, station: f32, model: &Model, receiver: f32, alpha: u8) {
-        let ladder = self.ladder;
-        let squeeze = (EYE_Z - receiver) / EYE_Z;
-        let rake = -LIGHT_Y / LIGHT_Z;
-        let posed = self.turned(model, |point| {
-            if ladder {
-                let reach = rake * (point.z - receiver);
-                Vec3::new(point.x, (point.y + reach) * squeeze - reach, point.z)
-            } else {
-                Vec3::new(point.x * squeeze, point.y, point.z)
-            }
-        });
-        self.stamp(
-            station,
-            &forged(&posed, Forging::Shadow { receiver, alpha }),
-        );
+        self.strike(station, model, Forging::Shadow { receiver, alpha });
     }
 
-    /// Forge a bar too long for one station as two capped ends and an open
-    /// span, so each end bevel is judged from above its own station.
-    pub fn forge_span(&mut self, bar: &Bar, material: Material) {
-        for (station, piece) in bar.pieces() {
-            self.forge(station, &piece, material);
-        }
+    /// Forge a bar lying along the rail.
+    pub fn forge_bar(&mut self, bar: &Bar, material: Material) {
+        let (station, die) = bar.die();
+        self.forge(station, &die, material);
     }
 
-    /// Cast a long bar's shadow onto the plane `receiver`.
-    pub fn shadow_span(&mut self, bar: &Bar, receiver: f32, alpha: u8) {
-        for (station, piece) in bar.pieces() {
-            self.shadow(station, &piece, receiver, alpha);
-        }
+    /// Cast a bar's shadow onto the plane `receiver`.
+    pub fn shadow_bar(&mut self, bar: &Bar, receiver: f32, alpha: u8) {
+        let (station, die) = bar.die();
+        self.shadow(station, &die, receiver, alpha);
     }
 
     /// Surrender everything forged so far as one shape.
@@ -145,37 +113,27 @@ pub struct Bar {
 }
 
 impl Bar {
-    fn pieces(&self) -> [(f32, Model); 3] {
+    /// The station at the bar's middle, and the bar as a die standing there.
+    fn die(&self) -> (f32, Model) {
         let [low, high] = self.along;
-        let cap = (self.bevel * 2.0).max(1.0).min((high - low) * 0.25);
-        let piece = |half, ends| {
+        (
+            f32::midpoint(low, high),
             slab(
-                half,
+                (high - low) * 0.5,
                 self.across,
                 self.rise,
-                Sides {
-                    flank: [self.bevel; 2],
-                    ends,
-                },
-            )
-        };
-        [
-            (low + cap * 0.5, piece(cap * 0.5, [Some(self.bevel), None])),
-            (
-                f32::midpoint(low, high),
-                piece((high - low) * 0.5 - cap, [None, None]),
+                Sides::all(self.bevel),
             ),
-            (high - cap * 0.5, piece(cap * 0.5, [None, Some(self.bevel)])),
-        ]
+        )
     }
 }
 
-/// Bevels of a slab: both flanks always carry a face; an end is either open,
-/// to butt against its continuation, or closed by a bevelled face.
+/// Bevels of a slab's two flanks and of its two ends. A face with no bevel
+/// stands upright and is not seen.
 #[derive(Clone, Copy)]
 pub struct Sides {
     pub flank: [f32; 2],
-    pub ends: [Option<f32>; 2],
+    pub ends: [f32; 2],
 }
 
 impl Sides {
@@ -183,7 +141,7 @@ impl Sides {
     pub const fn all(bevel: f32) -> Self {
         Self {
             flank: [bevel; 2],
-            ends: [Some(bevel); 2],
+            ends: [bevel; 2],
         }
     }
 }
@@ -204,21 +162,20 @@ pub fn slab(half: f32, across: [f32; 2], rise: [f32; 2], sides: Sides) -> Model 
     let [low, high] = sides.ends;
     let foot = [[-half, w0], [half, w0], [half, w1], [-half, w1]];
     let top = [
-        [-half + low.unwrap_or(0.0), w0 + fore],
-        [half - high.unwrap_or(0.0), w0 + fore],
-        [half - high.unwrap_or(0.0), w1 - aft],
-        [-half + low.unwrap_or(0.0), w1 - aft],
+        [-half + low, w0 + fore],
+        [half - high, w0 + fore],
+        [half - high, w1 - aft],
+        [-half + low, w1 - aft],
     ];
     let faces = [
-        Some(Vec3::new(0.0, -climb, fore)),
-        high.map(|bevel| Vec3::new(climb, 0.0, bevel)),
-        Some(Vec3::new(0.0, climb, aft)),
-        low.map(|bevel| Vec3::new(-climb, 0.0, bevel)),
+        Vec3::new(0.0, -climb, fore),
+        Vec3::new(climb, 0.0, high),
+        Vec3::new(0.0, climb, aft),
+        Vec3::new(-climb, 0.0, low),
     ];
     let mut model = Model::default();
     model.quad(top.map(|[x, y]| vertex(x, y, z1, UP)));
     for (side, normal) in faces.into_iter().enumerate() {
-        let Some(normal) = normal else { continue };
         let next = (side + 1) % 4;
         model.quad([
             vertex(foot[side][0], foot[side][1], z0, normal),

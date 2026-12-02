@@ -2,7 +2,7 @@
 //! prism over the engraved bed, so it shows the engraving displaced by the
 //! exact Snell-law bend of its own sightline.
 
-use brass_foundry::{EYE_Z, Vec3};
+use brass_foundry::Vec3;
 
 /// Refractive index of the runner's sapphire crystal. Sapphire stays visibly
 /// refractive under water, where crown glass all but vanishes.
@@ -35,17 +35,15 @@ impl Crystal {
         ((self.index - 1.0) / (self.index + 1.0)).powi(2)
     }
 
-    /// How far, in the rail frame, the bed appears displaced through the face
-    /// at `point` with outward unit `normal`: where the bare sightline lands,
-    /// less where the refracted one does. The eye is the pushbroom's, directly
-    /// above the point's own station.
-    pub fn shift(self, point: Vec3, normal: Vec3) -> Option<[f32; 2]> {
-        let ray = (point - Vec3::new(point.x, 0.0, EYE_Z)).normalized();
-        let within = refract(ray, normal, 1.0 / self.index)?;
-        let underside = point + within * ((self.seat - point.z) / within.z);
+    /// How far, in the rail frame, the bed appears displaced through a face
+    /// at `height` with outward unit `normal`: where the bare sightline
+    /// lands, less where the refracted one does. The eye is at infinity, so
+    /// the bare sightline falls straight down.
+    pub fn shift(self, height: f32, normal: Vec3) -> Option<[f32; 2]> {
+        let within = refract(Vec3::new(0.0, 0.0, -1.0), normal, 1.0 / self.index)?;
+        let underside = Vec3::new(0.0, 0.0, height) + within * ((self.seat - height) / within.z);
         let below = refract(within, Vec3::new(0.0, 0.0, 1.0), self.index)?;
         let landing = underside + below * (-underside.z / below.z);
-        let bare = point + ray * (-point.z / ray.z);
-        Some([bare.x - landing.x, bare.y - landing.y])
+        Some([-landing.x, -landing.y])
     }
 }

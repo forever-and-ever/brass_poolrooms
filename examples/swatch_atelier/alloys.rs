@@ -4,15 +4,15 @@
 use brass_foundry::{Model, Vec3};
 use brass_poolrooms::{
     chrome::{self, Rail, TypeRole},
-    egui::{self, Color32, Sense, pos2, vec2},
+    egui::{self, Sense, pos2, vec2},
     water::Surface,
 };
 
 use super::forge::{
-    ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, ForgeBatch, Material, beveled_slab,
-    cylinder_segment, cylinder_z, floor_quad, fluted_knob, paint_engraved_text, recessed_casing,
-    sphere_dome, swatch_bay, tab_heading, torus_ring,
+    ForgeBatch, beveled_slab, cylinder_segment, cylinder_z, floor_quad, fluted_knob,
+    paint_engraved_text, recessed_casing, sphere_dome, swatch_bay, tab_heading, torus_ring,
 };
+use super::materials::{ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, ink};
 
 pub struct AlloysTab {
     exposure: f32,
@@ -85,7 +85,7 @@ impl AlloysTab {
         swatch_bay(
             ui,
             "02 · EIGHT-MATERIAL SPECIMEN MATRIX (SPHERE · CYLINDER · BEVELED PLAQUE · FLUTED KNOB)",
-            "live brass_foundry::compile_with + directional 60° cast shadows",
+            "live material laws under the 60° key, seen from infinity + directional cast shadows",
             |ui| {
                 let specs: [(&str, &str, Material); 8] = [
                     (
@@ -239,7 +239,7 @@ impl AlloysTab {
                     name,
                     TypeRole::Label.monospace(ui.style()),
                     chrome::TEXT,
-                    Color32::from_rgb(6, 5, 5),
+                    ink::KEYLINE,
                 );
                 paint_engraved_text(
                     ui.painter(),
@@ -247,7 +247,7 @@ impl AlloysTab {
                     role,
                     TypeRole::Annotation.monospace(ui.style()),
                     chrome::MUTED,
-                    Color32::from_rgb(6, 5, 5),
+                    ink::KEYLINE,
                 );
             });
     }
@@ -295,7 +295,7 @@ impl AlloysTab {
             caption,
             TypeRole::Annotation.monospace(ui.style()),
             chrome::HOT,
-            Color32::from_rgb(6, 5, 5),
+            ink::KEYLINE,
         );
     }
 
@@ -320,7 +320,7 @@ impl AlloysTab {
             caption,
             TypeRole::Annotation.monospace(ui.style()),
             chrome::TEXT,
-            Color32::from_rgb(6, 5, 5),
+            ink::KEYLINE,
         );
     }
 
@@ -343,7 +343,7 @@ impl AlloysTab {
             label,
             TypeRole::Annotation.monospace(ui.style()),
             chrome::MUTED,
-            Color32::from_rgb(6, 5, 5),
+            ink::KEYLINE,
         );
     }
 }

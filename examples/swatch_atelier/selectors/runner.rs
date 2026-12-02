@@ -7,7 +7,6 @@ mod optics;
 mod spin;
 pub(super) mod works;
 
-use brass_foundry::Vec3;
 use brass_poolrooms::{
     chrome::{self, TypeRole},
     egui::{self, FontId, Key, Sense},
@@ -101,10 +100,7 @@ impl Runner {
         let (envelope, _) = ui.allocate_exact_size(size * scale, Sense::hover());
         let bench = Bench::new(envelope.min + origin * scale, scale, spin.ladder);
         let hold = gauge.bed + WAY + 1.0;
-        let reach = bench.rect(
-            Vec3::new(gauge.ends[0], -hold, 0.0),
-            Vec3::new(gauge.ends[1], hold, 0.0),
-        );
+        let reach = bench.rect([gauge.ends[0], -hold], [gauge.ends[1], hold]);
         let response = ui.interact(reach, ui.make_persistent_id(id), Sense::click_and_drag());
 
         let wet = water.wetness() != Wetness::Dry;
@@ -200,6 +196,18 @@ impl Runner {
             } else {
                 (Key::ArrowLeft, Key::ArrowRight)
             };
+            // The arrows along the rail step the choice; they must not also
+            // walk the focus off it.
+            ui.memory_mut(|memory| {
+                memory.set_focus_lock_filter(
+                    response.id,
+                    egui::EventFilter {
+                        horizontal_arrows: !ladder,
+                        vertical_arrows: ladder,
+                        ..egui::EventFilter::default()
+                    },
+                );
+            });
             let last = track.stations.len().saturating_sub(1);
             ui.input(|input| {
                 if input.key_pressed(back) {
@@ -245,8 +253,8 @@ impl Runner {
             let area = self.swept.abs() * 2.0 * outline[1] * scale * scale;
             water.poke(
                 bench.rect(
-                    Vec3::new(place - outline[0], -outline[1], 0.0),
-                    Vec3::new(place + outline[0], outline[1], 0.0),
+                    [place - outline[0], -outline[1]],
+                    [place + outline[0], outline[1]],
                 ),
                 sweep(
                     (area / AREA_PER_IMPULSE).min(IMPULSE_CEILING),
@@ -257,8 +265,8 @@ impl Runner {
         }
         for (side, outward) in [(0_usize, -1.0_f32), (1, 1.0)] {
             let stop = bench.rect(
-                Vec3::new(gauge.ends[side] - outward * REACH, -4.0, 0.0),
-                Vec3::new(gauge.ends[side], 4.0, 0.0),
+                [gauge.ends[side] - outward * REACH, -4.0],
+                [gauge.ends[side], 4.0],
             );
             // A struck stop hammers the water the carriage was pushing.
             if motion.struck[side] > HAMMER_PACE {

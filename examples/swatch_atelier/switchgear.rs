@@ -11,38 +11,65 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, ForgeBatch, Material,
-    RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad, frame_dt,
-    paint_engraved_text, recessed_casing, refusal_ping, rotate_around_x_hinge, sphere_dome,
-    swatch_bay, tab_heading,
+    ABUT, ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
+    floor_quad, frame_dt, paint_engraved_text, recessed_casing, refusal_ping,
+    rotate_around_x_hinge, sphere_dome, swatch_bay, tab_heading,
+};
+use super::lockout::{self, Edge, Grille};
+use super::materials::{
+    ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
 };
 
-/// Depth of a toggle lever's pivot beneath its plate's face, and the radius
-/// of its shaft.
+/// Depth of a toggle lever's pivot beneath its faceplate, the radius of its
+/// shaft, the play the shaft has in its aperture, and the break of the
+/// faceplate's edge.
 const PIVOT: f32 = 2.5;
 const SHAFT: f32 = 1.7;
+const PLAY: f32 = 0.9;
+const BREAK: f32 = 0.4;
 
-/// A toggle's lever, `angle` from straight toward the eye and positive
-/// down-screen: a shaft pivoted beneath the plate's `face`, entering
-/// through a cutout as long as its `sweep` to either side needs, and
-/// carrying a bronze yoke of half-length and radius `yoke` across its throw.
+/// A toggle as it was installed. A hole is cut in the panel and lined; a
+/// faceplate of half-size `plate` is let into it, level with the panel; and
+/// the aperture through the faceplate is lined in turn, so the lever cannot
+/// strike the faceplate's edge. The lever stands `angle` from straight toward
+/// the eye, positive down-screen: a shaft pivoted beneath the faceplate, with
+/// room in its aperture to `sweep` either way, carrying a yoke of half-length
+/// and radius `yoke` across its throw. `locked`, it stands under a Lockout
+/// Grille.
 fn yoke_lever(
     batch: &mut ForgeBatch,
-    face: f32,
+    plate: [f32; 2],
     angle: f32,
     sweep: f32,
     reach: f32,
     yoke: [f32; 2],
+    locked: bool,
 ) {
-    let rise = face + PIVOT;
-    let daylight = face + 0.05;
+    let [wide, tall] = plate;
+    Liner::around(plate.map(|half| half + ABUT)).fit(batch, 0.0);
     batch.forge(
-        &floor_quad(SHAFT + 0.9, rise * sweep.tan() + SHAFT + 0.9, daylight),
-        Material::Abyss,
+        &beveled_slab(0.0, 0.0, wide, tall, -1.0, 0.0, BREAK),
+        finish::CAST,
     );
+    Liner::around([SHAFT + PLAY, PIVOT * sweep.tan() + SHAFT + PLAY]).fit(batch, 0.0);
+    // The grille's frame sits on the faceplate, inside its edge, and its mesh
+    // clears the lever wherever in its throw the lever was left.
+    let grille = locked.then(|| {
+        Grille::over(Edge::square(plate.map(|half| half - 1.0)), |x, y| {
+            if x.abs() <= yoke[0] && y.abs() <= reach * sweep.sin() + yoke[1] {
+                (reach * reach - y * y).max(0.0).sqrt() - PIVOT + yoke[1]
+            } else {
+                0.0
+            }
+        })
+        .die(0.0)
+    });
+    if let Some(grille) = &grille {
+        batch.shadow(grille, 0.0, lockout::SHADE);
+    }
     let lean = |length: f32| Vec3::new(0.0, angle.sin() * length, angle.cos() * length - PIVOT);
     let tip = lean(reach);
-    let shaft = cylinder_segment(lean((rise - 0.8) / angle.cos()), tip, SHAFT, SHAFT, 10);
+    let shaft = cylinder_segment(lean((PIVOT - 0.8) / angle.cos()), tip, SHAFT, SHAFT, 10);
     let grip = cylinder_segment(
         Vec3::new(-yoke[0], tip.y, tip.z),
         Vec3::new(yoke[0], tip.y, tip.z),
@@ -50,10 +77,32 @@ fn yoke_lever(
         yoke[1],
         16,
     );
-    batch.shadow(&shaft, daylight, 140);
-    batch.shadow(&grip, daylight, 140);
-    batch.forge(&shaft, Material::Bronze(0.96));
-    batch.forge(&grip, Material::Bronze(1.1));
+    batch.shadow(&grip, 0.0, 110);
+    batch.forge(&shaft, finish::MACHINED);
+    batch.forge(&grip, finish::MACHINED);
+    if let Some(grille) = &grille {
+        batch.forge(grille, finish::MACHINED);
+    }
+}
+
+/// How a yoke toggle is fitted: its two legends, upper first, its
+/// magnification, and whether a Lockout Grille stands over it.
+#[derive(Clone, Copy)]
+pub struct Fitting<'a> {
+    pub legends: [&'a str; 2],
+    pub scale: f32,
+    pub locked: bool,
+}
+
+impl<'a> Fitting<'a> {
+    /// At working size, and free to be thrown.
+    pub const fn free(legends: [&'a str; 2]) -> Self {
+        Self {
+            legends,
+            scale: 1.0,
+            locked: false,
+        }
+    }
 }
 
 /// The toggle: a two-position lever thrown over centre by a click or a drag,
@@ -63,20 +112,29 @@ pub fn yoke_toggle(
     water: &mut Surface,
     id: impl egui::AsIdSalt,
     on: &mut bool,
-    label_up: &str,
-    label_down: &str,
+    fitting: Fitting<'_>,
 ) -> bool {
+    let Fitting {
+        legends,
+        scale,
+        locked,
+    } = fitting;
     let egui_id = ui.make_persistent_id(id);
     let mut tilt: Spring1D = ui
         .ctx()
         .data_mut(|d| d.get_temp(egui_id))
         .unwrap_or_else(|| Spring1D::resting(if *on { -1.0 } else { 1.0 }));
 
-    let (rect, response) = ui.allocate_exact_size(vec2(86.0, 38.0), Sense::click_and_drag());
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(86.0, 38.0) * scale, Sense::click_and_drag());
     let mut changed = false;
 
-    if response.dragged() {
-        let dy = response.drag_delta().y;
+    if locked {
+        if response.clicked() || response.drag_started() {
+            refusal_ping(water, rect);
+        }
+    } else if response.dragged() {
+        let dy = response.drag_delta().y / scale;
         tilt.pos = (tilt.pos + dy * 0.09).clamp(-1.15, 1.15);
         tilt.vel = 0.0;
         let next = tilt.pos < 0.0;
@@ -97,44 +155,40 @@ pub fn yoke_toggle(
 
     let dt = frame_dt(ui.ctx());
     tilt.target = if *on { -1.0 } else { 1.0 };
-    if !response.dragged() && tilt.step(dt, 34.0, 0.48) {
+    if (locked || !response.dragged()) && tilt.step(dt, 34.0, 0.48) {
         ui.ctx().request_repaint();
     }
     let _ = ui.ctx().data_mut(|d| d.insert_temp(egui_id, tilt));
     chrome::shallow_tension(ui, &response);
 
-    let pivot = pos2(rect.left() + 20.0, rect.center().y);
-    let mut batch = ForgeBatch::new(pivot);
-    let plate = beveled_slab(0.0, 0.0, 14.0, 17.0, 0.0, 2.0, 1.1);
-    batch.shadow(&plate, -0.5, 165);
-    batch.forge(&plate, Material::Darkened(1.0));
+    let pivot = pos2(rect.left() + 20.0 * scale, rect.center().y);
+    let mut batch = ForgeBatch::with_scale(pivot, scale);
     yoke_lever(
         &mut batch,
-        2.0,
+        [12.5, 15.5],
         tilt.pos.clamp(-1.18, 1.18) * 0.68,
         1.18 * 0.68,
-        18.0,
+        16.0,
         [9.0, 3.0],
+        locked,
     );
     batch.paint(ui.painter());
 
-    let label_x = rect.left() + 60.0;
-    paint_engraved_text(
-        ui.painter(),
-        pos2(label_x, rect.center().y - 8.5),
-        label_up,
-        TypeRole::Annotation.monospace(ui.style()),
-        if *on { chrome::HOT } else { chrome::MUTED },
-        Color32::from_rgb(8, 7, 6),
-    );
-    paint_engraved_text(
-        ui.painter(),
-        pos2(label_x, rect.center().y + 8.5),
-        label_down,
-        TypeRole::Annotation.monospace(ui.style()),
-        if *on { chrome::MUTED } else { chrome::HOT },
-        Color32::from_rgb(8, 7, 6),
-    );
+    let mut font = TypeRole::Annotation.monospace(ui.style());
+    font.size *= scale;
+    for (legend, side, lit) in [(legends[0], -1.0, *on), (legends[1], 1.0, !*on)] {
+        paint_engraved_text(
+            ui.painter(),
+            pos2(
+                rect.left() + 60.0 * scale,
+                rect.center().y + side * 8.5 * scale,
+            ),
+            legend,
+            font.clone(),
+            if lit { chrome::HOT } else { chrome::MUTED },
+            ink::KEYLINE,
+        );
+    }
     changed
 }
 
@@ -349,7 +403,7 @@ impl GuardedSwitch {
             title,
             TypeRole::Label.monospace(ui.style()),
             chrome::TEXT,
-            Color32::from_rgb(8, 7, 6),
+            ink::KEYLINE,
         );
         paint_engraved_text(
             ui.painter(),
@@ -361,7 +415,7 @@ impl GuardedSwitch {
             } else {
                 chrome::MUTED
             },
-            Color32::from_rgb(8, 7, 6),
+            ink::KEYLINE,
         );
     }
 }
@@ -376,6 +430,7 @@ pub struct SwitchgearTab {
     guard_brass: GuardedSwitch,
     toggle_a: bool,
     toggle_b: bool,
+    toggles_locked: bool,
     tri_toggle: i8, // -1, 0, +1
     tri_spring: Spring1D,
     shutter_open: bool,
@@ -402,6 +457,7 @@ impl Default for SwitchgearTab {
             guard_brass: GuardedSwitch::new(true),
             toggle_a: true,
             toggle_b: false,
+            toggles_locked: false,
             tri_toggle: 0,
             tri_spring: Spring1D::resting(0.0),
             shutter_open: true,
@@ -482,28 +538,47 @@ impl SwitchgearTab {
             swatch_bay(
                 &mut cols[1],
                 "02 · YOKE TOGGLES (OVER-CENTER SNAP)",
-                "click or drag across top dead centre · a bronze yoke lying across the throw, its shaft entering the plate through a rectangular cutout",
+                "click or drag across top dead centre · a yoke across the throw, on a shaft through a lined aperture · the faceplate let into a lined hole and abutting its liner, never joined to it · locked out under the plunger's wire mesh",
                 |ui| {
+                    let flood = Fitting {
+                        locked: self.toggles_locked,
+                        ..Fitting::free(["FLOOD", "DRAIN"])
+                    };
                     let _ = ui.horizontal(|ui| {
                         let _ = yoke_toggle(
                             ui,
                             water,
                             "toggle-a",
                             &mut self.toggle_a,
-                            "LIVE",
-                            "SAFE",
+                            Fitting::free(["LIVE", "SAFE"]),
                         );
                         ui.add_space(14.0);
+                        let _ = yoke_toggle(ui, water, "toggle-b", &mut self.toggle_b, flood);
+                        ui.add_space(18.0);
+                        self.show_tri_toggle(ui, water);
+                    });
+                    ui.add_space(10.0);
+                    let _ = ui.horizontal(|ui| {
+                        let _ = ui.label(chrome::eyebrow("LOCKOUT GRILLES"));
                         let _ = yoke_toggle(
                             ui,
                             water,
-                            "toggle-b",
-                            &mut self.toggle_b,
-                            "FLOOD",
-                            "DRAIN",
+                            "toggle-lockout",
+                            &mut self.toggles_locked,
+                            Fitting::free(["LOCKED", "FREE"]),
                         );
                         ui.add_space(18.0);
-                        self.show_tri_toggle(ui, water);
+                        let _ = ui.label(chrome::eyebrow("AT THRICE SIZE"));
+                        let _ = yoke_toggle(
+                            ui,
+                            water,
+                            "toggle-b-thrice",
+                            &mut self.toggle_b,
+                            Fitting {
+                                scale: 3.0,
+                                ..flood
+                            },
+                        );
                     });
                     ui.add_space(12.0);
                     let _ = ui.label(chrome::muted(
@@ -564,7 +639,11 @@ impl SwitchgearTab {
     fn show_tri_toggle(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let (rect, resp) = ui.allocate_exact_size(vec2(118.0, 56.0), Sense::click_and_drag());
         let mut changed = false;
-        if resp.clicked() {
+        if self.toggles_locked {
+            if resp.clicked() || resp.drag_started() {
+                refusal_ping(water, rect);
+            }
+        } else if resp.clicked() {
             self.tri_toggle = match self.tri_toggle {
                 -1 => 0,
                 0 => 1,
@@ -591,23 +670,21 @@ impl SwitchgearTab {
 
         let dt = frame_dt(ui.ctx());
         self.tri_spring.target = f32::from(self.tri_toggle);
-        if !resp.dragged() && self.tri_spring.step(dt, 32.0, 0.54) {
+        if (self.toggles_locked || !resp.dragged()) && self.tri_spring.step(dt, 32.0, 0.54) {
             ui.ctx().request_repaint();
         }
         chrome::shallow_tension(ui, &resp);
 
         let pivot = pos2(rect.left() + 24.0, rect.center().y);
         let mut batch = ForgeBatch::new(pivot);
-        let base = beveled_slab(0.0, 0.0, 16.0, 22.0, 0.0, 2.2, 1.2);
-        batch.shadow(&base, -0.5, 165);
-        batch.forge(&base, Material::Darkened(1.04));
         yoke_lever(
             &mut batch,
-            2.2,
+            [15.0, 21.0],
             self.tri_spring.pos.clamp(-1.2, 1.2) * 0.72,
             1.2 * 0.72,
             21.0,
             [10.5, 3.4],
+            self.toggles_locked,
         );
         batch.paint(ui.painter());
 
@@ -627,7 +704,7 @@ impl SwitchgearTab {
                 } else {
                     chrome::MUTED
                 },
-                Color32::from_rgb(8, 7, 6),
+                ink::KEYLINE,
             );
         }
     }
@@ -688,25 +765,30 @@ impl SwitchgearTab {
                 sb.forge(
                     &slat,
                     if is_sel {
-                        Material::Bronze(1.1)
+                        finish::MACHINED
                     } else if sresp.hovered() {
-                        Material::Darkened(1.22)
+                        finish::DARK_GRIPPED
                     } else {
-                        Material::Darkened(0.98)
+                        finish::CAST
                     },
                 );
                 sb.paint(ui.painter());
+                // A bare bronze slat is stamped dark; a darkened one is engraved
+                // light.
+                let (ink, relief) = if is_sel {
+                    (ink::STAMP, ink::STAMP_LIP)
+                } else if sresp.hovered() {
+                    (chrome::HOT, ink::KEYLINE)
+                } else {
+                    (chrome::TEXT, ink::KEYLINE)
+                };
                 paint_engraved_text(
                     ui.painter(),
                     slat_rect.center(),
                     *item,
                     TypeRole::Label.monospace(ui.style()),
-                    if is_sel || sresp.hovered() {
-                        chrome::HOT
-                    } else {
-                        chrome::TEXT
-                    },
-                    Color32::from_rgb(8, 7, 6),
+                    ink,
+                    relief,
                 );
             }
         }
@@ -720,9 +802,13 @@ impl SwitchgearTab {
         hb.shadow(&bar, -0.5, 175);
         hb.forge(
             &bar,
-            Material::Bronze(if header_resp.hovered() { 1.14 } else { 1.0 }),
+            if header_resp.hovered() {
+                finish::GRIPPED
+            } else {
+                finish::MACHINED
+            },
         );
-        hb.forge(&latch, Material::BluedSteel(1.15));
+        hb.forge(&latch, finish::DARK);
         hb.paint(ui.painter());
 
         paint_engraved_text(
@@ -730,8 +816,8 @@ impl SwitchgearTab {
             pos2(header_rect.center().x - 10.0, header_rect.center().y),
             SHUTTER_ITEMS[self.shutter_selected],
             TypeRole::Label.monospace(ui.style()),
-            chrome::TEXT,
-            Color32::from_rgb(10, 9, 8),
+            ink::STAMP,
+            ink::STAMP_LIP,
         );
     }
 

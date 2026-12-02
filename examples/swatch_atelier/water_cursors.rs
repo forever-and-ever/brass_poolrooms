@@ -12,10 +12,11 @@ use brass_poolrooms::{
 
 use super::{
     forge::{
-        ENAMEL_CAUTION, ENAMEL_DANGER, ForgeBatch, Material, cylinder_segment, cylinder_z,
-        frame_dt, paint_corner_brackets, paint_engraved_text, refusal_ping, sphere_dome,
-        swatch_bay, swirl_wake, tab_heading, torus_ring,
+        ForgeBatch, cylinder_segment, cylinder_z, frame_dt, paint_corner_brackets,
+        paint_engraved_text, refusal_ping, sphere_dome, swatch_bay, swirl_wake, tab_heading,
+        torus_ring,
     },
+    materials::{ENAMEL_CAUTION, ENAMEL_DANGER, Material, ink},
     plates::{PlateFinish, forged_plate, gang_switch_bar},
 };
 
@@ -126,7 +127,7 @@ impl WaterCursorsTab {
                         "CLICK OR DRAG IN BASIN",
                         TypeRole::Annotation.monospace(ui.style()),
                         Color32::from_rgba_unmultiplied(158, 147, 128, 150),
-                        Color32::from_rgb(6, 5, 5),
+                        ink::KEYLINE,
                     );
 
                     let tool = PoolTool::from_index(self.tool_idx);
@@ -215,7 +216,7 @@ impl WaterCursorsTab {
                             },
                             TypeRole::Label.monospace(ui.style()),
                             chrome::HOT,
-                            Color32::from_rgb(8, 7, 6),
+                            ink::KEYLINE,
                         );
                     } else {
                         water.hide_loading();
@@ -540,7 +541,7 @@ impl WaterCursorsTab {
                     "1×",
                     TypeRole::Annotation.monospace(ui.style()),
                     chrome::MUTED,
-                    Color32::from_rgb(6, 5, 5),
+                    ink::KEYLINE,
                 );
                 paint_engraved_text(
                     ui.painter(),
@@ -548,7 +549,7 @@ impl WaterCursorsTab {
                     name,
                     TypeRole::Label.monospace(ui.style()),
                     if active { chrome::HOT } else { chrome::TEXT },
-                    Color32::from_rgb(6, 5, 5),
+                    ink::KEYLINE,
                 );
                 paint_engraved_text(
                     ui.painter(),
@@ -556,7 +557,7 @@ impl WaterCursorsTab {
                     role,
                     TypeRole::Annotation.monospace(ui.style()),
                     chrome::MUTED,
-                    Color32::from_rgb(6, 5, 5),
+                    ink::KEYLINE,
                 );
                 ui.add_space(6.0);
             }

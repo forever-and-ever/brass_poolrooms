@@ -1,9 +1,9 @@
-//! Shared 3D foundry solid-geometry builders, experimental semantic materials,
-//! spring kinematics, and architectural trim for the Poolrooms Swatch Atelier.
+//! Shared solid-geometry builders, the anvil that forges them, spring
+//! kinematics, and architectural trim for the Poolrooms Swatch Atelier.
 //!
-//! Every 3D swatch here is real coherent x-y-z geometry projected, illuminated,
-//! and shadow-cast through `brass_foundry` under the single Poolrooms 60° key
-//! light `L = (0, -1/2, sqrt(3)/2)`.
+//! Every 3D swatch here is real coherent x-y-z geometry under the single
+//! Poolrooms 60° key light `L = (0, -1/2, sqrt(3)/2)`, seen by an eye at
+//! infinity straight above the panel.
 
 use std::{
     cell::RefCell,
@@ -12,228 +12,14 @@ use std::{
     rc::Rc,
 };
 
-use brass_foundry::{
-    HALF_Y, HALF_Z, LIGHT_Y, LIGHT_Z, METAL_SHINE, MIRROR_SHINE, Model, Pixel, Vec3, Vertex,
-    compile_with, darkened_lit, lit, polished_lit, shadow,
-};
+use brass_foundry::{LIGHT_Y, LIGHT_Z, Mesh, Model, Pixel, Vec3, Vertex, depth};
 use brass_poolrooms::{
     chrome::{self, TypeRole},
     egui::{self, Color32, FontId, Painter, Pos2, Rect, Shape, Vec2, pos2, vec2},
     water::{Poke, Surface},
 };
 
-/// Canonical semantic rough-enamel pigments (steep engraving floor + soot keyline).
-pub const ENAMEL_DANGER: [f32; 3] = [212.0, 74.0, 40.0];
-pub const ENAMEL_LOVE: [f32; 3] = [191.0, 61.0, 105.0];
-pub const ENAMEL_CAUTION: [f32; 3] = [218.0, 152.0, 46.0];
-pub const ENAMEL_OPTIMAL: [f32; 3] = [74.0, 156.0, 110.0];
-pub const ENAMEL_COBALT: [f32; 3] = [78.0, 126.0, 176.0];
-pub const ENAMEL_BONE: [f32; 3] = [220.0, 210.0, 190.0];
-pub const ENAMEL_SOOT: [f32; 3] = [24.0, 22.0, 20.0];
-
-/// Physical material laws sharing the Poolrooms key light.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Material {
-    /// Bare machined bronze (production actuator charge).
-    Bronze(f32),
-    /// Work-darkened bronze (production casing charge).
-    Darkened(f32),
-    /// Mirror-polished ceremonial bronze (`LonginusCursor` charge).
-    Polished,
-    /// Blued / blackened tool steel for structural shafts, rails, and rivets.
-    BluedSteel(f32),
-    /// Oxidized verdigris patina over bronze; `age` in `0.0..=1.0`.
-    Verdigris { age: f32, exposure: f32 },
-    /// Warm satin bone enamel for high-contrast instrument faces.
-    BoneEnamel(f32),
-    /// Oil-rubbed pewter / gunmetal for quiet secondary hardware.
-    Pewter(f32),
-    /// Faceted or domed optical glass cabochon with internal luminous core.
-    JewelGlass { tint: [f32; 3], glow: f32 },
-    /// Matte rough enamel paint with deterministic grain.
-    RoughEnamel { albedo: [f32; 3], seed: u32 },
-    /// Clear optical crystal seated at height `seat`: Beer-Lambert body tint
-    /// by its local thickness, and the key light mirrored at fraction
-    /// `mirror` from whichever faces return it to the eye.
-    Crystal { seat: f32, mirror: f32 },
-    /// Optical black interior cavity.
-    Abyss,
-}
-
-impl Material {
-    pub fn shade(self, vertex: Vertex) -> [u8; 4] {
-        match self {
-            Self::Bronze(exposure) => lit(vertex, exposure),
-            Self::Darkened(exposure) => darkened_lit(vertex, exposure),
-            Self::Polished => polished_lit(vertex),
-            Self::BluedSteel(exposure) => shade_blued_steel(vertex, exposure),
-            Self::Verdigris { age, exposure } => shade_verdigris(vertex, age, exposure),
-            Self::BoneEnamel(exposure) => shade_bone_enamel(vertex, exposure),
-            Self::Pewter(exposure) => shade_pewter(vertex, exposure),
-            Self::JewelGlass { tint, glow } => shade_jewel_glass(vertex, tint, glow),
-            Self::RoughEnamel { albedo, seed } => shade_rough_enamel(vertex, albedo, seed),
-            Self::Crystal { seat, mirror } => shade_crystal(vertex, seat, mirror),
-            Self::Abyss => [3, 3, 4, 255],
-        }
-    }
-}
-
-fn light_terms(normal: Vec3) -> (f32, f32, f32) {
-    let n = normal.normalized();
-    let ndl = (n.y * LIGHT_Y + n.z * LIGHT_Z).max(0.0);
-    let ndh = (n.y * HALF_Y + n.z * HALF_Z).max(0.0);
-    let view = n.z.clamp(0.0, 1.0);
-    (ndl, ndh, view)
-}
-
-fn clamp_u8(v: f32) -> u8 {
-    v.clamp(0.0, 255.0).round() as u8
-}
-
-fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
-    let t = t.clamp(0.0, 1.0);
-    [
-        a[0] + (b[0] - a[0]) * t,
-        a[1] + (b[1] - a[1]) * t,
-        a[2] + (b[2] - a[2]) * t,
-    ]
-}
-
-fn spatial_hash(x: f32, y: f32, z: f32, seed: u32) -> f32 {
-    let xi = (x * 7.3).floor() as i32;
-    let yi = (y * 7.3).floor() as i32;
-    let zi = (z * 7.3).floor() as i32;
-    let mut h = (xi as u32).wrapping_mul(0x9E37_79B1)
-        ^ (yi as u32).wrapping_mul(0x85EB_CA77)
-        ^ (zi as u32).wrapping_mul(0xC2B2_AE3D)
-        ^ seed.wrapping_mul(0x27D4_EB2D);
-    h ^= h >> 15;
-    h = h.wrapping_mul(0x2C1B_3C6D);
-    h ^= h >> 12;
-    (h & 0xFFFF) as f32 / 65535.0
-}
-
-fn shade_blued_steel(vertex: Vertex, exposure: f32) -> [u8; 4] {
-    let (ndl, ndh, _) = light_terms(vertex.normal);
-    let spec_broad = ndh.powf(18.0) * 0.24;
-    let spec_sharp = ndh.powf(76.0) * 0.82;
-    let tone = ((0.12 + 0.34 * ndl + spec_broad + spec_sharp) * exposure).clamp(0.0, 1.0);
-    let shadow_c = [16.0, 20.0, 28.0];
-    let body_c = [46.0, 56.0, 74.0];
-    let glint_c = [152.0, 174.0, 204.0];
-    let rgb = if tone < 0.55 {
-        lerp3(shadow_c, body_c, tone / 0.55)
-    } else {
-        lerp3(body_c, glint_c, (tone - 0.55) / 0.45)
-    };
-    [clamp_u8(rgb[0]), clamp_u8(rgb[1]), clamp_u8(rgb[2]), 255]
-}
-
-fn shade_verdigris(vertex: Vertex, age: f32, exposure: f32) -> [u8; 4] {
-    let base = lit(vertex, exposure);
-    let age = age.clamp(0.0, 1.0);
-    if age <= 0.001 {
-        return base;
-    }
-    let (ndl, ndh, view) = light_terms(vertex.normal);
-    let grain = spatial_hash(vertex.position.x, vertex.position.y, vertex.position.z, 73);
-    let rubbed = (ndh.powf(10.0) * 0.65 + (1.0 - view) * 0.35).clamp(0.0, 1.0);
-    let shelter = (1.0 - rubbed * 0.72) * (0.55 + 0.45 * grain);
-    let coat = (age * (0.38 + 0.82 * shelter)).clamp(0.0, 0.92);
-    let patina_lit = (0.28 + 0.62 * ndl + 0.06 * ndh.powf(6.0)) * exposure;
-    let patina_dark = [30.0, 54.0, 48.0];
-    let patina_bright = [98.0, 152.0, 134.0];
-    let patina_rgb = lerp3(patina_dark, patina_bright, patina_lit.clamp(0.0, 1.0));
-    let base_rgb = [f32::from(base[0]), f32::from(base[1]), f32::from(base[2])];
-    let rgb = lerp3(base_rgb, patina_rgb, coat);
-    [clamp_u8(rgb[0]), clamp_u8(rgb[1]), clamp_u8(rgb[2]), 255]
-}
-
-fn shade_bone_enamel(vertex: Vertex, exposure: f32) -> [u8; 4] {
-    let (ndl, ndh, _) = light_terms(vertex.normal);
-    let diffuse = 0.56 + 0.40 * ndl;
-    let satin = ndh.powf(24.0) * 0.16;
-    let k = (diffuse + satin) * exposure;
-    let base = [212.0, 200.0, 178.0];
-    let warm_hi = [244.0, 236.0, 218.0];
-    let rgb = lerp3(
-        [base[0] * 0.42, base[1] * 0.40, base[2] * 0.36],
-        warm_hi,
-        k.clamp(0.0, 1.0),
-    );
-    [clamp_u8(rgb[0]), clamp_u8(rgb[1]), clamp_u8(rgb[2]), 255]
-}
-
-fn shade_pewter(vertex: Vertex, exposure: f32) -> [u8; 4] {
-    let (ndl, ndh, _) = light_terms(vertex.normal);
-    let tone = ((0.16 + 0.42 * ndl + 0.38 * ndh.powf(METAL_SHINE)) * exposure).clamp(0.0, 1.0);
-    let shadow_c = [24.0, 24.0, 23.0];
-    let body_c = [78.0, 77.0, 72.0];
-    let glint_c = [166.0, 162.0, 152.0];
-    let rgb = if tone < 0.55 {
-        lerp3(shadow_c, body_c, tone / 0.55)
-    } else {
-        lerp3(body_c, glint_c, (tone - 0.55) / 0.45)
-    };
-    [clamp_u8(rgb[0]), clamp_u8(rgb[1]), clamp_u8(rgb[2]), 255]
-}
-
-fn shade_jewel_glass(vertex: Vertex, tint: [f32; 3], glow: f32) -> [u8; 4] {
-    let (ndl, ndh, view) = light_terms(vertex.normal);
-    let glow = glow.clamp(0.0, 1.5);
-    let fresnel = (1.0 - view).powf(2.4);
-    let core = view.powf(1.35) * (0.22 + 0.92 * glow);
-    let oil_dark = [tint[0] * 0.14, tint[1] * 0.13, tint[2] * 0.12];
-    let body = lerp3(oil_dark, tint, (0.18 + core + 0.18 * ndl).clamp(0.0, 1.0));
-    let glint = ndh.powf(MIRROR_SHINE) * 1.15;
-    let rim = fresnel * (0.16 + 0.25 * glow);
-    let hot_core = (view.powf(3.2) * glow * 0.55).clamp(0.0, 0.7);
-    let r = body[0] + hot_core * (255.0 - body[0]) + glint * 245.0 + rim * 120.0;
-    let g = body[1] + hot_core * (242.0 - body[1]) + glint * 238.0 + rim * 105.0;
-    let b = body[2] + hot_core * (215.0 - body[2]) + glint * 212.0 + rim * 85.0;
-    [clamp_u8(r), clamp_u8(g), clamp_u8(b), 255]
-}
-
-fn shade_rough_enamel(vertex: Vertex, albedo: [f32; 3], seed: u32) -> [u8; 4] {
-    let (ndl, ndh, _) = light_terms(vertex.normal);
-    let grain = (spatial_hash(
-        vertex.position.x,
-        vertex.position.y,
-        vertex.position.z,
-        seed,
-    ) - 0.5)
-        * 0.14;
-    let shade = (0.42 + 0.52 * ndl + 0.05 * ndh.powf(8.0) + grain).clamp(0.18, 1.15);
-    [
-        clamp_u8(albedo[0] * shade),
-        clamp_u8(albedo[1] * shade),
-        clamp_u8(albedo[2] * shade),
-        255,
-    ]
-}
-
-/// Absorption per point of crystal traversed, and the exposure of the key
-/// light's mirror image; the eye's response to it saturates.
-const CRYSTAL_ABSORPTION: f32 = 0.016;
-const KEY_BRILLIANCE: f32 = 13.0;
-
-fn shade_crystal(vertex: Vertex, seat: f32, mirror: f32) -> [u8; 4] {
-    let (_, ndh, _) = light_terms(vertex.normal);
-    let body = 1.0 - (-CRYSTAL_ABSORPTION * (vertex.position.z - seat).max(0.0)).exp();
-    let sheen = 1.0 - (-KEY_BRILLIANCE * mirror * ndh.powf(MIRROR_SHINE)).exp();
-    let veil = sheen + body * (1.0 - sheen);
-    let rgb = lerp3(
-        [170.0, 214.0, 212.0],
-        [255.0, 250.0, 238.0],
-        sheen / veil.max(1e-4),
-    );
-    [
-        clamp_u8(rgb[0]),
-        clamp_u8(rgb[1]),
-        clamp_u8(rgb[2]),
-        clamp_u8(veil * 255.0),
-    ]
-}
+use super::materials::{Material, finish};
 
 /// What the anvil makes of a die.
 #[derive(Clone, Copy, PartialEq)]
@@ -307,7 +93,53 @@ fn feathered_sides(pixels: &[Pixel], indices: &[u32]) -> Vec<Side> {
     feathered
 }
 
-/// One forging: projected, shaded, feathered, and ready to lay at any origin
+/// The die as the atelier's eye sees it. That eye stands at infinity: every
+/// sightline runs straight down -z, so no die implies a focal point and a part
+/// looks the same wherever it stands. A face shows only if it leans toward the
+/// eye. An upright wall is seen edge-on, which is not at all: volume is carried
+/// by chamfers, crowned faces and cast shadows.
+fn sighted(model: &Model, material: Material) -> Mesh {
+    let mut facets = model
+        .triangles
+        .iter()
+        .filter(|facet| facet.iter().map(|vertex| vertex.normal.z).sum::<f32>() > 0.0)
+        .collect::<Vec<_>>();
+    facets.sort_by(|a, b| depth(a).total_cmp(&depth(b)));
+    let mut mesh = Mesh::default();
+    for facet in facets {
+        mesh.triangle(facet.map(|vertex| Pixel {
+            position: [vertex.position.x, vertex.position.y],
+            color: material.shade(vertex),
+        }));
+    }
+    mesh
+}
+
+/// The key light's shadow of the die on the level plane `receiver`.
+fn cast(model: &Model, receiver: f32, alpha: u8) -> Mesh {
+    let rake = -LIGHT_Y / LIGHT_Z;
+    let mut mesh = Mesh::default();
+    for facet in &model.triangles {
+        let normal = facet
+            .iter()
+            .fold(Vec3::ZERO, |sum, vertex| sum + vertex.normal);
+        if normal.y * LIGHT_Y + normal.z * LIGHT_Z <= 0.0
+            || facet.iter().any(|vertex| vertex.position.z <= receiver)
+        {
+            continue;
+        }
+        mesh.triangle(facet.map(|vertex| Pixel {
+            position: [
+                vertex.position.x,
+                vertex.position.y + rake * (vertex.position.z - receiver),
+            ],
+            color: [0, 0, 0, alpha],
+        }));
+    }
+    mesh
+}
+
+/// One forging: sighted, shaded, feathered, and ready to lay at any origin
 /// and scale.
 pub struct Forged {
     vertices: Vec<Struck>,
@@ -317,8 +149,8 @@ pub struct Forged {
 impl Forged {
     fn new(model: &Model, forging: Forging) -> Self {
         let mesh = match forging {
-            Forging::Lit(material) => compile_with(model, |vertex| material.shade(vertex)),
-            Forging::Shadow { receiver, alpha } => shadow(model, receiver, alpha),
+            Forging::Lit(material) => sighted(model, material),
+            Forging::Shadow { receiver, alpha } => cast(model, receiver, alpha),
         };
         let mut vertices = mesh
             .vertices()
@@ -646,6 +478,87 @@ pub fn floor_quad(hw: f32, hh: f32, z: f32) -> Model {
     model
 }
 
+/// Gauge of a liner's sheet, how far its lip stands proud of what it lines,
+/// the gap whatever abuts it leaves, the inside radius of its bends, and the
+/// width of its open seam.
+const GAUGE: f32 = 1.0;
+const PROUD: f32 = 0.5;
+pub const ABUT: f32 = 0.8;
+const BEND: f32 = 0.7;
+const SEAM: f32 = 0.6;
+
+/// A liner: one strip of sheet bent round the inside of an opening. It is
+/// brought round three bends and closed at the fourth corner, where its end
+/// butts its beginning and the seam is left open. Whatever it lines stops
+/// short of it, so the two are seen to be separate parts: a gap, then the lip
+/// of the sheet standing a little proud.
+#[derive(Clone, Copy)]
+pub struct Liner {
+    /// Half-size of the opening left inside the sheet.
+    clear: [f32; 2],
+}
+
+impl Liner {
+    pub const fn around(clear: [f32; 2]) -> Self {
+        Self { clear }
+    }
+
+    /// Half-size of the hole cut to take it: the opening, the sheet, and the
+    /// gap outside the sheet.
+    pub fn hole(self) -> [f32; 2] {
+        self.clear.map(|half| half + GAUGE + ABUT)
+    }
+
+    /// Fit it about the batch's origin, in an opening through the surface at
+    /// height `face`.
+    pub fn fit(self, batch: &mut ForgeBatch, face: f32) {
+        let [wide, tall] = self.hole();
+        let lip = self.lip(face + PROUD);
+        batch.shadow(&lip, face, 150);
+        batch.forge(&floor_quad(wide, tall, face), finish::ABYSS);
+        batch.forge(&lip, finish::SHEET);
+    }
+
+    /// The sheet's upper edge, at height `top`.
+    fn lip(self, top: f32) -> Model {
+        const ARC: usize = 4;
+        let [wide, tall] = self.clear;
+        // The sheet's inner edge and the way out through it, from the seam at
+        // the lower left. The first run comes up the left side from the full
+        // depth of the corner; the last, along the bottom, stops a seam short
+        // of it.
+        let mut course = vec![([-wide, tall + GAUGE], [-1.0, 0.0])];
+        for (centre, quarter) in [
+            ([-wide + BEND, -tall + BEND], 2.0),
+            ([wide - BEND, -tall + BEND], 3.0),
+            ([wide - BEND, tall - BEND], 0.0),
+        ] {
+            for step in 0..=ARC {
+                let (sine, cosine) = (FRAC_PI_2 * (quarter + step as f32 / ARC as f32)).sin_cos();
+                course.push((
+                    [centre[0] + BEND * cosine, centre[1] + BEND * sine],
+                    [cosine, sine],
+                ));
+            }
+        }
+        course.push(([-wide + SEAM, tall], [0.0, 1.0]));
+        let up = Vec3::new(0.0, 0.0, 1.0);
+        let edge = |([x, y], [out, down]): ([f32; 2], [f32; 2]), reach: f32| {
+            Vertex::new(Vec3::new(x + out * reach, y + down * reach, top), up)
+        };
+        let mut model = Model::default();
+        for pair in course.windows(2) {
+            model.quad([
+                edge(pair[0], 0.0),
+                edge(pair[1], 0.0),
+                edge(pair[1], GAUGE),
+                edge(pair[0], GAUGE),
+            ]);
+        }
+        model
+    }
+}
+
 /// Z-axis cylinder or frustum centered at `(cx, cy)` from `z0` to `z1`.
 pub fn cylinder_z(
     cx: f32,
@@ -915,77 +828,6 @@ pub fn fluted_knob(
     (body, pointer)
 }
 
-/// True 3D welded-wire Lockout Grille sitting in the hand volume above a control.
-pub fn lockout_grille_3d(
-    hw: f32,
-    hh: f32,
-    z_posts: f32,
-    z_wire: f32,
-    cols: usize,
-    rows: usize,
-    wire_r: f32,
-) -> Model {
-    let mut model = Model::default();
-    let frame = [
-        Vec3::new(-hw, -hh, z_wire),
-        Vec3::new(hw, -hh, z_wire),
-        Vec3::new(hw, hh, z_wire),
-        Vec3::new(-hw, hh, z_wire),
-    ];
-    for i in 0..4 {
-        let j = (i + 1) % 4;
-        model.append(cylinder_segment(frame[i], frame[j], wire_r, wire_r, 6));
-        let post_base = Vec3::new(frame[i].x, frame[i].y, z_posts);
-        model.append(cylinder_segment(
-            post_base,
-            frame[i],
-            wire_r * 0.9,
-            wire_r * 0.9,
-            6,
-        ));
-    }
-    for c in 1..cols {
-        let t = (c as f32) / (cols as f32);
-        let x = -hw + 2.0 * hw * t;
-        model.append(cylinder_segment(
-            Vec3::new(x, -hh, z_wire),
-            Vec3::new(x, hh, z_wire),
-            wire_r * 0.85,
-            wire_r * 0.85,
-            6,
-        ));
-    }
-    for r in 1..rows {
-        let t = (r as f32) / (rows as f32);
-        let y = -hh + 2.0 * hh * t;
-        model.append(cylinder_segment(
-            Vec3::new(-hw, y, z_wire + wire_r * 0.35),
-            Vec3::new(hw, y, z_wire + wire_r * 0.35),
-            wire_r * 0.85,
-            wire_r * 0.85,
-            6,
-        ));
-    }
-    for c in 1..cols {
-        let x = -hw + 2.0 * hw * (c as f32) / (cols as f32);
-        for r in 1..rows {
-            let y = -hh + 2.0 * hh * (r as f32) / (rows as f32);
-            model.append(sphere_dome(
-                x,
-                y,
-                z_wire + wire_r * 0.25,
-                wire_r * 1.15,
-                wire_r * 1.15,
-                wire_r * 1.15,
-                3,
-                6,
-                true,
-            ));
-        }
-    }
-    model
-}
-
 /// Rotate a model around an X-axis hinge line passing through `(0, pivot_y, pivot_z)`.
 pub fn rotate_around_x_hinge(model: &Model, pivot_y: f32, pivot_z: f32, angle_rad: f32) -> Model {
     let (sa, ca) = angle_rad.sin_cos();
@@ -1108,14 +950,14 @@ pub fn brass_rule(ui: &mut egui::Ui) {
     let mut batch = ForgeBatch::new(rect.center());
     let hw = width * 0.5;
     let groove = floor_quad(hw, 1.8, -0.4);
-    batch.forge(&groove, Material::Abyss);
+    batch.forge(&groove, finish::ABYSS);
     let bar = beveled_slab(0.0, 0.0, (hw - 6.0).max(8.0), 1.35, -0.2, 1.1, 0.45);
     batch.shadow(&bar, -0.4, 150);
-    batch.forge(&bar, Material::Bronze(0.95));
+    batch.forge(&bar, finish::MACHINED);
     let rivet_l = sphere_dome(-(hw - 4.0), 0.0, 0.3, 2.2, 2.2, 1.4, 4, 8, true);
     let rivet_r = sphere_dome(hw - 4.0, 0.0, 0.3, 2.2, 2.2, 1.4, 4, 8, true);
-    batch.forge(&rivet_l, Material::BluedSteel(1.0));
-    batch.forge(&rivet_r, Material::BluedSteel(1.0));
+    batch.forge(&rivet_l, finish::DARK);
+    batch.forge(&rivet_r, finish::DARK);
     batch.paint(ui.painter());
 }
 
@@ -1128,9 +970,9 @@ pub fn paint_corner_brackets(
     active: bool,
 ) {
     let mat = if active {
-        Material::Bronze(1.12)
+        finish::GRIPPED
     } else {
-        Material::Darkened(1.05)
+        finish::CAST
     };
     let mut batch = ForgeBatch::new(rect.center());
     let hw = rect.width() * 0.5;
@@ -1170,7 +1012,7 @@ pub fn paint_corner_brackets(
         batch.shadow(&v_bar, -0.4, 160);
         batch.forge(&h_bar, mat);
         batch.forge(&v_bar, mat);
-        batch.forge(&rivet, Material::BluedSteel(1.15));
+        batch.forge(&rivet, finish::DARK);
     }
     batch.paint(painter);
 }
@@ -1197,8 +1039,8 @@ pub fn paint_inspection_tag(
     let outer = beveled_slab(0.0, 0.0, hw, hh, 0.0, 2.6, 1.4);
     let well = floor_quad(hw - 3.0, hh - 3.0, 2.65);
     batch.shadow(&outer, -1.6, 195);
-    batch.forge(&outer, Material::Darkened(1.1));
-    batch.forge(&well, Material::Abyss);
+    batch.forge(&outer, finish::DARK);
+    batch.forge(&well, finish::ABYSS);
     for (sx, sy) in [(-1.0_f32, -1.0_f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
         let pin = sphere_dome(
             sx * (hw - 5.5),
@@ -1211,7 +1053,7 @@ pub fn paint_inspection_tag(
             6,
             true,
         );
-        batch.forge(&pin, Material::Bronze(1.1));
+        batch.forge(&pin, finish::MACHINED);
     }
     batch.paint(painter);
 

@@ -12,11 +12,19 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, ForgeBatch, Material,
-    RefusalShudder, Spring1D, beveled_slab, brass_rule, cylinder_segment, cylinder_z, floor_quad,
-    frame_dt, lockout_grille_3d, paint_corner_brackets, paint_engraved_text, paint_inspection_tag,
+    ForgeBatch, RefusalShudder, Spring1D, beveled_slab, brass_rule, cylinder_segment, cylinder_z,
+    floor_quad, frame_dt, paint_corner_brackets, paint_engraved_text, paint_inspection_tag,
     recessed_casing, refusal_ping, sphere_dome, swatch_bay, tab_heading,
 };
+use super::lockout::{self, Edge, Grille};
+use super::materials::{
+    ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
+};
+
+/// Heights above a plate's floor: the casing rim a Lockout Grille's frame
+/// sits on, and the tallest hardware a hatch header carries.
+const RIM: f32 = 2.1;
+const HATCH: f32 = 3.6;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PlateFinish {
@@ -39,8 +47,8 @@ impl PlateFinish {
 
     fn ink_and_soot(self, pressed: f32) -> (Color32, Color32) {
         if self == Self::Bronze {
-            let ink = Color32::from_rgb(24, 18, 12);
-            let lip = Color32::from_rgba_unmultiplied(238, 212, 166, 130);
+            let ink = ink::STAMP;
+            let lip = ink::STAMP_LIP;
             return (ink, lip);
         }
         let boost = 1.12 - 0.18 * pressed;
@@ -57,7 +65,7 @@ impl PlateFinish {
                 (g * boost).clamp(0.0, 255.0) as u8,
                 (b * boost).clamp(0.0, 255.0) as u8,
             ),
-            Color32::from_rgb(6, 5, 5),
+            ink::KEYLINE,
         )
     }
 }
@@ -187,10 +195,10 @@ pub fn forged_plate(
     }
 
     if locked_out {
-        let cols = ((width / 18.0).round() as usize).clamp(3, 8);
-        let grille = lockout_grille_3d(hw - 1.5, hh - 1.5, 2.1, 5.2, cols, 2, 0.72);
-        batch.shadow(&grille, crown_top, 195);
-        batch.forge(&grille, Material::Bronze(0.95));
+        let grille =
+            Grille::over(Edge::square([hw - 1.5, hh - 1.5]), |_, _| crown_top - RIM).die(RIM);
+        batch.shadow(&grille, crown_top, lockout::SHADE);
+        batch.forge(&grille, finish::MACHINED);
     }
     batch.paint(ui.painter());
 
@@ -228,7 +236,7 @@ pub fn forged_plate(
             key,
             TypeRole::Annotation.monospace(ui.style()),
             chrome::HOT,
-            Color32::from_rgb(8, 7, 6),
+            ink::KEYLINE,
         );
     }
 
@@ -394,12 +402,9 @@ pub fn gang_switch_bar(
         kb.paint(ui.painter());
 
         let (ink, soot) = if is_active {
-            (chrome::HOT, Color32::from_rgb(6, 5, 5))
+            (chrome::HOT, ink::KEYLINE)
         } else {
-            (
-                Color32::from_rgb(24, 18, 12),
-                Color32::from_rgba_unmultiplied(238, 212, 166, 125),
-            )
+            (ink::STAMP, ink::STAMP_LIP)
         };
         paint_engraved_text(
             ui.painter(),
@@ -453,7 +458,7 @@ fn forged_keycap(ui: &mut egui::Ui, label: &str, depressed: f32) -> Response {
         } else {
             chrome::TEXT
         },
-        Color32::from_rgb(8, 7, 6),
+        ink::KEYLINE,
     );
     response
 }
@@ -539,18 +544,9 @@ fn forged_section(
     batch.forge(&cap_rivet, Material::Bronze(1.2));
 
     if locked_out {
-        let cols = ((width / 22.0).round() as usize).clamp(4, 14);
-        let grille = lockout_grille_3d(
-            (hw - 3.0) * 0.93,
-            (hh - 1.5) * 0.93,
-            2.1,
-            5.2,
-            cols,
-            2,
-            0.72,
-        );
-        batch.shadow(&grille, 2.2, 200);
-        batch.forge(&grille, Material::Bronze(0.95));
+        let grille = Grille::over(Edge::square([hw - 3.0, hh - 1.5]), |_, _| HATCH - RIM).die(RIM);
+        batch.shadow(&grille, RIM, lockout::SHADE);
+        batch.forge(&grille, finish::MACHINED);
     }
     batch.paint(ui.painter());
 
@@ -560,7 +556,7 @@ fn forged_section(
         title,
         TypeRole::Label.monospace(ui.style()),
         if *open { chrome::HOT } else { chrome::TEXT },
-        Color32::from_rgb(8, 7, 6),
+        ink::KEYLINE,
     );
 
     if *open && !locked_out {
@@ -958,17 +954,11 @@ impl PlatesTab {
                         if self.mono_locked {
                             let r = m_resp.rect;
                             let mut gb = ForgeBatch::new(r.center());
-                            let grille = lockout_grille_3d(
-                                r.width() * 0.48,
-                                r.height() * 0.48,
-                                2.0,
-                                5.5,
-                                4,
-                                4,
-                                0.68,
-                            );
-                            gb.shadow(&grille, 2.2, 200);
-                            gb.forge(&grille, Material::Bronze(0.95));
+                            let half = [r.width() * 0.48, r.height() * 0.48];
+                            let grille =
+                                Grille::over(Edge::square(half), |_, _| HATCH - RIM).die(RIM);
+                            gb.shadow(&grille, RIM, lockout::SHADE);
+                            gb.forge(&grille, finish::MACHINED);
                             gb.paint(ui.painter());
                             let tap =
                                 ui.interact(r, ui.make_persistent_id("cage-tap"), Sense::click());
@@ -1183,7 +1173,7 @@ impl PlatesTab {
                     "DRAG KNURLED BULKHEAD ->",
                     TypeRole::Label.monospace(ui.style()),
                     chrome::MUTED,
-                    Color32::from_rgb(6, 5, 5),
+                    ink::KEYLINE,
                 );
                 paint_engraved_text(
                     ui.painter(),
@@ -1194,7 +1184,7 @@ impl PlatesTab {
                     ),
                     TypeRole::Label.monospace(ui.style()),
                     chrome::TEXT,
-                    Color32::from_rgb(6, 5, 5),
+                    ink::KEYLINE,
                 );
                 if self.show_tag {
                     let _ = paint_inspection_tag(

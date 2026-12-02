@@ -11,6 +11,10 @@ brass_poolrooms: Brass Poolrooms low-level visual language and water physics; in
 - Authored widgets: miniature mechanisms submerged with the water; geometry, constraints, inertia, contact, displacement from one physical model
 - Hidden machinery may be omitted, material response compressed; visible motion never contradicts its mechanism; no reskinned stock controls in menagerie
 - Mechanism shows only its fringes: working parts on edge or under cover; never a gear train or linkage laid flat in x-y to be read; that reads as steampunk
+- Every visible feature answers to a narrated fabrication and installation step; what no step accounts for is ornament and goes
+- Eye at infinity: sightlines parallel down −z, no part implies a focal point; foundry `EYE_Z` point eye is debt, never precedent
+- Finishes and inks by name from one material table; no raw RGB or per-part exposure at a use site
+- One Lockout Grille: plunger's welded wire mesh generated from frame outline and relief to clear; never a second lockout design
 - One foundry for all hardware: screen x-y assembly plane, +y down-screen, viewer on +z; key light fixed 60° above top horizon, L=(0, −½, √3/2)
 - Bronze palette, specular law, cylindrical stock, stamped facets, black recesses, machined rim gauges: shared parts, never widget-local copies
 - Fixed-camera 3D interface, not shaded 2D: every visible 3D part is coherent geometry in common x-y-z space with meaningful normals
@@ -20,4 +24,5 @@ brass_poolrooms: Brass Poolrooms low-level visual language and water physics; in
 - Foundry gauges impose rigid minima; only physically valid spans stretch; whole-interface zoom scales assembly, never widget-local deformation
 
 ## routes
+- Designing, judging or simplifying a visible part → `docs/design-language.md`
 - Naming visible Poolrooms objects → `docs/glossary.md`; reuse its nouns exactly, never near-synonyms
