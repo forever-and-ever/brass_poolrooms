@@ -142,10 +142,10 @@ finishes and inks by name from one table
    window on a slide-rule rail: exact Snell-law bending through the crystal's
    rim facets and swept-solid wakes, across rack and tuning-cord drives,
    lamplit and bone beds, a vertical ladder, and a hatched "none" siding. A
-   dial, for an ambient setting, is a plain crowned knob swinging a triangular
-   nose round a notched detent ring: up to six stations, each a notch in the
-   ring and a stamped metal plaque of any length, its nearest corner drawn out
-   to a point on the station's bearing. Both take the Lockout Grille, the
+   dial, for an ambient setting, is a fluted, crowned knob swinging a
+   triangular nose over the bare panel: up to six stations, each a stamped
+   metal plaque of any length, its nearest corner drawn out to a point on the
+   station's bearing. Both take the Lockout Grille, the
    plunger's welded wire mesh, generated for any mechanism from the outline
    of its frame and the relief it must clear.
 2. **Plates & Keys**: forged 3D bronze plates (momentary, latching, semantic

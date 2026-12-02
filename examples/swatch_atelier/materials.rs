@@ -277,8 +277,8 @@ pub mod finish {
     pub const MACHINED: Material = Material::Bronze(1.0);
     /// Machined bronze under a hand.
     pub const GRIPPED: Material = Material::Bronze(1.14);
-    /// Rolled sheet: liners.
-    pub const SHEET: Material = Material::Bronze(0.86);
+    /// Rolled sheet, blacked: liners, darker than whatever they line.
+    pub const SHEET: Material = Material::Darkened(0.6);
     /// Mirror polish: balls and rods.
     pub const POLISHED: Material = Material::Polished;
     /// Spring wire.

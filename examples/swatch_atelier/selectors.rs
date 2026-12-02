@@ -377,7 +377,7 @@ impl Default for SelectorsTab {
             dials: [
                 DialBay::new(
                     "06 · DIAL ANATOMY AT TWICE SIZE",
-                    "a plain bronze knob, its face crowned, carrying a triangular nose · its detent and its hitch out of sight beneath it, the notches cut round the ring · stamped plaques, each with its nearest corner drawn out to where the nose meets it",
+                    "a bronze knob, fluted for the fingers and crowned, carrying a triangular nose · its axle through a hole no wider than itself, so nothing stands round it but the panel · its detent and its hitch out of sight beneath it · stamped plaques, each with its nearest corner drawn out to where the nose meets it",
                     &WATCH,
                     2.0,
                     1,
@@ -398,7 +398,7 @@ impl Default for SelectorsTab {
                 ),
                 DialBay::new(
                     "09 · TWO STATIONS & LOCKOUT",
-                    "the plunger's wire mesh, pillowed over the knob from a frame on the escutcheon · the nose and the plaques stay legible through it",
+                    "the plunger's wire mesh, pillowed over the knob and the sweep of its nose from a frame on the panel · the nose and the plaques stay legible through it",
                     &UNITS,
                     1.0,
                     0,

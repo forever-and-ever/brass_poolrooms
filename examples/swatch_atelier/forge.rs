@@ -26,6 +26,9 @@ use super::materials::{Material, finish};
 pub enum Forging {
     /// The die lit under a material law.
     Lit(Material),
+    /// The die lit under a material law down an opening in the surface at
+    /// height 0, where the light fails with depth: none reaches `fathom` down.
+    Sunk { material: Material, fathom: f32 },
     /// The die's key-light shadow on the plane `receiver`.
     Shadow { receiver: f32, alpha: u8 },
 }
@@ -98,7 +101,7 @@ fn feathered_sides(pixels: &[Pixel], indices: &[u32]) -> Vec<Side> {
 /// looks the same wherever it stands. A face shows only if it leans toward the
 /// eye. An upright wall is seen edge-on, which is not at all: volume is carried
 /// by chamfers, crowned faces and cast shadows.
-fn sighted(model: &Model, material: Material) -> Mesh {
+fn sighted(model: &Model, material: Material, light: impl Fn(f32) -> f32) -> Mesh {
     let mut facets = model
         .triangles
         .iter()
@@ -107,9 +110,16 @@ fn sighted(model: &Model, material: Material) -> Mesh {
     facets.sort_by(|a, b| depth(a).total_cmp(&depth(b)));
     let mut mesh = Mesh::default();
     for facet in facets {
-        mesh.triangle(facet.map(|vertex| Pixel {
-            position: [vertex.position.x, vertex.position.y],
-            color: material.shade(vertex),
+        mesh.triangle(facet.map(|vertex| {
+            let reach = light(vertex.position.z);
+            let [lit, dark] = [material, finish::ABYSS].map(|law| law.shade(vertex));
+            Pixel {
+                position: [vertex.position.x, vertex.position.y],
+                color: std::array::from_fn(|channel| {
+                    let [lit, dark] = [lit, dark].map(|colour| f32::from(colour[channel]));
+                    (dark + (lit - dark) * reach).round() as u8
+                }),
+            }
         }));
     }
     mesh
@@ -149,7 +159,10 @@ pub struct Forged {
 impl Forged {
     fn new(model: &Model, forging: Forging) -> Self {
         let mesh = match forging {
-            Forging::Lit(material) => sighted(model, material),
+            Forging::Lit(material) => sighted(model, material, |_| 1.0),
+            Forging::Sunk { material, fathom } => sighted(model, material, |height| {
+                (1.0 + height / fathom).clamp(0.0, 1.0)
+            }),
             Forging::Shadow { receiver, alpha } => cast(model, receiver, alpha),
         };
         let mut vertices = mesh
@@ -338,6 +351,16 @@ impl ForgeBatch {
         forged(model, Forging::Lit(material)).lay(&mut self.laid, self.origin, self.scale);
     }
 
+    /// Forge a die that stands down an opening in the surface at height 0.
+    /// It loses the light with depth, and none reaches `fathom` down.
+    pub fn sink(&mut self, model: &Model, material: Material, fathom: f32) {
+        forged(model, Forging::Sunk { material, fathom }).lay(
+            &mut self.laid,
+            self.origin,
+            self.scale,
+        );
+    }
+
     pub fn paint(self, painter: &Painter) {
         if !self.laid.mesh.indices.is_empty() {
             let _ = painter.add(self.laid.shape(painter.pixels_per_point()));
@@ -481,15 +504,15 @@ pub fn floor_quad(hw: f32, hh: f32, z: f32) -> Model {
 /// Gauge of a liner's sheet, how far its lip stands proud of what it lines,
 /// the gap whatever abuts it leaves, the inside radius of its bends, and the
 /// width of its open seam.
-const GAUGE: f32 = 1.0;
+const GAUGE: f32 = 0.6;
 const PROUD: f32 = 0.5;
 pub const ABUT: f32 = 0.8;
 const BEND: f32 = 0.7;
 const SEAM: f32 = 0.6;
 
-/// A liner: one strip of sheet bent round the inside of an opening. It is
-/// brought round three bends and closed at the fourth corner, where its end
-/// butts its beginning and the seam is left open. Whatever it lines stops
+/// A liner: one strip of dark sheet bent round the inside of an opening. It
+/// is brought round three bends and closed at the fourth corner, where its
+/// end butts its beginning and the seam is left open. Whatever it lines stops
 /// short of it, so the two are seen to be separate parts: a gap, then the lip
 /// of the sheet standing a little proud.
 #[derive(Clone, Copy)]
@@ -503,24 +526,18 @@ impl Liner {
         Self { clear }
     }
 
-    /// Half-size of the hole cut to take it: the opening, the sheet, and the
-    /// gap outside the sheet.
-    pub fn hole(self) -> [f32; 2] {
-        self.clear.map(|half| half + GAUGE + ABUT)
-    }
-
-    /// Fit it about the batch's origin, in an opening through the surface at
-    /// height `face`.
-    pub fn fit(self, batch: &mut ForgeBatch, face: f32) {
-        let [wide, tall] = self.hole();
-        let lip = self.lip(face + PROUD);
-        batch.shadow(&lip, face, 150);
-        batch.forge(&floor_quad(wide, tall, face), finish::ABYSS);
+    /// Fit it about the batch's origin, in a hole through the surface at
+    /// height 0: the opening, the sheet, and the gap outside the sheet.
+    pub fn fit(self, batch: &mut ForgeBatch) {
+        let [wide, tall] = self.clear.map(|half| half + GAUGE + ABUT);
+        let lip = self.lip();
+        batch.shadow(&lip, 0.0, 150);
+        batch.forge(&floor_quad(wide, tall, 0.0), finish::ABYSS);
         batch.forge(&lip, finish::SHEET);
     }
 
-    /// The sheet's upper edge, at height `top`.
-    fn lip(self, top: f32) -> Model {
+    /// The sheet's upper edge.
+    fn lip(self) -> Model {
         const ARC: usize = 4;
         let [wide, tall] = self.clear;
         // The sheet's inner edge and the way out through it, from the seam at
@@ -544,7 +561,7 @@ impl Liner {
         course.push(([-wide + SEAM, tall], [0.0, 1.0]));
         let up = Vec3::new(0.0, 0.0, 1.0);
         let edge = |([x, y], [out, down]): ([f32; 2], [f32; 2]), reach: f32| {
-            Vertex::new(Vec3::new(x + out * reach, y + down * reach, top), up)
+            Vertex::new(Vec3::new(x + out * reach, y + down * reach, PROUD), up)
         };
         let mut model = Model::default();
         for pair in course.windows(2) {
@@ -557,6 +574,40 @@ impl Liner {
         }
         model
     }
+}
+
+/// A straight round rod of `radius` through the points of `course`, which lie
+/// on one line. Its ends are open, and it carries a ring of vertices at every
+/// point, so light that changes along it changes ring by ring.
+pub fn rod(course: &[Vec3], radius: f32, segs: usize) -> Model {
+    let mut model = Model::default();
+    let (Some(first), Some(last)) = (course.first(), course.last()) else {
+        return model;
+    };
+    let along = (*last - *first).normalized();
+    let helper = if along.z.abs() < 0.9 {
+        Vec3::new(0.0, 0.0, 1.0)
+    } else {
+        Vec3::new(1.0, 0.0, 0.0)
+    };
+    let across = along.cross(helper).normalized();
+    let athwart = along.cross(across);
+    let spoke = |index: usize| {
+        let (sine, cosine) = (TAU * index as f32 / segs as f32).sin_cos();
+        across * cosine + athwart * sine
+    };
+    for pair in course.windows(2) {
+        for index in 0..segs {
+            let [near, far] = [spoke(index), spoke(index + 1)];
+            model.quad([
+                Vertex::new(pair[0] + near * radius, near),
+                Vertex::new(pair[0] + far * radius, far),
+                Vertex::new(pair[1] + far * radius, far),
+                Vertex::new(pair[1] + near * radius, near),
+            ]);
+        }
+    }
+    model
 }
 
 /// Z-axis cylinder or frustum centered at `(cx, cy)` from `z0` to `z1`.

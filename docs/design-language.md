@@ -49,8 +49,8 @@ one.
   other.
 - Stock shows how it was worked. Sheet shows its gauge at a cut edge, takes a
   radius at a bend, and closes on itself at a seam nobody welded. Plate is
-  cut square, its edge barely broken. Turned work is round, and a face the
-  hand rests on is faintly crowned.
+  cut square, its edge barely broken. Turned work is round: a face the hand
+  rests on is faintly crowned, and a rim the fingers turn is fluted.
 - Something holds every part. It may be out of sight, but it must be
   imaginable. Where it shows, a fastener stands where the load is and nowhere
   else.
@@ -61,30 +61,34 @@ one.
 ## A worked example: the toggle
 
 1. A rectangular hole is cut in the panel.
-2. The hole is lined with one strip of sheet, bent round three corners and
-   closed at the fourth.
+2. The hole is lined with one strip of thin sheet, darker than any plate it
+   lines, bent round three corners and closed at the fourth.
 3. A faceplate is let into the lined hole. Something behind holds it level
    with the panel.
 4. The aperture in the faceplate, where the lever comes through, is lined the
    same way, so the lever cannot strike the faceplate.
-5. The lever is a shaft pivoted behind the faceplate, with a yoke across its
-   throw for the hand.
+5. The lever is a shaft pivoted behind the middle of the aperture, with a
+   yoke across its throw for the hand. The aperture is as long as the shaft
+   sweeps where it passes the faceplate, and no longer.
 
 From the front that leaves the lips of two liners, each with three round
 bends and one open seam; a gap between each liner and whatever abuts it; the
 square corners of each cut hole showing behind the round bends; a plain
-faceplate; a shaft going down into the dark; a yoke and its shadow. It leaves
-no collar, no bezel and no screw heads, because no step put any there.
+faceplate; a shaft that comes up out of the dark from one place, wherever it
+is thrown; a yoke and its shadow. It leaves no collar, no bezel and no screw
+heads, because no step put any there.
 
 Read this for the method. A dial is not installed this way and must not grow
-liners.
+liners: its axle passes through a hole no wider than itself, so nothing shows
+round its knob but the panel.
 
 ## Restraint
 
 - A mechanism shows only its fringes. Working parts stand on edge or under
   cover. A gear train or a linkage laid flat to be admired is steampunk.
 - A part whose only work is to look mechanical goes. The dial lost its buffer
-  springs, its pilot jewels, its spindle cap and its index line this way.
+  springs, its pilot jewels, its spindle cap and its index line this way, and
+  then its escutcheon and its detent ring.
 - Structure is bare metal, in the foundry's bronze. Tinted and blued steel
   read as paint. Colour belongs to enamel, where it carries meaning.
 - Round glowing lights are out. One at every station reads as a submarine
@@ -109,6 +113,9 @@ design.
   carried by chamfers, crowned faces, round stock seen side-on, and cast
   shadows: give a part these, or it reads flat.
 - One key light, 60° above the top horizon.
+- Light fails down an opening. What stands below a surface darkens with its
+  depth until nothing is seen, so a part never ends at a cut edge in the
+  void.
 - One table of materials. A part asks for a finish or an ink by name and
   carries no colour or exposure of its own, so a change of material or of
   lighting is made once.

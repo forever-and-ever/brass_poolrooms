@@ -1,9 +1,10 @@
-//! Dials: one-of-n selection as a rotary switch seen from above. A plain
-//! bronze knob, its face crowned, carries a triangular nose round a notched
-//! detent ring. Round the dial stand stamped metal plaques, one to a station,
-//! each with its nearest corner drawn out to a point where the nose would
-//! meet it. The plaques are the vocabulary, each at its full length and at
-//! equal weight; the nose is the choice.
+//! Dials: one-of-n selection as a rotary switch seen from above. A bronze
+//! knob, its rim fluted for the fingers and its face crowned, carries a
+//! triangular nose. Its axle passes through a hole no wider than itself, so
+//! nothing shows behind the knob but the panel. Round it stand stamped metal
+//! plaques, one to a station, each with its nearest corner drawn out to a
+//! point where the nose would meet it. The plaques are the vocabulary, each
+//! at its full length and at equal weight; the nose is the choice.
 
 use std::f32::consts::{PI, TAU};
 
@@ -19,10 +20,7 @@ use super::{
     motion::{Carriage, PACE, Stop, Track},
 };
 use crate::swatch_atelier::{
-    forge::{
-        ForgeBatch, cylinder_z, frame_dt, paint_engraved_text, refusal_ping, sphere_dome,
-        swirl_wake,
-    },
+    forge::{ForgeBatch, frame_dt, paint_engraved_text, refusal_ping, sphere_dome, swirl_wake},
     lockout::{self, Edge, Grille},
     materials::{finish, ink},
 };
@@ -40,35 +38,30 @@ const CLEAR: f32 = 0.75;
 const SWIRL: f32 = 0.1;
 
 /// Radii from the spindle: the dead centre inside which a hand's bearing is
-/// too coarse to read, the knob's rim, the nose's root and tip, the detent
-/// ring's lands and rim, the frame of the Lockout Grille, the escutcheon's
-/// face, where a plaque's point ends, and where the corner it is drawn from
-/// stands.
+/// too coarse to read, the knob's lobes, the nose's root and tip, the frame
+/// of the Lockout Grille, where a plaque's point ends, and where the corner
+/// it is drawn from stands.
 const HUB: f32 = 4.4;
 const KNOB: f32 = 16.0;
-const NOSE: [f32; 2] = [14.6, 27.4];
-const LAND: f32 = 23.2;
-const RING: f32 = 28.6;
-const GUARD: f32 = 30.0;
-const FACE: f32 = 31.0;
-const POINT: f32 = 33.0;
-const BERTH: f32 = 40.0;
-/// Depth of a detent notch, and the chamfer that eases the ring's bore.
-const DEPTH: f32 = 2.0;
-const EASE: f32 = 0.6;
-/// Half-width of the nose at its root, and the chamfer of its flanks.
-const FLANK: f32 = 5.0;
+const NOSE: [f32; 2] = [12.0, 27.4];
+const GUARD: f32 = 29.2;
+const POINT: f32 = 31.0;
+const BERTH: f32 = 38.0;
+/// Half-width of the nose at its root, which the knob hides, and the chamfer
+/// of its flanks.
+const FLANK: f32 = 6.0;
 const RIDGE: f32 = 0.8;
+/// The flutes round the knob's rim, and how deep each is scalloped.
+const FLUTES: f32 = 12.0;
+const FLUTE: f32 = 1.6;
 /// Radius of the knob's crowned face, in widths of the knob, and the plan
 /// width and the fall of the chamfer that breaks its rim.
 const CROWNING: f32 = 8.0;
 const BREAK: [f32; 2] = [1.5, 2.0];
-/// Heights above the panel: the escutcheon's face, the ring, the nose, the
-/// knob's crown, and a plaque.
-const FACE_TOP: f32 = 1.6;
-const RING_TOP: f32 = 3.4;
-const NOSE_TOP: f32 = 5.0;
-const CROWN: f32 = 9.6;
+/// Heights above the panel: the nose's foot, which is the knob's too, and
+/// its face; the knob's crown; and a plaque.
+const RISE: [f32; 2] = [0.5, 3.4];
+const CROWN: f32 = 8.0;
 const PLAQUE: f32 = 1.5;
 /// A plaque: the room it leaves round its legend, how far in from each end
 /// its rivets stand, how far along each edge its point is drawn from, the
@@ -78,8 +71,7 @@ const RIVET: f32 = 3.2;
 const SPUR: f32 = 5.5;
 const BEVEL: f32 = 0.8;
 const GAP: f32 = 3.0;
-/// Fall of the escutcheon's chamfer, and of the lowest cast shadow.
-const CHAMFER: f32 = 1.2;
+/// Fall of the lowest cast shadow.
 const SHADE: f32 = 2.0;
 /// The lean beneath which a bearing counts as square to an axis.
 const SQUARE: f32 = 1e-3;
@@ -155,8 +147,8 @@ impl Plaque {
     /// A level plaque of half-size `half` on `bearing`. The point of its
     /// rectangle nearest the spindle stands on the bearing at `range`: a
     /// corner, or the middle of an edge when the bearing runs square to it.
-    /// From there the metal is drawn out along the bearing to a point at the
-    /// dial's rim, where the nose would meet it.
+    /// From there the metal is drawn out along the bearing to a point just
+    /// clear of the nose's sweep, where the nose would meet it.
     fn berthed(bearing: f32, half: Vec2, range: f32) -> Self {
         let (sine, cosine) = bearing.sin_cos();
         let stand = |lean: f32| {
@@ -330,7 +322,7 @@ impl Dial {
         let plaques = Plaque::berths(&bearings, &halves);
 
         // The mechanism allocates its whole painted envelope, cast shadow included.
-        let mut bounds = Rect::from_center_size(Pos2::ZERO, Vec2::splat(2.0 * (FACE + CHAMFER)));
+        let mut bounds = Rect::from_center_size(Pos2::ZERO, Vec2::splat(2.0 * POINT));
         for plaque in &plaques {
             bounds = bounds.union(plaque.reach());
         }
@@ -344,7 +336,7 @@ impl Dial {
             )
         };
         let id = ui.make_persistent_id(id);
-        let face = Rect::from_center_size(spindle, Vec2::splat(2.0 * FACE * scale));
+        let face = Rect::from_center_size(spindle, Vec2::splat(2.0 * GUARD * scale));
         let response = ui.interact(face, id, Sense::click_and_drag());
         let mut struck = None;
         for (index, plaque) in plaques.iter().enumerate() {
@@ -401,8 +393,6 @@ impl Dial {
         }
 
         let works = Works {
-            track: &track,
-            bearings: &bearings,
             carriage,
             gripped: response.hovered() || response.dragged(),
             locked,
@@ -552,43 +542,33 @@ impl Dial {
 }
 
 /// One frame of a dial, ready to forge.
-struct Works<'a> {
-    track: &'a Track<'a>,
-    bearings: &'a [f32],
+struct Works {
     carriage: Carriage,
     gripped: bool,
     locked: bool,
 }
 
-impl Works<'_> {
+impl Works {
     fn angle(&self) -> f32 {
         self.carriage.place / ARC
     }
 
     /// Where the nose's tip stands.
     fn tip(&self) -> Vec3 {
-        polar(NOSE[1], self.angle(), NOSE_TOP)
+        polar(NOSE[1], self.angle(), RISE[1])
     }
 
     /// Every named part, for an anatomy plate.
     fn landmarks(&self, spot: &impl Fn(Vec3) -> Pos2) -> Vec<Landmark> {
         let angle = self.angle();
         let spindle = spot(Vec3::ZERO);
-        let station = |index: usize| self.bearings.get(index).copied().unwrap_or(0.0);
-        let last = station(self.bearings.len().saturating_sub(1));
         [
             ("KNOB", polar(KNOB - 5.0, angle + 1.1, CROWN)),
-            ("NOSE", polar(f32::midpoint(KNOB, NOSE[1]), angle, NOSE_TOP)),
+            ("NOSE", polar(f32::midpoint(KNOB, NOSE[1]), angle, RISE[1])),
             (
-                "DETENT RING",
-                polar(
-                    f32::midpoint(LAND + DEPTH, RING),
-                    station(0) + PITCH * 0.5,
-                    RING_TOP,
-                ),
+                "FLUTE",
+                polar(KNOB - 0.5 * FLUTE, angle - 2.5 * TAU / FLUTES, CROWN),
             ),
-            ("NOTCH", polar(LAND + DEPTH * 0.5, last, RING_TOP)),
-            ("ESCUTCHEON", polar(FACE - 1.0, PI * 0.8, FACE_TOP)),
         ]
         .into_iter()
         .map(|(name, point)| {
@@ -604,25 +584,18 @@ impl Works<'_> {
 
     /// Forge the dial from the panel up.
     fn forge(&self, batch: &mut ForgeBatch) {
-        let face = cylinder_z(0.0, 0.0, 0.0, FACE_TOP, FACE + CHAMFER, FACE, 48);
-        batch.shadow(&face, 0.0, 150);
-        batch.forge(&face, finish::CAST);
-        let ring = detent_ring(self.track);
-        batch.shadow(&ring, FACE_TOP, 110);
-        batch.forge(&ring, finish::DARK);
-
-        // The nose rides over the ring. The detent that seats in the
-        // ring's notches is carried beneath it, and the hitch the knob is
-        // hauled through lies beneath the crown: both out of sight.
+        // The nose rides just clear of the panel. The detent that holds it
+        // at a station and the hitch the knob is hauled through lie beneath
+        // the crown, and the axle's hole beneath them: all out of sight.
         let angle = self.angle();
         let middle = polar(f32::midpoint(NOSE[0], NOSE[1]), angle, 0.0);
         let nose = die(
             &swung(angle, [[NOSE[0], -FLANK], [NOSE[1], 0.0], [NOSE[0], FLANK]]),
             vec2(middle.x, middle.y),
-            [FACE_TOP + 0.5, NOSE_TOP],
+            RISE,
             RIDGE,
         );
-        let knob = knob();
+        let knob = knob(angle);
         // Darkened bronze leaves the crown of the knob room to show in the
         // light; the nose is bare, the brightest thing on the dial.
         let [body, pointer] = if self.gripped {
@@ -630,43 +603,55 @@ impl Works<'_> {
         } else {
             [finish::DARK, finish::MACHINED]
         };
-        // The Lockout Grille is the plunger's mesh, pillowed over everything
-        // the escutcheon carries. Its frame sits on the escutcheon's face.
-        let grille = Grille::over(Edge::round(GUARD), |x, y| {
-            let radius = x.hypot(y);
-            let height = if radius <= KNOB {
-                CROWN
-            } else if radius <= NOSE[1] {
-                NOSE_TOP
-            } else if radius <= RING {
-                RING_TOP
-            } else {
-                FACE_TOP
-            };
-            height - FACE_TOP
-        })
-        .die(FACE_TOP);
-        if self.locked {
-            batch.shadow(&grille, FACE_TOP, lockout::SHADE);
+        // The Lockout Grille is the plunger's mesh, pillowed over the knob and
+        // the whole sweep of its nose. Its frame sits on the panel.
+        let grille = self.locked.then(|| {
+            Grille::over(Edge::round(GUARD), |x, y| {
+                let radius = x.hypot(y);
+                if radius <= KNOB {
+                    CROWN
+                } else if radius <= NOSE[1] {
+                    RISE[1]
+                } else {
+                    0.0
+                }
+            })
+            .die(0.0)
+        });
+        if let Some(grille) = &grille {
+            batch.shadow(grille, 0.0, lockout::SHADE);
         }
-        batch.shadow(&nose, FACE_TOP, 120);
-        batch.shadow(&knob, FACE_TOP, 150);
+        batch.shadow(&nose, 0.0, 120);
+        batch.shadow(&knob, 0.0, 150);
         batch.forge(&nose, pointer);
         batch.forge(&knob, body);
-        if self.locked {
-            batch.forge(&grille, finish::MACHINED);
+        if let Some(grille) = &grille {
+            batch.forge(grille, finish::MACHINED);
         }
     }
 }
 
-/// The knob: a plain disc whose face is crowned to a sphere `CROWNING` times
-/// its width in radius, and whose rim is broken by a chamfer.
-fn knob() -> Model {
-    const SPOKES: usize = 64;
+/// The knob, turned to `angle`: a disc whose rim is scalloped into flutes, a
+/// lobe standing over the nose, whose face is crowned to a sphere `CROWNING`
+/// times its width in radius, and whose rim is broken by a chamfer.
+fn knob(angle: f32) -> Model {
+    const SPOKES: usize = 144;
     const RINGS: usize = 6;
     let globe = CROWNING * 2.0 * KNOB;
     let [run, fall] = BREAK;
-    let brow = KNOB - run;
+    let rim = |bearing: f32| KNOB - FLUTE * (0.5 - 0.5 * (FLUTES * (bearing - angle)).cos());
+    // The way out through the rim, in plan.
+    let out = |bearing: f32| {
+        let swell = -0.5 * FLUTE * FLUTES * (FLUTES * (bearing - angle)).sin();
+        let (sine, cosine) = bearing.sin_cos();
+        let radius = rim(bearing);
+        Vec3::new(
+            radius * sine - swell * cosine,
+            -radius * cosine - swell * sine,
+            0.0,
+        )
+        .normalized()
+    };
     let crowned = |radius: f32, bearing: f32| {
         let lean = radius / globe;
         let upright = (1.0 - lean * lean).sqrt();
@@ -676,94 +661,40 @@ fn knob() -> Model {
             Vec3::new(outward.x, outward.y, upright),
         )
     };
-    let lip = crowned(brow, 0.0).position.z;
+    let lip = |bearing: f32| crowned(rim(bearing) - run, bearing).position.z;
     let broken = |radius: f32, height: f32, bearing: f32| {
-        let outward = polar(fall, bearing, 0.0);
         Vertex::new(
             polar(radius, bearing, height),
-            Vec3::new(outward.x, outward.y, run).normalized(),
+            (out(bearing) * fall + UP * run).normalized(),
         )
     };
     // The upright wall is never seen, but it throws its share of the shadow.
-    let wall = |height: f32, bearing: f32| {
-        Vertex::new(polar(KNOB, bearing, height), polar(1.0, bearing, 0.0))
-    };
+    let wall =
+        |height: f32, bearing: f32| Vertex::new(polar(rim(bearing), bearing, height), out(bearing));
     let mut model = Model::default();
     for spoke in 0..SPOKES {
         let [from, to] = [spoke, spoke + 1].map(|spoke| TAU * spoke as f32 / SPOKES as f32);
         for ring in 0..RINGS {
-            let [near, far] = [ring, ring + 1].map(|ring| brow * ring as f32 / RINGS as f32);
+            let reach =
+                |ring: usize, bearing: f32| (rim(bearing) - run) * ring as f32 / RINGS as f32;
             model.quad([
-                crowned(near, from),
-                crowned(far, from),
-                crowned(far, to),
-                crowned(near, to),
+                crowned(reach(ring, from), from),
+                crowned(reach(ring + 1, from), from),
+                crowned(reach(ring + 1, to), to),
+                crowned(reach(ring, to), to),
             ]);
         }
         model.quad([
-            broken(brow, lip, from),
-            broken(KNOB, lip - fall, from),
-            broken(KNOB, lip - fall, to),
-            broken(brow, lip, to),
+            broken(rim(from) - run, lip(from), from),
+            broken(rim(from), lip(from) - fall, from),
+            broken(rim(to), lip(to) - fall, to),
+            broken(rim(to) - run, lip(to), to),
         ]);
         model.quad([
-            wall(lip - fall, from),
-            wall(FACE_TOP + 0.3, from),
-            wall(FACE_TOP + 0.3, to),
-            wall(lip - fall, to),
-        ]);
-    }
-    model
-}
-
-/// The detent ring: an annulus whose bore carries one notch per station, each
-/// cut to the profile the equation of motion gives its flanks.
-fn detent_ring(track: &Track<'_>) -> Model {
-    const STEPS: usize = 144;
-    let rim = |step: usize| {
-        let bearing = TAU * step as f32 / STEPS as f32 - PI;
-        (bearing, LAND + DEPTH * track.seat(bearing * ARC))
-    };
-    let mut model = Model::default();
-    for step in 0..STEPS {
-        let [(from, from_bore), (to, to_bore)] = [rim(step), rim(step + 1)];
-        let level = |radius: f32, bearing: f32| Vertex::new(polar(radius, bearing, RING_TOP), UP);
-        model.quad([
-            level(from_bore, from),
-            level(to_bore, to),
-            level(RING, to),
-            level(RING, from),
-        ]);
-        // The bore is eased, so every flank of every notch catches the
-        // light its own way.
-        let [low, high] = [
-            polar(from_bore, from, RING_TOP),
-            polar(to_bore, to, RING_TOP),
-        ];
-        let run = high - low;
-        let across = Vec3::new(-run.y, run.x, 0.0).normalized();
-        let inward = across * -across.dot(low).signum();
-        let lean = (inward + UP).normalized();
-        let eased = |radius: f32, bearing: f32| {
-            Vertex::new(polar(radius - EASE, bearing, RING_TOP - EASE), lean)
-        };
-        model.quad([
-            Vertex::new(low, lean),
-            Vertex::new(high, lean),
-            eased(to_bore, to),
-            eased(from_bore, from),
-        ]);
-        let chamfer = |radius: f32, bearing: f32, height: f32| {
-            Vertex::new(
-                polar(radius, bearing, height),
-                (polar(1.0, bearing, 0.0) + UP).normalized(),
-            )
-        };
-        model.quad([
-            chamfer(RING, from, RING_TOP),
-            chamfer(RING, to, RING_TOP),
-            chamfer(RING + 0.7, to, FACE_TOP),
-            chamfer(RING + 0.7, from, FACE_TOP),
+            wall(lip(from) - fall, from),
+            wall(RISE[0], from),
+            wall(RISE[0], to),
+            wall(lip(to) - fall, to),
         ]);
     }
     model

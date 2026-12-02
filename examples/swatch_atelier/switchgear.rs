@@ -12,7 +12,7 @@ use brass_poolrooms::{
 
 use super::forge::{
     ABUT, ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
-    floor_quad, frame_dt, paint_engraved_text, recessed_casing, refusal_ping,
+    floor_quad, frame_dt, paint_engraved_text, recessed_casing, refusal_ping, rod,
     rotate_around_x_hinge, sphere_dome, swatch_bay, tab_heading,
 };
 use super::lockout::{self, Edge, Grille};
@@ -20,22 +20,25 @@ use super::materials::{
     ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
 };
 
-/// Depth of a toggle lever's pivot beneath its faceplate, the radius of its
-/// shaft, the play the shaft has in its aperture, and the break of the
-/// faceplate's edge.
-const PIVOT: f32 = 2.5;
+/// Depth of a toggle lever's pivot beneath its faceplate, the depth beneath
+/// it that no light reaches, the radius of the lever's shaft, the play the
+/// shaft has in its aperture, and the break of the faceplate's edge.
+const PIVOT: f32 = 4.0;
+const FATHOM: f32 = 3.0;
 const SHAFT: f32 = 1.7;
-const PLAY: f32 = 0.9;
+const PLAY: f32 = 0.5;
 const BREAK: f32 = 0.4;
 
 /// A toggle as it was installed. A hole is cut in the panel and lined; a
 /// faceplate of half-size `plate` is let into it, level with the panel; and
 /// the aperture through the faceplate is lined in turn, so the lever cannot
 /// strike the faceplate's edge. The lever stands `angle` from straight toward
-/// the eye, positive down-screen: a shaft pivoted beneath the faceplate, with
-/// room in its aperture to `sweep` either way, carrying a yoke of half-length
-/// and radius `yoke` across its throw. `locked`, it stands under a Lockout
-/// Grille.
+/// the eye, positive down-screen: a shaft of length `reach` from a pivot
+/// fixed beneath the middle of the aperture, which is as long as the shaft
+/// sweeps where it passes the faceplate when thrown `sweep` either way. The
+/// shaft comes up out of the dark, for no light reaches its pivot, and
+/// carries a yoke of half-length and radius `yoke` across its throw.
+/// `locked`, it stands under a Lockout Grille.
 fn yoke_lever(
     batch: &mut ForgeBatch,
     plate: [f32; 2],
@@ -46,12 +49,16 @@ fn yoke_lever(
     locked: bool,
 ) {
     let [wide, tall] = plate;
-    Liner::around(plate.map(|half| half + ABUT)).fit(batch, 0.0);
+    Liner::around(plate.map(|half| half + ABUT)).fit(batch);
     batch.forge(
         &beveled_slab(0.0, 0.0, wide, tall, -1.0, 0.0, BREAK),
         finish::CAST,
     );
-    Liner::around([SHAFT + PLAY, PIVOT * sweep.tan() + SHAFT + PLAY]).fit(batch, 0.0);
+    let throat = [
+        SHAFT + PLAY,
+        PIVOT * sweep.tan() + SHAFT / sweep.cos() + PLAY,
+    ];
+    Liner::around(throat).fit(batch);
     // The grille's frame sits on the faceplate, inside its edge, and its mesh
     // clears the lever wherever in its throw the lever was left.
     let grille = locked.then(|| {
@@ -69,7 +76,7 @@ fn yoke_lever(
     }
     let lean = |length: f32| Vec3::new(0.0, angle.sin() * length, angle.cos() * length - PIVOT);
     let tip = lean(reach);
-    let shaft = cylinder_segment(lean((PIVOT - 0.8) / angle.cos()), tip, SHAFT, SHAFT, 10);
+    let shaft = rod(&[lean(0.0), lean(PIVOT / angle.cos()), tip], SHAFT, 12);
     let grip = cylinder_segment(
         Vec3::new(-yoke[0], tip.y, tip.z),
         Vec3::new(yoke[0], tip.y, tip.z),
@@ -77,8 +84,8 @@ fn yoke_lever(
         yoke[1],
         16,
     );
+    batch.sink(&shaft, finish::MACHINED, FATHOM);
     batch.shadow(&grip, 0.0, 110);
-    batch.forge(&shaft, finish::MACHINED);
     batch.forge(&grip, finish::MACHINED);
     if let Some(grille) = &grille {
         batch.forge(grille, finish::MACHINED);
@@ -168,7 +175,7 @@ pub fn yoke_toggle(
         [12.5, 15.5],
         tilt.pos.clamp(-1.18, 1.18) * 0.68,
         1.18 * 0.68,
-        16.0,
+        18.0,
         [9.0, 3.0],
         locked,
     );
@@ -538,7 +545,7 @@ impl SwitchgearTab {
             swatch_bay(
                 &mut cols[1],
                 "02 · YOKE TOGGLES (OVER-CENTER SNAP)",
-                "click or drag across top dead centre · a yoke across the throw, on a shaft through a lined aperture · the faceplate let into a lined hole and abutting its liner, never joined to it · locked out under the plunger's wire mesh",
+                "click or drag across top dead centre · a yoke across the throw, on a shaft that comes up out of the dark from a pivot fixed beneath the middle of its aperture · aperture and faceplate each lined with thin dark sheet, abutting it and never joined to it · locked out under the plunger's wire mesh",
                 |ui| {
                     let flood = Fitting {
                         locked: self.toggles_locked,
