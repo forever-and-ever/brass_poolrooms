@@ -1,4 +1,4 @@
-//! Tab 2: Guarded Safety Switch ("Molotov Cover"), Bat-Handle Toggle Levers,
+//! Tab 2: Guarded Safety Switch ("Molotov Cover"), Yoke Toggles,
 //! Drop-Shutter Louvered Rack, Notched Barrel Drum, and Dual-Carriage Colliding Rail.
 
 use std::f32::consts::FRAC_PI_2;
@@ -14,18 +14,57 @@ use super::forge::{
     ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, ForgeBatch, Material,
     RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad, frame_dt,
     paint_engraved_text, recessed_casing, refusal_ping, rotate_around_x_hinge, sphere_dome,
-    swatch_bay, tab_heading, torus_ring,
+    swatch_bay, tab_heading,
 };
 
-/// Compact reusable 3D Bat-Handle Aviation Toggle Switch (also used in Atelier header for WET/DRY).
-pub fn compact_bat_toggle(
+/// Depth of a toggle lever's pivot beneath its plate's face, and the radius
+/// of its shaft.
+const PIVOT: f32 = 2.5;
+const SHAFT: f32 = 1.7;
+
+/// A toggle's lever, `angle` from straight toward the eye and positive
+/// down-screen: a shaft pivoted beneath the plate's `face`, entering
+/// through a cutout as long as its `sweep` to either side needs, and
+/// carrying a bronze yoke of half-length and radius `yoke` across its throw.
+fn yoke_lever(
+    batch: &mut ForgeBatch,
+    face: f32,
+    angle: f32,
+    sweep: f32,
+    reach: f32,
+    yoke: [f32; 2],
+) {
+    let rise = face + PIVOT;
+    let daylight = face + 0.05;
+    batch.forge(
+        &floor_quad(SHAFT + 0.9, rise * sweep.tan() + SHAFT + 0.9, daylight),
+        Material::Abyss,
+    );
+    let lean = |length: f32| Vec3::new(0.0, angle.sin() * length, angle.cos() * length - PIVOT);
+    let tip = lean(reach);
+    let shaft = cylinder_segment(lean((rise - 0.8) / angle.cos()), tip, SHAFT, SHAFT, 10);
+    let grip = cylinder_segment(
+        Vec3::new(-yoke[0], tip.y, tip.z),
+        Vec3::new(yoke[0], tip.y, tip.z),
+        yoke[1],
+        yoke[1],
+        16,
+    );
+    batch.shadow(&shaft, daylight, 140);
+    batch.shadow(&grip, daylight, 140);
+    batch.forge(&shaft, Material::Bronze(0.96));
+    batch.forge(&grip, Material::Bronze(1.1));
+}
+
+/// The toggle: a two-position lever thrown over centre by a click or a drag,
+/// its yoke lying across the throw. Also the atelier's WET/DRY master switch.
+pub fn yoke_toggle(
     ui: &mut egui::Ui,
     water: &mut Surface,
     id: impl egui::AsIdSalt,
     on: &mut bool,
     label_up: &str,
     label_down: &str,
-    steel_collar: bool,
 ) -> bool {
     let egui_id = ui.make_persistent_id(id);
     let mut tilt: Spring1D = ui
@@ -64,32 +103,19 @@ pub fn compact_bat_toggle(
     let _ = ui.ctx().data_mut(|d| d.insert_temp(egui_id, tilt));
     chrome::shallow_tension(ui, &response);
 
-    let angle = tilt.pos.clamp(-1.18, 1.18) * 0.68;
     let pivot = pos2(rect.left() + 20.0, rect.center().y);
     let mut batch = ForgeBatch::new(pivot);
-
-    let collar_mat = if steel_collar {
-        Material::BluedSteel(1.1)
-    } else {
-        Material::Darkened(1.08)
-    };
-    let plate = beveled_slab(0.0, 0.0, 14.0, 16.0, 0.0, 2.0, 1.1);
-    let slot = floor_quad(4.2, 9.5, 2.05);
-    let collar = torus_ring(0.0, 0.0, 2.4, 7.6, 1.9, 18, 8);
+    let plate = beveled_slab(0.0, 0.0, 14.0, 17.0, 0.0, 2.0, 1.1);
     batch.shadow(&plate, -0.5, 165);
     batch.forge(&plate, Material::Darkened(1.0));
-    batch.forge(&slot, Material::Abyss);
-    batch.forge(&collar, collar_mat);
-
-    // Tapered turned bronze bat-handle + spherical ball tip tilting in the y-z plane
-    let len = 13.5;
-    let tip = Vec3::new(0.0, angle.sin() * len, 2.4 + angle.cos() * len);
-    let shaft = cylinder_segment(Vec3::new(0.0, 0.0, 2.2), tip, 1.8, 3.3, 12);
-    let ball = sphere_dome(tip.x, tip.y, tip.z, 4.1, 4.1, 4.1, 6, 12, false);
-    batch.shadow(&shaft, 2.05, 195);
-    batch.shadow(&ball, 2.05, 195);
-    batch.forge(&shaft, Material::Bronze(1.12));
-    batch.forge(&ball, Material::Polished);
+    yoke_lever(
+        &mut batch,
+        2.0,
+        tilt.pos.clamp(-1.18, 1.18) * 0.68,
+        1.18 * 0.68,
+        18.0,
+        [9.0, 3.0],
+    );
     batch.paint(ui.painter());
 
     let label_x = rect.left() + 60.0;
@@ -348,10 +374,10 @@ pub struct SwitchgearTab {
     guard_danger: GuardedSwitch,
     guard_love: GuardedSwitch,
     guard_brass: GuardedSwitch,
-    bat_a: bool,
-    bat_b: bool,
-    bat_tri: i8, // -1, 0, +1
-    bat_tri_spring: Spring1D,
+    toggle_a: bool,
+    toggle_b: bool,
+    tri_toggle: i8, // -1, 0, +1
+    tri_spring: Spring1D,
     shutter_open: bool,
     shutter_spring: Spring1D,
     shutter_selected: usize,
@@ -374,10 +400,10 @@ impl Default for SwitchgearTab {
                 ..GuardedSwitch::new(false)
             },
             guard_brass: GuardedSwitch::new(true),
-            bat_a: true,
-            bat_b: false,
-            bat_tri: 0,
-            bat_tri_spring: Spring1D::resting(0.0),
+            toggle_a: true,
+            toggle_b: false,
+            tri_toggle: 0,
+            tri_spring: Spring1D::resting(0.0),
             shutter_open: true,
             shutter_spring: Spring1D::resting(1.0),
             shutter_selected: 1,
@@ -414,7 +440,7 @@ impl SwitchgearTab {
     pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         tab_heading(
             ui,
-            "SWITCHGEAR · SAFETY COVERS, BAT-HANDLES, SHUTTERS & COLLIDING RAILS",
+            "SWITCHGEAR · SAFETY COVERS, TOGGLES, SHUTTERS & COLLIDING RAILS",
             "charismatic mechanical rituals with true over-center bi-stability, hinged flip-guards, and sprung bumper collisions",
         );
 
@@ -453,34 +479,31 @@ impl SwitchgearTab {
                 },
             );
 
-            // 2. BAT-HANDLE AVIATION TOGGLES (2-POS & 3-POS)
             swatch_bay(
                 &mut cols[1],
-                "02 · BAT-HANDLE TOGGLE LEVERS (OVER-CENTER SNAP)",
-                "click OR drag across top-dead-center · tapered bronze bat-levers with blued-steel collars",
+                "02 · YOKE TOGGLES (OVER-CENTER SNAP)",
+                "click or drag across top dead centre · a bronze yoke lying across the throw, its shaft entering the plate through a rectangular cutout",
                 |ui| {
                     let _ = ui.horizontal(|ui| {
-                        let _ = compact_bat_toggle(
+                        let _ = yoke_toggle(
                             ui,
                             water,
-                            "bat-a",
-                            &mut self.bat_a,
+                            "toggle-a",
+                            &mut self.toggle_a,
                             "LIVE",
                             "SAFE",
-                            true,
                         );
                         ui.add_space(14.0);
-                        let _ = compact_bat_toggle(
+                        let _ = yoke_toggle(
                             ui,
                             water,
-                            "bat-b",
-                            &mut self.bat_b,
+                            "toggle-b",
+                            &mut self.toggle_b,
                             "FLOOD",
                             "DRAIN",
-                            false,
                         );
                         ui.add_space(18.0);
-                        self.show_tri_bat(ui, water);
+                        self.show_tri_toggle(ui, water);
                     });
                     ui.add_space(12.0);
                     let _ = ui.label(chrome::muted(
@@ -538,60 +561,54 @@ impl SwitchgearTab {
         );
     }
 
-    fn show_tri_bat(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+    fn show_tri_toggle(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let (rect, resp) = ui.allocate_exact_size(vec2(118.0, 56.0), Sense::click_and_drag());
         let mut changed = false;
         if resp.clicked() {
-            self.bat_tri = match self.bat_tri {
+            self.tri_toggle = match self.tri_toggle {
                 -1 => 0,
                 0 => 1,
                 _ => -1,
             };
             changed = true;
-            self.bat_tri_spring.vel += f32::from(self.bat_tri) * 7.5;
+            self.tri_spring.vel += f32::from(self.tri_toggle) * 7.5;
         } else if resp.dragged() {
             let dy = resp.drag_delta().y;
-            self.bat_tri_spring.pos = (self.bat_tri_spring.pos + dy * 0.05).clamp(-1.15, 1.15);
-            let snapped = if self.bat_tri_spring.pos < -0.45 {
+            self.tri_spring.pos = (self.tri_spring.pos + dy * 0.05).clamp(-1.15, 1.15);
+            let snapped = if self.tri_spring.pos < -0.45 {
                 -1
             } else {
-                i8::from(self.bat_tri_spring.pos > 0.45)
+                i8::from(self.tri_spring.pos > 0.45)
             };
-            if snapped != self.bat_tri {
-                self.bat_tri = snapped;
+            if snapped != self.tri_toggle {
+                self.tri_toggle = snapped;
                 changed = true;
             }
         }
         if changed {
-            water.lever(rect, f32::from(self.bat_tri));
+            water.lever(rect, f32::from(self.tri_toggle));
         }
 
         let dt = frame_dt(ui.ctx());
-        self.bat_tri_spring.target = f32::from(self.bat_tri);
-        if !resp.dragged() && self.bat_tri_spring.step(dt, 32.0, 0.54) {
+        self.tri_spring.target = f32::from(self.tri_toggle);
+        if !resp.dragged() && self.tri_spring.step(dt, 32.0, 0.54) {
             ui.ctx().request_repaint();
         }
         chrome::shallow_tension(ui, &resp);
 
-        let angle = self.bat_tri_spring.pos.clamp(-1.2, 1.2) * 0.72;
         let pivot = pos2(rect.left() + 24.0, rect.center().y);
         let mut batch = ForgeBatch::new(pivot);
         let base = beveled_slab(0.0, 0.0, 16.0, 22.0, 0.0, 2.2, 1.2);
-        let slot = floor_quad(4.5, 13.0, 2.25);
-        let collar = torus_ring(0.0, 0.0, 2.6, 8.6, 2.1, 18, 8);
         batch.shadow(&base, -0.5, 165);
         batch.forge(&base, Material::Darkened(1.04));
-        batch.forge(&slot, Material::Abyss);
-        batch.forge(&collar, Material::BluedSteel(1.15));
-
-        let len = 16.0;
-        let tip = Vec3::new(0.0, angle.sin() * len, 2.6 + angle.cos() * len);
-        let shaft = cylinder_segment(Vec3::new(0.0, 0.0, 2.4), tip, 2.0, 3.6, 12);
-        let ball = sphere_dome(tip.x, tip.y, tip.z, 4.4, 4.4, 4.4, 6, 12, false);
-        batch.shadow(&shaft, 2.25, 195);
-        batch.shadow(&ball, 2.25, 195);
-        batch.forge(&shaft, Material::Bronze(1.14));
-        batch.forge(&ball, Material::Polished);
+        yoke_lever(
+            &mut batch,
+            2.2,
+            self.tri_spring.pos.clamp(-1.2, 1.2) * 0.72,
+            1.2 * 0.72,
+            21.0,
+            [10.5, 3.4],
+        );
         batch.paint(ui.painter());
 
         let lx = rect.left() + 78.0;
@@ -605,7 +622,7 @@ impl SwitchgearTab {
                 pos2(lx, rect.center().y + dy),
                 lbl,
                 TypeRole::Annotation.monospace(ui.style()),
-                if self.bat_tri == target_state {
+                if self.tri_toggle == target_state {
                     chrome::HOT
                 } else {
                     chrome::MUTED

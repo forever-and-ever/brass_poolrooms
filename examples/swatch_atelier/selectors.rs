@@ -19,7 +19,7 @@ use self::{
 };
 use super::{
     forge::{swatch_bay, tab_heading},
-    switchgear::compact_bat_toggle,
+    switchgear::yoke_toggle,
 };
 
 /// Water impulse of a stop struck at the drive's full pace, and the closing
@@ -229,11 +229,12 @@ const TIDE: [&str; 6] = [
     "STORM SURGE",
     "AS THE WEATHER HAS IT",
 ];
-const REFRESH: [&str; 4] = [
+const REFRESH: [&str; 5] = [
     "ON DEMAND",
     "EVERY MINUTE",
-    "HOURLY",
     "WHEN THE LEDGER CHANGES",
+    "HOURLY",
+    "DAILY",
 ];
 const UNITS: [&str; 2] = ["METRIC", "IMPERIAL"];
 /// The smoking engravings again, as a dial's plaques.
@@ -376,28 +377,28 @@ impl Default for SelectorsTab {
             dials: [
                 DialBay::new(
                     "06 · DIAL ANATOMY AT TWICE SIZE",
-                    "fluted knob hauled by its spindle through a sprung hitch under the crown · ball detent in a notched ring · a bone mark, a pilot jewel and a plaque on every notch's bearing · coil-sprung buffers",
+                    "fluted knob hauled by its spindle through a sprung hitch under the crown · ball detent in a notched ring, a bone mark on every notch's bearing · stamped plaques, each with its nearest corner drawn out to where the nose meets it",
                     &WATCH,
                     2.0,
                     1,
                 ),
                 DialBay::new(
                     "07 · SIX STATIONS",
-                    "the most one dial carries · plaques of any length berth level round the ring, each on its notch's bearing",
+                    "the most one dial carries · plaques of any length stand level round the dial, each with its nearest corner on its notch's bearing",
                     &TIDE,
                     1.0,
                     2,
                 ),
                 DialBay::new(
-                    "08 · FOUR STATIONS",
-                    "fewer stations keep the same pitch and the same click; the buffers close in behind them",
+                    "08 · FIVE STATIONS",
+                    "an odd count stands one plaque straight above the spindle, centred on its bearing and clear of its neighbours · fewer stations keep the same pitch and the same click",
                     &REFRESH,
                     1.0,
                     0,
                 ),
                 DialBay::new(
                     "09 · TWO STATIONS & LOCKOUT",
-                    "the cage fills the hand volume over the knob · nose, jewel and plaques stay legible through it",
+                    "the cage fills the hand volume over the knob · the nose and the plaques stay legible through it",
                     &UNITS,
                     1.0,
                     0,
@@ -423,25 +424,23 @@ impl SelectorsTab {
         );
         let _ = ui.horizontal(|ui| {
             let _ = ui.label(chrome::eyebrow("TRENCH COVERS"));
-            let _ = compact_bat_toggle(
+            let _ = yoke_toggle(
                 ui,
                 water,
                 "selector-covers",
                 &mut self.fitted,
                 "FITTED",
                 "LIFTED",
-                false,
             );
             ui.add_space(28.0);
             let _ = ui.label(chrome::eyebrow("LOCKOUT GRILLES"));
-            let _ = compact_bat_toggle(
+            let _ = yoke_toggle(
                 ui,
                 water,
                 "selector-lockout",
                 &mut self.locked,
                 "LOCKED",
                 "FREE",
-                true,
             );
         });
         ui.add_space(10.0);
@@ -462,7 +461,7 @@ impl SelectorsTab {
             role(
                 rose,
                 "DIAL",
-                "for an ambient setting, turned seldom and read at a glance · every plaque keeps its full length and equal weight; the nose and one lit jewel carry the choice",
+                "for an ambient setting, turned seldom and read at a glance · every plaque keeps its full length and equal weight; the nose alone carries the choice",
             );
             let last = self.dials.len() - 1;
             for (index, bay) in self.dials.iter_mut().enumerate() {

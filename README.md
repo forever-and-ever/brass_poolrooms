@@ -130,7 +130,7 @@ The feature-gated **Poolrooms Swatch Atelier** (`examples/swatch_atelier.rs`) is
 unified standing experimental WGPU judgment surface. One physical
 interlocked-gang-switch tab bar (or keys `1`–`8`) switches across eight benches
 rendered through the production Rust/egui/WGPU stack alongside a live top-bar
-bat-handle Wet/Dry switch:
+Wet/Dry toggle:
 
 1. **Selectors**: one-of-n selection as two mechanisms under one contract and
    one equation of motion (a sprung hitch behind a bounded drive, a ball
@@ -141,15 +141,15 @@ bat-handle Wet/Dry switch:
    rim facets and swept-solid wakes, across rack and tuning-cord drives,
    lamplit and bone beds, a vertical ladder, and a hatched "none" siding. A
    dial, for an ambient setting, is a fluted knob swinging its nose round a
-   notched detent ring: up to six stations, each with a bone mark, a pilot
-   jewel, and a level plaque of any length on its bearing. Both take a
-   Lockout Grille.
+   notched detent ring: up to six stations, each with a bone mark on the ring
+   and a stamped metal plaque of any length, its nearest corner drawn out to a
+   point on the station's bearing. Both take a Lockout Grille.
 2. **Plates & Keys**: forged 3D bronze plates (momentary, latching, semantic
    enamels, strikes, inline key-wells, 3D lockout grilles), interlocked gang
    switches, cast stepped keycaps, hinged hatch sections, universal lockout
    parity, a typewriter text aperture, and architectural hardware.
 3. **Switchgear**: guarded Molotov flip-cover safety switches, over-center
-   bat-handle levers, cascading drop-shutter racks, notched barrel drums, and
+   yoke toggles, cascading drop-shutter racks, notched barrel drums, and
    dual-carriage colliding rails.
 4. **Instruments**: sight-glass manometers, jewelled bullseye annunciators with
    live unsettled-lease water radiators, damped edgewise galvanometers,

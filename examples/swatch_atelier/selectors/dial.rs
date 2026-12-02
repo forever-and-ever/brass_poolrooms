@@ -1,8 +1,9 @@
 //! Dials: one-of-n selection as a rotary switch seen from above. A fluted
-//! bronze knob swings its nose round a blued detent ring, and each station's
-//! notch points through a pilot jewel at the plaque that names it. The
-//! plaques are the vocabulary, each at its full length and at equal weight;
-//! the nose and the one lit jewel are the choice.
+//! bronze knob swings its nose round a blued detent ring. Round the dial
+//! stand stamped metal plaques, one to a station, each with its nearest
+//! corner drawn out to a point where the nose would meet it. The plaques are
+//! the vocabulary, each at its full length and at equal weight; the nose is
+//! the choice.
 
 use std::f32::consts::{PI, TAU};
 
@@ -16,11 +17,11 @@ use brass_poolrooms::{
 use super::{
     HAMMER, HAMMER_PACE, Landmark,
     motion::{Carriage, PACE, Stop, Track},
-    runner::works::{coil, prism},
+    runner::works::prism,
 };
 use crate::swatch_atelier::forge::{
-    ForgeBatch, Material, beveled_slab, cylinder_segment, cylinder_z, floor_quad, fluted_knob,
-    frame_dt, refusal_ping, sphere_dome, swirl_wake, torus_ring,
+    ForgeBatch, Material, cylinder_segment, cylinder_z, fluted_knob, frame_dt, paint_engraved_text,
+    refusal_ping, sphere_dome, swirl_wake,
 };
 
 /// The most stations one dial carries; a longer choice belongs on a ladder.
@@ -30,49 +31,50 @@ const PITCH: f32 = PI / 3.6;
 /// Design points of the shared equation of motion per radian of knob: the
 /// detent's notch, the hitch's lag and the drive's pace all turn by it.
 const ARC: f32 = 40.0;
-/// Daylight between a nose resting on an end station and its buffer.
+/// Daylight between a nose resting on an end station and its stop.
 const CLEAR: f32 = 0.75;
 /// Knob angle gathered before one wake is sent to the water.
 const SWIRL: f32 = 0.1;
 
-/// Radii from the spindle: its cap, the knob's flute crests, the nose's
-/// root and tip, the buffers' common axis,
-/// the detent ring's lands and rim, the pilot jewels, the escutcheon's face,
-/// and the circle every plaque keeps clear of.
+/// Radii from the spindle: its cap, the knob's flute crests, the nose's root
+/// and tip, the detent ring's lands and rim, the escutcheon's face, where a
+/// plaque's point ends, and where the corner it is drawn from stands.
 const CAP: f32 = 4.4;
 const KNOB: f32 = 16.0;
 const NOSE: [f32; 2] = [14.2, 20.8];
-const STOP: f32 = 18.9;
 const LAND: f32 = 23.2;
 const RING: f32 = 28.6;
-const JEWEL: f32 = 32.0;
-const FACE: f32 = 35.6;
+const FACE: f32 = 31.0;
+const POINT: f32 = 33.0;
 const BERTH: f32 = 40.0;
 /// Depth of a detent notch, and radius of the ball it seats.
 const DEPTH: f32 = 2.0;
 const BALL: f32 = 1.3;
-/// A lit pilot jewel's glass, and the fraction of it an unlit one shows.
-const LAMP: [f32; 3] = [255.0, 186.0, 104.0];
-const UNLIT: f32 = 0.26;
 /// Half-width of the nose at its root and at its tip.
 const FLANK: [f32; 2] = [3.0, 1.6];
-/// The angle one buffer's plunger and spring take up.
-const BUFFER: f32 = 0.4;
-/// Heights above the panel: the escutcheon's face, the ring, the buffers'
-/// axis, the nose, the knob's crown, a plaque, and the lockout cage.
+/// Heights above the panel: the escutcheon's face, the ring, the nose, the
+/// knob's crown, a plaque, and the lockout cage.
 const FACE_TOP: f32 = 1.6;
 const RING_TOP: f32 = 3.4;
-const STOP_AXIS: f32 = 3.8;
 const NOSE_TOP: f32 = 5.0;
 const CROWN: f32 = 9.6;
 const PLAQUE: f32 = 1.5;
 const CAGE: f32 = 13.0;
-/// A plaque's bronze frame, and the room it leaves round its legend.
-const FRAME: f32 = 1.6;
-const ROOM: Vec2 = vec2(6.0, 3.6);
+/// A plaque: the room it leaves round its legend, how far in from each end
+/// its rivets stand, how far along each edge its point is drawn from, the
+/// width of its chamfer, and the gap it keeps from a neighbour.
+const ROOM: Vec2 = vec2(9.8, 3.6);
+const RIVET: f32 = 3.2;
+const SPUR: f32 = 5.5;
+const BEVEL: f32 = 0.8;
+const GAP: f32 = 3.0;
+/// A stamped legend's ink.
+const STAMP: Color32 = Color32::from_rgb(24, 18, 12);
 /// Fall of the escutcheon's chamfer, and of the lowest cast shadow.
 const CHAMFER: f32 = 1.2;
 const SHADE: f32 = 2.0;
+/// The lean beneath which a bearing counts as square to an axis.
+const SQUARE: f32 = 1e-3;
 
 const UP: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 
@@ -131,34 +133,138 @@ impl Rose {
     }
 }
 
-/// One option's plaque, in design points from the spindle.
+/// One option's plaque, in design points.
 struct Plaque {
+    /// Centre of its rectangle, from the spindle.
     centre: Vec2,
     half: Vec2,
+    /// Its outline about that centre: the rectangle, with the corner nearest
+    /// the spindle drawn out to a point.
+    outline: Vec<[f32; 2]>,
 }
 
 impl Plaque {
-    /// A plaque of half-size `half` berthed on `bearing`: level, its near end
-    /// on the bearing, and nowhere inside the berth circle. A plaque straight
-    /// above the spindle is centred on it.
-    fn berthed(bearing: f32, half: Vec2) -> Self {
+    /// A level plaque of half-size `half` on `bearing`. The point of its
+    /// rectangle nearest the spindle stands on the bearing at `range`: a
+    /// corner, or the middle of an edge when the bearing runs square to it.
+    /// From there the metal is drawn out along the bearing to a point at the
+    /// dial's rim, where the nose would meet it.
+    fn berthed(bearing: f32, half: Vec2, range: f32) -> Self {
         let (sine, cosine) = bearing.sin_cos();
-        let centre = if sine.abs() < 1e-3 {
-            vec2(0.0, -(BERTH + half.y))
-        } else {
-            let abreast = BERTH / sine.abs();
-            let range = if abreast * cosine.abs() <= half.y {
-                abreast
+        let stand = |lean: f32| {
+            if lean.abs() < SQUARE {
+                0.0
             } else {
-                half.y * cosine.abs() + (BERTH * BERTH - (half.y * sine).powi(2)).sqrt()
-            };
-            vec2(range * sine + half.x.copysign(sine), -range * cosine)
+                lean.signum()
+            }
         };
-        Self { centre, half }
+        let away = vec2(stand(sine) * half.x, stand(-cosine) * half.y);
+        let nearest = -away;
+        let tip = nearest + vec2(-sine, cosine) * (range - POINT);
+        let corners = [
+            vec2(-half.x, -half.y),
+            vec2(half.x, -half.y),
+            vec2(half.x, half.y),
+            vec2(-half.x, half.y),
+        ];
+        let drawn = |from: Vec2, toward: Vec2| from + (toward - from).normalized() * SPUR;
+        let mut outline = Vec::with_capacity(7);
+        for (index, corner) in corners.into_iter().enumerate() {
+            let [last, next] = [corners[(index + 3) % 4], corners[(index + 1) % 4]];
+            if (corner - nearest).length() < SQUARE {
+                outline.extend([drawn(corner, last), tip, drawn(corner, next)]);
+                continue;
+            }
+            outline.push(corner);
+            if ((corner + next) * 0.5 - nearest).length() < SQUARE {
+                outline.extend([drawn(nearest, corner), tip, drawn(nearest, next)]);
+            }
+        }
+        Self {
+            centre: vec2(sine, -cosine) * range + away,
+            half,
+            outline: outline
+                .into_iter()
+                .map(|point| [point.x, point.y])
+                .collect(),
+        }
+    }
+
+    /// Every plaque of a dial. Each stands off the spindle by the same
+    /// range, but one straight above it is centred on its bearing, and so
+    /// stands off far enough to clear whichever neighbours it overhangs.
+    fn berths(bearings: &[f32], halves: &[Vec2]) -> Vec<Self> {
+        let mut plaques = bearings
+            .iter()
+            .zip(halves)
+            .map(|(bearing, half)| Self::berthed(*bearing, *half, BERTH))
+            .collect::<Vec<_>>();
+        for (index, (bearing, half)) in bearings.iter().zip(halves).enumerate() {
+            if bearing.sin().abs() >= SQUARE {
+                continue;
+            }
+            let own = plaques[index].rect();
+            let range = plaques
+                .iter()
+                .enumerate()
+                .filter(|(other, _)| *other != index)
+                .map(|(_, other)| other.rect())
+                .filter(|other| other.left() < own.right() && own.left() < other.right())
+                .fold(BERTH, |range, other| range.max(GAP - other.top()));
+            plaques[index] = Self::berthed(*bearing, *half, range);
+        }
+        plaques
     }
 
     fn rect(&self) -> Rect {
         Rect::from_center_size(self.centre.to_pos2(), self.half * 2.0)
+    }
+
+    /// The rectangle grown to take in its point.
+    fn reach(&self) -> Rect {
+        let mut reach = self.rect();
+        for [x, y] in &self.outline {
+            reach.extend_with((self.centre + vec2(*x, *y)).to_pos2());
+        }
+        reach
+    }
+
+    /// The plaque as one die about its centre: a plate chamfered from the
+    /// panel up to its face along every edge.
+    fn die(&self) -> Model {
+        let count = self.outline.len();
+        let at = |index: usize| {
+            let [x, y] = self.outline[index % count];
+            vec2(x, y)
+        };
+        // The outline may run either way round; its edges' normals must
+        // point into the metal.
+        let area: f32 = (0..count)
+            .map(|index| at(index).x * at(index + 1).y - at(index + 1).x * at(index).y)
+            .sum();
+        let inward = |index: usize| {
+            let edge = (at(index + 1) - at(index)).normalized();
+            vec2(-edge.y, edge.x) * area.signum()
+        };
+        let inset = |index: usize| {
+            let [before, after] = [inward(index + count - 1), inward(index)];
+            at(index) + (before + after) * (BEVEL / (1.0 + before.dot(after)))
+        };
+        let face = |point: Vec2| Vertex::new(Vec3::new(point.x, point.y, PLAQUE), UP);
+        let mut model = Model::default();
+        for index in 0..count {
+            let [foot, brow] = [[at(index), at(index + 1)], [inset(index), inset(index + 1)]];
+            model.triangle(face(Vec2::ZERO), face(brow[0]), face(brow[1]));
+            let outward = -inward(index);
+            let lean = Vec3::new(outward.x * PLAQUE, outward.y * PLAQUE, BEVEL).normalized();
+            model.quad([
+                Vertex::new(Vec3::new(foot[0].x, foot[0].y, 0.0), lean),
+                Vertex::new(Vec3::new(foot[1].x, foot[1].y, 0.0), lean),
+                Vertex::new(Vec3::new(brow[1].x, brow[1].y, PLAQUE), lean),
+                Vertex::new(Vec3::new(brow[0].x, brow[0].y, PLAQUE), lean),
+            ]);
+        }
+        model
     }
 }
 
@@ -196,25 +302,22 @@ impl Dial {
         font.size *= scale;
         let bearings = rose.bearings();
         *value = (*value).min(bearings.len().saturating_sub(1));
-        let legends = rose
+        let halves = rose
             .options
             .iter()
-            .zip(&bearings)
-            .map(|(option, bearing)| {
-                let galley = ui.painter().layout_no_wrap(
-                    (*option).to_owned(),
-                    font.clone(),
-                    Color32::PLACEHOLDER,
-                );
-                let plaque = Plaque::berthed(*bearing, galley.size() * 0.5 / scale + ROOM);
-                (plaque, galley)
+            .map(|option| {
+                let legend = ui
+                    .painter()
+                    .layout_no_wrap((*option).to_owned(), font.clone(), STAMP);
+                legend.size() * 0.5 / scale + ROOM
             })
             .collect::<Vec<_>>();
+        let plaques = Plaque::berths(&bearings, &halves);
 
         // The mechanism allocates its whole painted envelope, cast shadow included.
         let mut bounds = Rect::from_center_size(Pos2::ZERO, Vec2::splat(2.0 * (FACE + CHAMFER)));
-        for (plaque, _) in &legends {
-            bounds = bounds.union(plaque.rect());
+        for plaque in &plaques {
+            bounds = bounds.union(plaque.reach());
         }
         bounds.max.y += SHADE;
         let (envelope, _) = ui.allocate_exact_size(bounds.size() * scale, Sense::hover());
@@ -229,7 +332,7 @@ impl Dial {
         let face = Rect::from_center_size(spindle, Vec2::splat(2.0 * FACE * scale));
         let response = ui.interact(face, id, Sense::click_and_drag());
         let mut struck = None;
-        for (index, (plaque, _)) in legends.iter().enumerate() {
+        for (index, plaque) in plaques.iter().enumerate() {
             let plate = ui.interact(stand(plaque.rect()), id.with(index), Sense::click());
             if plate.clicked() {
                 struck = Some(index);
@@ -286,34 +389,29 @@ impl Dial {
             track: &track,
             bearings: &bearings,
             carriage,
-            chosen: *value,
             gripped: response.hovered() || response.dragged(),
             locked,
         };
         let spot =
             |point: Vec3| spindle + vec2(point.x, point.y) * (scale * EYE_Z / (EYE_Z - point.z));
 
-        // The flutes shear the water round the knob; a struck buffer hammers
-        // what the nose was pushing.
+        // The flutes shear the water round the knob; a nose brought up
+        // against a stop hammers what it was pushing.
         self.swept += motion.travel / ARC;
         if self.swept.abs() >= SWIRL {
             swirl_wake(water, spindle, KNOB * scale, self.swept);
             self.swept = 0.0;
         }
-        for (side, outward) in [(0_usize, -1.0_f32), (1, 1.0)] {
-            if motion.struck[side] > HAMMER_PACE {
-                water.poke(
-                    Rect::from_center_size(
-                        spot(polar(STOP, works.rest(side, outward), STOP_AXIS)),
-                        Vec2::splat(8.0 * scale),
-                    ),
-                    Poke::ring(HAMMER * motion.struck[side] / PACE),
-                );
-            }
+        let struck = motion.struck[0].max(motion.struck[1]);
+        if struck > HAMMER_PACE {
+            water.poke(
+                Rect::from_center_size(spot(works.ball()), Vec2::splat(8.0 * scale)),
+                Poke::ring(HAMMER * struck / PACE),
+            );
         }
 
         let mut landmarks = works.landmarks(&spot);
-        if let Some((plaque, _)) = legends.first() {
+        if let Some(plaque) = plaques.first() {
             landmarks.push(Landmark {
                 name: "PLAQUE",
                 at: spindle + (plaque.centre + vec2(0.0, plaque.half.y)) * scale,
@@ -322,35 +420,35 @@ impl Dial {
         }
         if ui.is_rect_visible(envelope) {
             let painter = ui.painter();
-            for (index, (plaque, galley)) in legends.into_iter().enumerate() {
+            let lip = Color32::from_rgba_unmultiplied(238, 212, 166, 130);
+            for (plaque, option) in plaques.iter().zip(rose.options) {
                 let at = spindle + plaque.centre * scale;
-                let plate = beveled_slab(0.0, 0.0, plaque.half.x, plaque.half.y, 0.0, PLAQUE, 0.8);
+                let die = plaque.die();
                 let mut batch = ForgeBatch::with_scale(at, scale);
-                batch.shadow(&plate, 0.0, 140);
-                batch.forge(&plate, Material::Bronze(0.95));
-                batch.forge(
-                    &floor_quad(plaque.half.x - FRAME, plaque.half.y - FRAME, PLAQUE + 0.02),
-                    Material::Abyss,
-                );
+                batch.shadow(&die, 0.0, 140);
+                batch.forge(&die, Material::Bronze(0.96));
+                for end in [-1.0, 1.0] {
+                    batch.forge(
+                        &sphere_dome(
+                            end * (plaque.half.x - RIVET),
+                            0.0,
+                            PLAQUE,
+                            1.1,
+                            1.1,
+                            0.7,
+                            4,
+                            8,
+                            true,
+                        ),
+                        Material::BluedSteel(1.2),
+                    );
+                }
                 batch.paint(painter);
-                let ink = if index == *value {
-                    chrome::HOT
-                } else {
-                    chrome::TEXT
-                };
-                painter.galley(at - galley.size() * 0.5, galley, ink);
+                paint_engraved_text(painter, at, *option, font.clone(), STAMP, lip);
             }
             let mut batch = ForgeBatch::with_scale(spindle, scale);
             works.forge(&mut batch);
             batch.paint(painter);
-            // The lit jewel spills on the escutcheon round it.
-            if let Some(bearing) = bearings.get(*value) {
-                let [red, green, blue] = LAMP.map(|channel| channel as u8);
-                let lamp = Color32::from_rgb(red, green, blue);
-                let jewel = spot(polar(JEWEL, *bearing, FACE_TOP + 1.0));
-                let _ = painter.circle_filled(jewel, 5.5 * scale, lamp.gamma_multiply(0.10));
-                let _ = painter.circle_filled(jewel, 3.6 * scale, lamp.gamma_multiply(0.16));
-            }
         }
         landmarks
     }
@@ -426,7 +524,6 @@ struct Works<'a> {
     track: &'a Track<'a>,
     bearings: &'a [f32],
     carriage: Carriage,
-    chosen: usize,
     gripped: bool,
     locked: bool,
 }
@@ -442,19 +539,11 @@ impl Works<'_> {
         polar(LAND - BALL + DEPTH * seat, self.angle(), RING_TOP - BALL)
     }
 
-    /// Bearing of one buffer's head at rest: where the nose's flank meets it.
-    fn rest(&self, side: usize, outward: f32) -> f32 {
-        let taper = (STOP - NOSE[0]) / (NOSE[1] - NOSE[0]);
-        let flank = FLANK[0] + (FLANK[1] - FLANK[0]) * taper;
-        self.track.reach[side] / ARC + outward * flank / STOP
-    }
-
     /// Every named part, for an anatomy plate.
     fn landmarks(&self, spot: &impl Fn(Vec3) -> Pos2) -> Vec<Landmark> {
         let angle = self.angle();
         let spindle = spot(Vec3::ZERO);
         let station = |index: usize| self.bearings.get(index).copied().unwrap_or(0.0);
-        let last = self.bearings.len().saturating_sub(1);
         [
             ("FLUTED KNOB", polar(KNOB - 4.0, angle + 1.1, CROWN)),
             ("SPINDLE", polar(0.0, 0.0, CROWN + 1.2)),
@@ -467,10 +556,13 @@ impl Works<'_> {
                     RING_TOP,
                 ),
             ),
-            ("PILOT JEWEL", polar(JEWEL, station(last), FACE_TOP + 1.6)),
             (
-                "SPRUNG BUFFER",
-                polar(STOP, self.rest(1, 1.0) + BUFFER * 0.5, STOP_AXIS),
+                "BONE MARK",
+                polar(
+                    RING - 1.6,
+                    station(self.bearings.len().saturating_sub(1)),
+                    RING_TOP,
+                ),
             ),
         ]
         .into_iter()
@@ -491,11 +583,10 @@ impl Works<'_> {
         batch.shadow(&face, 0.0, 150);
         batch.forge(&face, Material::Darkened(1.0));
         batch.forge(&detent_ring(self.track), Material::BluedSteel(1.0));
-        for (index, bearing) in self.bearings.iter().enumerate() {
-            // Each notch's bearing is engraved across the ring and filled
-            // with bone: the notch points at its jewel, the jewel at its
-            // plaque.
-            let mark = [LAND + DEPTH + 0.5, RING - 0.6];
+        // Each notch's bearing is engraved across the ring and filled with
+        // bone, in line with the point of the plaque that names it.
+        let mark = [LAND + DEPTH + 0.5, RING - 0.6];
+        for bearing in self.bearings {
             batch.forge(
                 &prism(
                     &swung(
@@ -510,19 +601,6 @@ impl Works<'_> {
                     [RING_TOP, RING_TOP + 0.03],
                 ),
                 Material::BoneEnamel(1.0),
-            );
-            let seat = polar(JEWEL, *bearing, FACE_TOP);
-            batch.forge(
-                &torus_ring(seat.x, seat.y, FACE_TOP + 0.2, 2.6, 0.7, 14, 6),
-                Material::Bronze(1.05),
-            );
-            let lit = index == self.chosen;
-            batch.forge(
-                &sphere_dome(seat.x, seat.y, FACE_TOP, 2.0, 2.0, 1.6, 5, 10, true),
-                Material::JewelGlass {
-                    tint: LAMP.map(|channel| channel * if lit { 1.0 } else { UNLIT }),
-                    glow: if lit { 1.4 } else { 0.0 },
-                },
             );
         }
 
@@ -542,13 +620,6 @@ impl Works<'_> {
         );
         batch.shadow(&body, FACE_TOP, 150);
         batch.shadow(&nose, FACE_TOP, 120);
-        for (side, outward) in [(0_usize, -1.0_f32), (1, 1.0)] {
-            let depression = self.carriage.stops[side].min(self.track.stop.stroke);
-            for (model, material) in buffer(self.rest(side, outward), outward, depression) {
-                batch.shadow(&model, FACE_TOP, 100);
-                batch.forge(&model, material);
-            }
-        }
         let ball = self.ball();
         batch.forge(
             &sphere_dome(ball.x, ball.y, ball.z, BALL, BALL, BALL, 5, 10, true),
@@ -649,42 +720,11 @@ fn detent_ring(track: &Track<'_>) -> Model {
     model
 }
 
-/// One sprung buffer standing in the channel between knob and ring: a post,
-/// and a plunger whose head rests at bearing `rest`, `outward` of the nose,
-/// driven back by `depression`.
-fn buffer(rest: f32, outward: f32, depression: f32) -> [(Model, Material); 4] {
-    let on_axis = |bearing: f32| polar(STOP, bearing, STOP_AXIS);
-    let face = rest + outward * depression / ARC;
-    let neck = face + outward * 1.4 / STOP;
-    let post = rest + outward * BUFFER;
-    let foot = on_axis(post);
-    [
-        (
-            cylinder_segment(on_axis(post), on_axis(neck), 0.6, 0.6, 6),
-            Material::Polished,
-        ),
-        (
-            coil(on_axis(post), on_axis(neck), 1.3, 3.5, 0.32),
-            Material::Pewter(1.35),
-        ),
-        (
-            cylinder_segment(on_axis(neck), on_axis(face), 1.6, 1.6, 10),
-            Material::Bronze(1.1),
-        ),
-        (
-            cylinder_z(foot.x, foot.y, FACE_TOP, STOP_AXIS + 2.2, 1.7, 1.5, 10),
-            Material::Bronze(1.0),
-        ),
-    ]
-}
-
 /// The Lockout Grille: a wire guard standing off the ring, filling the hand
 /// volume over the knob.
 fn cage() -> Model {
     const HOOP: usize = 32;
     let wire = |from: Vec3, to: Vec3| cylinder_segment(from, to, 0.75, 0.75, 6);
-    // Seen from over the spindle the raised rim swells; it must still fall
-    // inside the pilot jewels.
     let rim = LAND + 0.8;
     let mut model = Model::default();
     for radius in [rim, rim * 0.5] {

@@ -32,7 +32,7 @@ use swatch_atelier::{
     plates::{PlatesTab, gang_switch_bar},
     positioners::Positioners,
     selectors::SelectorsTab,
-    switchgear::{SwitchgearTab, compact_bat_toggle},
+    switchgear::{SwitchgearTab, yoke_toggle},
     water_cursors::WaterCursorsTab,
 };
 
@@ -145,7 +145,7 @@ impl Exhibit for SwatchAtelier {
         let _panel = egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(chrome::PAGE).inner_margin(20))
             .show(ui, |ui| {
-                // Persistent Atelier Header + Forged Bat-Handle WET/DRY Switch + Gang-Switch Tab Bar
+                // The standing header: title, the WET/DRY master toggle, and the gang-switch tab bar.
                 let _ = ui.horizontal(|ui| {
                     let _ = ui.vertical(|ui| {
                         let _ = ui.label(chrome::title("POOLROOMS SWATCH ATELIER"));
@@ -164,14 +164,13 @@ impl Exhibit for SwatchAtelier {
                         }
                     });
                     let _ = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let _ = compact_bat_toggle(
+                        let _ = yoke_toggle(
                             ui,
                             water,
                             "atelier-master-wet",
                             &mut self.tab_wet[self.active_tab],
                             "WET",
                             "DRY",
-                            true,
                         );
                         ui.add_space(10.0);
                         let _ = ui.label(TypeRole::Annotation.text(if self.tab_wet[self.active_tab] {
