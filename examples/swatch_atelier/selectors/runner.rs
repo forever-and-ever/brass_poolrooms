@@ -3,7 +3,7 @@
 //! engraving. The frame is the selection; the crystal is its ornament.
 
 mod assembly;
-mod optics;
+pub mod optics;
 mod spin;
 pub(super) mod works;
 

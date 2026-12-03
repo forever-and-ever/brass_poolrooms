@@ -15,6 +15,7 @@ mod support;
 mod swatch_atelier {
     pub mod alloys;
     pub mod apparatus;
+    pub mod figure_wheels;
     pub mod font_raster;
     pub mod forge;
     pub mod instruments;
@@ -46,6 +47,7 @@ use support::Gallery;
 use swatch_atelier::{
     alloys::Finishes,
     apparatus,
+    figure_wheels::FigureWheels,
     font_raster::FontRaster,
     forge::sweep_anvil,
     instruments::Instruments,
@@ -206,6 +208,18 @@ ledger! {
             => |stock, ui, water, locked| barred(ui, locked, |ui| stock.numbers.body(ui, water));
         "rail" [chrome::Rail] Column FREE, Sliders::LAW
             => |stock, ui, water, locked| barred(ui, locked, |ui| stock.sliders.body(ui, water));
+        "rim-wheel" [] Half FREE,
+            "a bronze wheel stamped with a figure at every quantum, turning under a crystal · pinned on its axle, a fluted rim that stands through a slot of its own · roll the rim, click its upper or lower half, or scroll · double-click the crystal to type a figure · past either end of its range the wheel is hatched, and comes up on a sprung stop"
+            => |stock, ui, water, locked| stock.wheels.rim(ui, water, locked);
+        "lever-wheel" [] Half FREE,
+            "the same wheel, run by the toggle's lever sprung to stand straight out · throw it up or down and hold: the harder it is thrown, the faster the wheel runs · a flick, a click or a notch of scroll takes it on one line"
+            => |stock, ui, water, locked| stock.wheels.lever(ui, water, locked);
+        "key-wheel" [] Half FREE,
+            "the same wheel beside two keys, one stroke to a line · press a key, or scroll and watch the key of that way dip"
+            => |stock, ui, water, locked| stock.wheels.keys(ui, water, locked);
+        "glass-wheel" [] Half FREE,
+            "the wheel alone: its crystal fills the casing, and nothing stands beside it for the hand · drag the figures or scroll"
+            => |stock, ui, water, locked| stock.wheels.glass(ui, water, locked);
         "vernier-barrel" [] Half None,
             "outer knurled coarse ring (±10) · inner scalloped fine barrel (±0.1) · digit drums that carry momentum"
             => |stock, ui, water, _| stock.positioners.vernier(ui, water);
@@ -354,6 +368,7 @@ struct Stock {
     switchgear: Switchgear,
     instruments: Instruments,
     positioners: Positioners,
+    wheels: FigureWheels,
     finishes: Finishes,
     optics: FoundryOpticsAtelier,
     raster: FontRaster,

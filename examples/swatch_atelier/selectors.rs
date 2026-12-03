@@ -4,8 +4,8 @@
 //! hand decides, and the mechanism follows with its own inertia.
 
 mod dial;
-mod motion;
-mod runner;
+pub mod motion;
+pub mod runner;
 
 use brass_poolrooms::{
     chrome::{self, TypeRole},

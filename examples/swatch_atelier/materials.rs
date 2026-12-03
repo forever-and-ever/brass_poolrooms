@@ -263,7 +263,7 @@ fn shade_crystal(vertex: Vertex, seat: f32, mirror: f32) -> [u8; 4] {
 
 /// The finishes a bench asks for.
 pub mod finish {
-    use super::Material;
+    use super::{ENAMEL_CAUTION, ENAMEL_SOOT, Material};
 
     /// Cast and work-darkened: bedplates, escutcheons, faceplates.
     pub const CAST: Material = Material::Darkened(1.0);
@@ -283,6 +283,16 @@ pub mod finish {
     pub const SHEET: Material = Material::Darkened(0.6);
     /// Bone enamel: a light bed.
     pub const BONE: Material = Material::BoneEnamel(1.0);
+    /// Caution enamel, and the soot enamel it is hatched across: the ends of
+    /// a range, on a part that turns.
+    pub const CAUTION: Material = Material::RoughEnamel {
+        albedo: ENAMEL_CAUTION,
+        seed: 61,
+    };
+    pub const SOOT: Material = Material::RoughEnamel {
+        albedo: ENAMEL_SOOT,
+        seed: 67,
+    };
     /// The inside of anything open.
     pub const ABYSS: Material = Material::Abyss;
 }
