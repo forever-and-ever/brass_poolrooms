@@ -90,7 +90,9 @@ round its knob but the panel.
   cover. A gear train or a linkage laid flat to be admired is steampunk.
 - A part whose only work is to look mechanical goes. The dial lost its buffer
   springs, its pilot jewels, its spindle cap and its index line this way, and
-  then its escutcheon and its detent ring.
+  then its escutcheon and its detent ring. The runner lost its racks and
+  pinions, its tuning cord, its notched comb, its bedplate and its sprung
+  buffers: a slider is a frame that grips two rails.
 - Structure is bare metal, in the foundry's bronze. Tinted and blued steel
   read as paint. Colour belongs to enamel, where it carries meaning.
 - Round glowing lights are out. One at every station reads as a submarine

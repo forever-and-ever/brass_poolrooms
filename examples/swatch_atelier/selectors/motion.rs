@@ -52,8 +52,6 @@ const _: () = assert!(2.0 * SURGE / (HITCH * HITCH) < NOTCH);
 pub struct Stop {
     /// Linear rate of the return spring.
     pub rate: f32,
-    /// Cubic hardening, the signature of rubber in compression.
-    pub hardening: f32,
     /// Viscous resistance to closing.
     pub loss: f32,
     /// Plunger travel before the stop goes solid.
@@ -66,26 +64,16 @@ impl Stop {
     /// A coil-sprung plunger: lively, nearly lossless.
     pub const BUFFER: Self = Self {
         rate: 10_100.0,
-        hardening: 0.0,
         loss: 44.0,
         stroke: 5.0,
         recovery: 90.0,
     };
-    /// A rubber block: soft to the touch, hardening fast, half the energy lost.
-    pub const BUMPER: Self = Self {
-        rate: 4_800.0,
-        hardening: 900.0,
-        loss: 76.0,
-        stroke: 3.5,
-        recovery: 40.0,
-    };
-    /// A water dashpot: almost all loss, and a slow return.
-    pub const DASHPOT: Self = Self {
-        rate: 355.0,
-        hardening: 0.0,
-        loss: 260.0,
-        stroke: 6.0,
-        recovery: 5.0,
+    /// Metal docking in metal: it gives a hair, and is solid.
+    pub const DOCK: Self = Self {
+        rate: 10_100.0,
+        loss: 120.0,
+        stroke: 0.3,
+        recovery: 90.0,
     };
 }
 
@@ -117,17 +105,6 @@ impl Track<'_> {
             .map_or(0.0, |station| place - station)
     }
 
-    /// How deeply the detent ball is seated at `place`: 1 on a notch floor,
-    /// 0 riding the land between notches.
-    pub fn seat(&self, place: f32) -> f32 {
-        let stray = self.stray(place);
-        if stray.abs() < NOTCH {
-            0.5 + 0.5 * (PI * stray / NOTCH).cos()
-        } else {
-            0.0
-        }
-    }
-
     /// Centring force of the sprung ball on the notch's cosine flanks.
     fn detent(&self, place: f32) -> f32 {
         let stray = self.stray(place);
@@ -146,8 +123,6 @@ pub struct Motion {
     pub travel: f32,
     /// Closing pace at which each stop was first met.
     pub struck: [f32; 2],
-    /// Plunger travel driven into each stop.
-    pub vented: [f32; 2],
     /// Whether anything is still moving.
     pub live: bool,
 }
@@ -217,11 +192,8 @@ impl Carriage {
                     if self.stops[side] == 0.0 {
                         motion.struck[side] = motion.struck[side].max(closing);
                     }
-                    motion.vented[side] += (depth - self.stops[side]).max(0.0);
                     self.stops[side] = depth;
-                    let push = track.stop.rate * depth
-                        + track.stop.hardening * depth.powi(3)
-                        + track.stop.loss * closing;
+                    let push = track.stop.rate * depth + track.stop.loss * closing;
                     force -= outward * push.max(0.0);
                 } else {
                     self.stops[side] = free;

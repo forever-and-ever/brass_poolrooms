@@ -13,16 +13,16 @@ use brass_poolrooms::{
     water::{Poke, Surface, Wetness},
 };
 
-pub use self::spin::{Arrest, Bed, Drive, Engraving, Spin};
+pub use self::spin::{Bed, Engraving, Spin};
 use self::{
     assembly::{Inscription, Works},
     optics::{AIR, Crystal, SAPPHIRE, WATER},
-    spin::{AREA_PER_IMPULSE, Gauge, IMPULSE_CEILING, REACH, SEAT, WAY},
+    spin::{AREA_PER_IMPULSE, Gauge, IMPULSE_CEILING, SEAT},
     works::Bench,
 };
 use super::{
     HAMMER, HAMMER_PACE, Landmark,
-    motion::{Carriage, Motion, PACE, Track},
+    motion::{Carriage, Motion, PACE, Stop, Track},
 };
 use crate::swatch_atelier::{
     forge::{frame_dt, refusal_ping},
@@ -31,8 +31,6 @@ use crate::swatch_atelier::{
 
 /// Travel, in screen points, gathered before one wake is sent to the water.
 const WAKE_QUANTUM: f32 = 1.5;
-/// Water impulse per screen point of dashpot piston travel.
-const JET: f32 = 0.3;
 
 /// A runner's whole moving state.
 #[derive(Default)]
@@ -55,7 +53,6 @@ impl Runner {
         id: impl egui::AsIdSalt,
         spin: &Spin,
         value: &mut usize,
-        fitted: bool,
         locked: bool,
     ) -> Vec<Landmark> {
         let scale = spin.scale;
@@ -85,25 +82,24 @@ impl Runner {
             },
         );
 
-        // The mechanism allocates its whole painted envelope: the bedplate,
-        // and round it the room a Lockout Grille's feet stand in, which the
-        // cast shadow falls inside.
-        let [along, across] = [gauge.plate_along(), gauge.plate_across()]
-            .map(|[low, high]| [low - MOUNT, high + MOUNT]);
+        // The mechanism allocates its whole painted envelope: the cased
+        // hole, and round it the room a Lockout Grille's feet stand in.
+        let [long, wide] = gauge.casing().hole().map(|half| half + MOUNT);
+        let middle = f32::midpoint(gauge.ends[0], gauge.ends[1]);
         let (size, origin) = if spin.ladder {
             (
-                egui::vec2(across[1] - across[0], along[1] - along[0]),
-                egui::vec2(across[1], -along[0]),
+                egui::vec2(2.0 * wide, 2.0 * long),
+                egui::vec2(wide, long - middle),
             )
         } else {
             (
-                egui::vec2(along[1] - along[0], across[1] - across[0]),
-                egui::vec2(-along[0], -across[0]),
+                egui::vec2(2.0 * long, 2.0 * wide),
+                egui::vec2(long - middle, wide),
             )
         };
         let (envelope, _) = ui.allocate_exact_size(size * scale, Sense::hover());
         let bench = Bench::new(envelope.min + origin * scale, scale, spin.ladder);
-        let hold = gauge.bed + WAY + 1.0;
+        let hold = gauge.outline()[1];
         let reach = bench.rect([gauge.ends[0], -hold], [gauge.ends[1], hold]);
         let response = ui.interact(reach, ui.make_persistent_id(id), Sense::click_and_drag());
 
@@ -111,7 +107,7 @@ impl Runner {
         let track = Track {
             stations: &gauge.stations,
             reach: gauge.reach(),
-            stop: spin.arrest.law(),
+            stop: Stop::DOCK,
             wet,
         };
         *value = (*value).min(gauge.stations.len().saturating_sub(1));
@@ -152,7 +148,6 @@ impl Runner {
             gauge: &gauge,
             bench: &bench,
             carriage,
-            seat: track.seat(carriage.place),
             lens: Crystal {
                 index: SAPPHIRE / if wet { WATER } else { AIR },
                 seat: SEAT,
@@ -160,7 +155,7 @@ impl Runner {
             gripped: response.hovered() || response.dragged(),
         };
         if ui.is_rect_visible(envelope) {
-            works.paint(ui.painter(), &inscriptions, fitted, locked);
+            works.paint(ui.painter(), &inscriptions, locked);
         }
         works.landmarks()
     }
@@ -267,20 +262,16 @@ impl Runner {
             );
             self.swept = 0.0;
         }
+        // A tongue driven home in its dock hammers the water the runner was
+        // pushing.
         for (side, outward) in [(0_usize, -1.0_f32), (1, 1.0)] {
-            let stop = bench.rect(
-                [gauge.ends[side] - outward * REACH, -4.0],
-                [gauge.ends[side], 4.0],
-            );
-            // A struck stop hammers the water the carriage was pushing.
             if motion.struck[side] > HAMMER_PACE {
-                water.poke(stop, Poke::ring(HAMMER * motion.struck[side] / PACE));
-            }
-            // A dashpot's piston can only close by venting its barrel.
-            if spin.arrest == Arrest::Dashpot && motion.vented[side] > 0.02 {
                 water.poke(
-                    stop,
-                    sweep((JET * motion.vented[side] * scale).min(1.0), outward),
+                    bench.rect(
+                        [gauge.ends[side] - outward * 4.0, -4.0],
+                        [gauge.ends[side], 4.0],
+                    ),
+                    Poke::ring(HAMMER * motion.struck[side] / PACE),
                 );
             }
         }

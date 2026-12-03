@@ -1,39 +1,47 @@
 //! What a runner is: the spin that specifies it, the anatomy every spin
 //! shares, and the gauge its engravings impose on the hardware. Lengths are
-//! design points; heights are above the engraved bed.
+//! design points; heights are above the engraved bed, which lies level with
+//! the panel.
 
 use std::f32::consts::PI;
 
-use super::{super::motion::Stop, works::Bar};
+use super::works::Bar;
+use crate::swatch_atelier::forge::Liner;
 
 /// Footprint of one frame bar. Adjacent stations share it, so the bars land
 /// in the gutters between engravings.
 pub const BAR: f32 = 5.0;
-/// Width and height of each way.
-pub const WAY: f32 = 4.0;
-pub const WAY_TOP: f32 = 3.0;
-/// Room beyond the fore way for the detent plunger, and the comb it rides.
-pub const DETENT_ZONE: f32 = 7.0;
-pub const COMB: f32 = 2.6;
-pub const BALL: f32 = 1.9;
-/// Height of the drive trench's floor.
-pub const PIT: f32 = -3.2;
-/// Width of the cover's open slot, through which the hitch reaches the drive.
-pub const SLOT: f32 = 2.8;
-/// Underside and margin of the bedplate.
-pub const SOLE_PLATE: f32 = -3.6;
-pub const MARGIN: f32 = 3.5;
-/// Daylight between a resting end runner and its stop, the stop's projection
-/// from its stanchion, and the stanchion's length.
-pub const CLEAR: f32 = 0.75;
-pub const REACH: f32 = 10.0;
+/// Width and height of each rail, and how much of that width the frame
+/// rides. The rest stands clear outside the frame, for a grip to cross.
+pub const RAIL: f32 = 7.0;
+pub const RAIL_TOP: f32 = 3.0;
+pub const TREAD: f32 = 4.5;
+/// Width of the void beside each rail and beyond each stanchion: the room a
+/// grip comes down through.
+pub const VOID: f32 = 3.0;
+/// A grip: the gauge of its sheet, how far in from each end of the frame's
+/// long edge it starts, how far it flares on its way to the rail's edge, and
+/// the radius it is bent to there.
+pub const PLY: f32 = 0.6;
+pub const GRIP_INSET: f32 = 3.0;
+pub const GRIP_FLARE: f32 = 3.0;
+pub const GRIP_BEND: f32 = 1.6;
+/// The detent: half its width where it leaves the frame, and how far beyond
+/// the rail its point stands.
+pub const DETENT: [f32; 2] = [2.6, 2.0];
+/// Length of the tongue on each end of the frame, the depth of the dock cut
+/// for it in a stanchion, the dock's half-width at its root and at its mouth,
+/// and the daylight between a resting end runner's tongue and its dock's
+/// root.
+pub const TONGUE: f32 = 1.4;
+pub const DOCK: f32 = 1.0;
+pub const DOCK_HALF: [f32; 2] = [2.4, 3.6];
+pub const CLEAR: f32 = 0.4;
+/// Length and height of a stanchion.
 pub const POST: f32 = 6.0;
-/// Height of a stanchion.
 pub const POST_TOP: f32 = 5.4;
-/// Axis height of every stop.
-pub const STOP_AXIS: f32 = 6.0;
 /// Frame underside and crown; crystal underside and table.
-pub const SOLE: f32 = 4.2;
+pub const SOLE: f32 = 3.2;
 pub const CROWN: f32 = 9.2;
 pub const SEAT: f32 = 4.6;
 pub const TABLE: f32 = 8.3;
@@ -42,21 +50,14 @@ pub const TABLE: f32 = 8.3;
 pub const RIM: [(f32, f32); 2] = [(2.5, PI * 0.1), (2.5, PI * 0.25)];
 /// Extra gutter isolating the siding from the engraved stations.
 pub const SIDING_GAP: f32 = 8.0;
-/// Pitch and height of a rack's teeth, which stand up from its way toward
-/// the eye, and the tooth count, pitch radius and face width of the pinions
-/// that ride them on edge.
-pub const RACK_PITCH: f32 = 2.0;
-pub const TOOTH: f32 = 0.8;
-pub const PINION_TEETH: usize = 7;
-pub const PINION: f32 = PINION_TEETH as f32 * RACK_PITCH / (2.0 * PI);
-pub const PINION_FACE: f32 = 2.4;
-/// Radius of the cord sheaves, and of the cord.
-pub const SHEAVE: f32 = 5.4;
-pub const CORD: f32 = 0.6;
 /// Swept plan area that makes one canonical water impulse, and its ceiling;
 /// the shipped rail's own law.
 pub const AREA_PER_IMPULSE: f32 = 2_000.0;
 pub const IMPULSE_CEILING: f32 = 1.6;
+
+// A docked tongue reaches into its dock, and the frame stops short of the
+// stanchion's face.
+const _: () = assert!(TONGUE > DOCK && CLEAR < DOCK);
 
 /// What the engraved bed is made of.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -65,46 +66,8 @@ pub enum Bed {
     Abyss,
     /// A bone scale under soot ink: the slide rule proper.
     Bone,
-    /// A black stencil over a lamp the carriage hauls beneath it.
+    /// A black stencil over a lamp the runner carries beneath it.
     Lamplit,
-}
-
-/// What hauls the carriage.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Drive {
-    /// Four pinions at the frame's corners, riding racks cut in the tops of
-    /// the ways.
-    Rack,
-    /// A tuning cord looped over a capstan and an idler.
-    Cord,
-}
-
-impl Drive {
-    /// Width of the trench this drive runs in, if it needs one.
-    pub const fn trench(self) -> Option<f32> {
-        match self {
-            Self::Rack => None,
-            Self::Cord => Some(16.0),
-        }
-    }
-}
-
-/// What arrests the carriage at each end of the rail.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Arrest {
-    Sprung,
-    Rubber,
-    Dashpot,
-}
-
-impl Arrest {
-    pub const fn law(self) -> Stop {
-        match self {
-            Self::Sprung => Stop::BUFFER,
-            Self::Rubber => Stop::BUMPER,
-            Self::Dashpot => Stop::DASHPOT,
-        }
-    }
 }
 
 /// One engraved option: its line and an optional gloss beneath it.
@@ -133,8 +96,6 @@ pub struct Spin {
     /// Station zero is a hatched siding: the runner parked on no option.
     pub siding: bool,
     pub bed: Bed,
-    pub drive: Drive,
-    pub arrest: Arrest,
     pub scale: f32,
 }
 
@@ -146,7 +107,6 @@ pub struct Gauge {
     pub stations: Vec<f32>,
     /// Bed ends along the rail: the inner faces of the stanchions.
     pub ends: [f32; 2],
-    drive: Drive,
 }
 
 impl Gauge {
@@ -168,11 +128,11 @@ impl Gauge {
         let stations = (0..=last)
             .map(|index| place(index) - centre)
             .collect::<Vec<_>>();
-        let overhang = 0.5 * pitch + 0.5 * BAR + CLEAR + REACH;
+        // An end runner rests with its tongue a hair short of its dock's root.
+        let overhang = 0.5 * pitch + 0.5 * BAR + TONGUE + CLEAR - DOCK;
         Self {
             pitch,
             bed: block[1] * 0.5 + pad[1],
-            drive: spin.drive,
             ends: [
                 place(0) - centre - overhang,
                 place(last) - centre + overhang,
@@ -187,7 +147,7 @@ impl Gauge {
     }
 
     pub fn outline(&self) -> [f32; 2] {
-        [0.5 * self.pitch + 0.5 * BAR, self.bed + WAY + 1.0]
+        [0.5 * self.pitch + 0.5 * BAR, self.bed + 0.5 + TREAD]
     }
 
     /// Carriage places at which the frame first touches each stop.
@@ -198,54 +158,27 @@ impl Gauge {
         ]
     }
 
-    /// The comb's outer edge, fore of everything.
-    pub fn fore(&self) -> f32 {
-        -(self.bed + WAY + 0.5 + DETENT_ZONE)
+    /// How far each rail's outer edge stands from the middle of the bed.
+    pub fn flank(&self) -> f32 {
+        self.bed + 0.5 + RAIL
     }
 
-    /// The drive trench's near and far walls, aft of the ways.
-    pub fn trench(&self) -> Option<[f32; 2]> {
-        let near = self.bed + WAY + 2.5;
-        self.drive.trench().map(|width| [near, near + width])
+    /// The casing of the hole the rails and stanchions stand in, about the
+    /// middle of the bed, with void all round them.
+    pub fn casing(&self) -> Liner {
+        Liner::around([
+            (self.ends[1] - self.ends[0]) * 0.5 + POST + VOID,
+            self.flank() + VOID,
+        ])
     }
 
-    /// Where a pinion's axle stands from the frame's centre: clear of the end
-    /// bar along the rail, over the middle of its rack across it, and as
-    /// high above the bed as mesh with the rack holds it.
-    pub fn axle(&self) -> [f32; 3] {
-        [
-            self.outline()[0] + 0.3 + PINION + TOOTH * 0.5,
-            self.bed + 0.5 + WAY * 0.5,
-            WAY_TOP - TOOTH * 0.5 + PINION,
-        ]
-    }
-
-    pub fn trench_along(&self) -> [f32; 2] {
-        [self.ends[0] - POST + 1.0, self.ends[1] + POST - 1.0]
-    }
-
-    pub fn plate_along(&self) -> [f32; 2] {
-        [self.ends[0] - POST - MARGIN, self.ends[1] + POST + MARGIN]
-    }
-
-    pub fn plate_across(&self) -> [f32; 2] {
-        let aft = self.trench().map_or(self.outline()[1], |[_, far]| far);
-        [self.fore() - MARGIN, aft + MARGIN]
-    }
-
-    pub fn way(&self, side: f32) -> Bar {
+    pub fn rail(&self, side: f32) -> Bar {
         let near = side * (self.bed + 0.5);
-        let far = side * (self.bed + 0.5 + WAY);
+        let far = side * self.flank();
         Bar {
             along: [self.ends[0] - POST, self.ends[1] + POST],
             across: [near.min(far), near.max(far)],
-            rise: [
-                0.0,
-                match self.drive {
-                    Drive::Rack => WAY_TOP - TOOTH,
-                    Drive::Cord => WAY_TOP,
-                },
-            ],
+            rise: [0.0, RAIL_TOP],
             bevel: 0.8,
         }
     }

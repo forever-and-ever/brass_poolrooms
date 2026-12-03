@@ -1,5 +1,5 @@
-//! Assembly of one runner frame by frame: the bedplate and its drive, the
-//! engraved bed, the fixtures standing on it, and the runner over them all.
+//! Assembly of one runner frame by frame: the cased hole, the engraved bed,
+//! the rails and stanchions standing in the hole, and the runner over them.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
@@ -11,19 +11,13 @@ use brass_poolrooms::{
 };
 
 use super::{
-    super::{
-        Landmark,
-        motion::{Carriage, NOTCH},
-    },
+    super::{Landmark, motion::Carriage},
     optics::Crystal,
     spin::*,
-    works::{
-        Bar, Bench, Facet, Sides, coil, crystal, extrusion, frame, mirrored, pinion, pitched,
-        prism, shifted, slab,
-    },
+    works::{Bench, Facet, crystal, frame, pitched},
 };
 use crate::swatch_atelier::{
-    forge::{cylinder_segment, cylinder_z, sphere_dome},
+    forge::{plate, sphere_dome},
     lockout::{self, Edge, Grille, Wrought},
     materials::{Material, finish, ink},
 };
@@ -61,8 +55,6 @@ pub struct Works<'a> {
     pub gauge: &'a Gauge,
     pub bench: &'a Bench,
     pub carriage: Carriage,
-    /// How deeply the detent ball is seated.
-    pub seat: f32,
     pub lens: Crystal,
     pub gripped: bool,
 }
@@ -72,18 +64,15 @@ impl Works<'_> {
     pub fn landmarks(&self) -> Vec<Landmark> {
         let gauge = self.gauge;
         let place = self.carriage.place;
-        let drive = self.carriage.drive;
         let outline = gauge.outline();
-        let lip = gauge.fore() + COMB;
-        let first = gauge.stations.first().copied().unwrap_or(0.0);
+        let flank = gauge.flank();
         let mark = |name, along: f32, across: f32| Landmark {
             name,
             at: self.bench.spot([along, across]),
             fore: across < 0.0,
         };
-        let mut marks = vec![
-            mark("NOTCHED COMB", first - NOTCH - 3.0, lip - 1.2),
-            mark("DETENT BALL", place, lip + BALL * (1.0 - self.seat)),
+        vec![
+            mark("DETENT", place, -(flank + 0.6)),
             mark("BEZEL", place + outline[0] - 8.0, 1.5 - outline[1]),
             mark(
                 "SAPPHIRE CRYSTAL",
@@ -91,70 +80,25 @@ impl Works<'_> {
                 -gauge.bed + 3.0,
             ),
             mark(
-                match self.spin.drive {
-                    Drive::Rack => "RACK",
-                    Drive::Cord => "WAY",
-                },
+                "RAIL",
                 f32::midpoint(place + outline[0], gauge.ends[1]),
-                -(gauge.bed + 0.5 + WAY * 0.5),
+                -(gauge.bed + 0.5 + RAIL * 0.5),
             ),
             mark("STANCHION", gauge.ends[1] + POST * 0.5, -gauge.bed * 0.5),
+            mark("DOCK", gauge.ends[0] - DOCK * 0.5, 1.0),
             mark(
-                match self.spin.arrest {
-                    Arrest::Sprung => "SPRUNG BUFFER",
-                    Arrest::Rubber => "RUBBER BUMPER",
-                    Arrest::Dashpot => "WATER DASHPOT",
-                },
-                gauge.ends[0] + 4.5,
-                1.0,
+                "GRIP",
+                place - outline[0] * 0.4,
+                f32::midpoint(outline[1], flank),
             ),
-        ];
-        let [reach, lane, _] = gauge.axle();
-        match (self.spin.drive, gauge.trench()) {
-            (Drive::Cord, Some([near, far])) => marks.extend([
-                mark(
-                    "SHOE",
-                    place + outline[0] + 1.2,
-                    gauge.bed + 0.5 + WAY * 0.5,
-                ),
-                mark(
-                    "HITCH SPRING",
-                    f32::midpoint(drive, place) - 5.0,
-                    near + SLOT * 0.5,
-                ),
-                mark(
-                    "CAPSTAN",
-                    gauge.trench_along()[0] + SHEAVE + 2.0,
-                    f32::midpoint(near, far),
-                ),
-                mark(
-                    "TUNING CORD",
-                    gauge.ends[1] - 20.0,
-                    f32::midpoint(near, far) + SHEAVE,
-                ),
-            ]),
-            _ => marks.push(mark("PINION", place + reach, lane)),
-        }
-        marks
+            mark("LINER", gauge.ends[1] - 14.0, flank + VOID + 0.3),
+        ]
     }
 
-    pub fn paint(
-        &self,
-        painter: &Painter,
-        inscriptions: &[Inscription],
-        fitted: bool,
-        locked: bool,
-    ) {
+    pub fn paint(&self, painter: &Painter, inscriptions: &[Inscription], locked: bool) {
         let gauge = self.gauge;
         let mut low = self.bench.fresh();
-        self.bedplate(&mut low);
-        if let Some(trench) = gauge.trench() {
-            self.cord_drive(&mut low, trench);
-            self.hitch(&mut low, trench);
-            if fitted {
-                self.cover(&mut low, trench);
-            }
-        }
+        self.casing(&mut low);
         let _ = painter.add(low.shape(painter.pixels_per_point()));
 
         // Everything on the engraved bed lies in the assembly plane, so the
@@ -194,299 +138,54 @@ impl Works<'_> {
         let _ = painter.add(top.shape(painter.pixels_per_point()));
     }
 
-    /// The bedplate, pierced by the drive trench if the drive runs in one.
-    fn bedplate(&self, low: &mut Bench) {
+    /// The hole through the panel and the liner that cases it. Nothing lies
+    /// under the rails and stanchions that stand in it: the bed is a strip
+    /// between the rails, and round them is void.
+    fn casing(&self, low: &mut Bench) {
         let gauge = self.gauge;
-        let along = gauge.plate_along();
-        let across = gauge.plate_across();
-        let plate = finish::CAST;
-        let rise = [SOLE_PLATE, 0.0];
-        let Some(trench) = gauge.trench() else {
-            let whole = Bar {
-                along,
-                across,
-                rise,
-                bevel: 0.8,
-            };
-            low.shadow_bar(&whole, SOLE_PLATE, 170);
-            low.forge_bar(&whole, plate);
-            return;
-        };
-        let pit = gauge.trench_along();
-        let fore = Bar {
-            along,
-            across: [across[0], trench[0]],
-            rise,
-            bevel: 0.8,
-        };
-        let aft = Bar {
-            along,
-            across: [trench[1], across[1]],
-            rise,
-            bevel: 0.8,
-        };
-        low.shadow_bar(&aft, SOLE_PLATE, 170);
-        low.forge_bar(
-            &Bar {
-                along: pit,
-                across: trench,
-                rise: [PIT - 0.4, PIT],
-                bevel: 0.0,
-            },
-            finish::ABYSS,
-        );
-        low.forge_bar(&fore, plate);
-        low.forge_bar(&aft, plate);
-        for (side, edge) in [(0, along[0]), (1, along[1])] {
-            let half = (pit[side] - edge).abs() * 0.5;
-            let mut ends = [0.0; 2];
-            ends[side] = 0.8;
-            low.forge(
-                f32::midpoint(edge, pit[side]),
-                &slab(
-                    half,
-                    trench,
-                    rise,
-                    Sides {
-                        flank: [0.0; 2],
-                        ends,
-                    },
-                ),
-                plate,
-            );
-        }
+        let [floor, lip] = gauge.casing().dies();
+        let middle = f32::midpoint(gauge.ends[0], gauge.ends[1]);
+        low.forge(middle, &floor, finish::ABYSS);
+        low.shadow(middle, &lip, 0.0, 150);
+        low.forge(middle, &lip, finish::SHEET);
     }
 
-    /// How far from the clamp each end of a looped strand is tied: the hitch
-    /// springs must stay clear of both wheels at every station.
-    fn tether(&self, wheels: [f32; 2]) -> f32 {
-        let stations = self.gauge.stations.as_slice();
-        let slack = stations
-            .first()
-            .zip(stations.last())
-            .map_or(0.0, |(first, last)| {
-                (first - wheels[0]).min(wheels[1] - last)
-            });
-        (slack - 3.0).clamp(8.0, 20.0)
-    }
-
-    /// A tuning cord looped over a capstan and an idler. The cord is the drive;
-    /// the two springs tying it to the clamp are the hitch.
-    fn cord_drive(&self, low: &mut Bench, [near, far]: [f32; 2]) {
-        let gauge = self.gauge;
-        let pit = gauge.trench_along();
-        let drive = self.carriage.drive;
-        let place = self.carriage.place;
-        let axis = f32::midpoint(near, far);
-        let level = PIT + 1.1;
-        let cord = finish::CORD;
-        let sheaves = [pit[0] + SHEAVE + 2.0, pit[1] - SHEAVE - 2.0];
-        let tether = self.tether(sheaves);
-        let turn = drive / SHEAVE;
-        for (side, station) in sheaves.into_iter().enumerate() {
-            low.forge(
-                station,
-                &cylinder_z(0.0, axis, PIT + 0.2, PIT + 1.6, SHEAVE, SHEAVE - 0.5, 20),
-                finish::MACHINED,
-            );
-            let mut holes = Model::default();
-            for index in 0..3 {
-                let (sine, cosine) = (turn + index as f32 * 2.0 * PI / 3.0).sin_cos();
-                holes.append(cylinder_z(
-                    SHEAVE * 0.55 * cosine,
-                    axis + SHEAVE * 0.55 * sine,
-                    PIT + 1.6,
-                    PIT + 1.62,
-                    0.9,
-                    0.9,
-                    8,
-                ));
-            }
-            low.forge(station, &holes, finish::ABYSS);
-            low.forge(
-                station,
-                &cylinder_z(0.0, axis, PIT + 1.6, PIT + 2.3, 1.5, 1.2, 10),
-                finish::DARK,
-            );
-            // The half wrap around the outside of the sheave.
-            let outward = if side == 0 { -1.0 } else { 1.0 };
-            let mut wrap = Model::default();
-            let arc = |step: f32| {
-                let (sine, cosine) = (PI * step / 8.0 - FRAC_PI_2).sin_cos();
-                Vec3::new(outward * SHEAVE * cosine, axis + SHEAVE * sine, level)
-            };
-            for step in 0..8 {
-                let step = step as f32;
-                wrap.append(cylinder_segment(arc(step), arc(step + 1.0), CORD, CORD, 5));
-            }
-            low.forge(station, &wrap, cord);
-        }
-        let upper = axis - SHEAVE;
-        let run = |low: &mut Bench, from: f32, to: f32, across: f32| {
-            let half = (to - from) * 0.5;
-            if half > 0.0 {
-                low.forge(
-                    f32::midpoint(from, to),
-                    &cylinder_segment(
-                        Vec3::new(-half, across, level),
-                        Vec3::new(half, across, level),
-                        CORD,
-                        CORD,
-                        5,
-                    ),
-                    cord,
-                );
-            }
-        };
-        run(low, sheaves[0], sheaves[1], axis + SHEAVE);
-        run(low, sheaves[0], drive - tether, upper);
-        run(low, drive + tether, sheaves[1], upper);
-        for side in [-1.0, 1.0] {
-            low.forge(
-                place,
-                &coil(
-                    Vec3::new(drive - place + side * tether, upper, level),
-                    Vec3::new(side * 2.0, upper, level),
-                    1.3,
-                    5.0,
-                    0.38,
-                ),
-                finish::SPRING,
-            );
-        }
-        low.forge(
-            place,
-            &slab(
-                2.0,
-                [upper - 1.6, upper + 1.6],
-                [PIT + 0.3, PIT + 2.2],
-                Sides::all(0.4),
-            ),
-            finish::MACHINED,
-        );
-    }
-
-    /// The arm that carries the carriage's hitch down into the trench.
-    fn hitch(&self, low: &mut Bench, [near, _]: [f32; 2]) {
-        let gauge = self.gauge;
-        let place = self.carriage.place;
-        low.forge(
-            place,
-            &slab(
-                1.7,
-                [gauge.outline()[1] - 0.6, near + SLOT - 0.2],
-                [-1.6, SOLE],
-                Sides::all(0.5),
-            ),
-            finish::MACHINED,
-        );
-        low.forge(
-            place,
-            &sphere_dome(0.0, near + SLOT * 0.5, SOLE, 1.2, 1.2, 0.9, 4, 8, true),
-            finish::POLISHED,
-        );
-    }
-
-    /// The screwed cover that leaves only the hitch's slot open.
-    fn cover(&self, low: &mut Bench, [near, far]: [f32; 2]) {
-        let gauge = self.gauge;
-        let pit = gauge.trench_along();
-        low.forge_bar(
-            &Bar {
-                along: pit,
-                across: [near + SLOT, far],
-                rise: [-0.2, 1.0],
-                bevel: 0.5,
-            },
-            finish::DARK,
-        );
-        let screws = ((pit[1] - pit[0]) / 90.0).ceil().max(1.0);
-        for index in 0..=screws as u32 {
-            let station = pit[0] + 5.0 + (pit[1] - pit[0] - 10.0) * index as f32 / screws;
-            low.forge(
-                station,
-                &sphere_dome(
-                    0.0,
-                    f32::midpoint(near + SLOT, far),
-                    1.0,
-                    1.3,
-                    1.3,
-                    0.8,
-                    4,
-                    8,
-                    true,
-                ),
-                finish::MACHINED,
-            );
-        }
-    }
-
-    /// Ways, detent comb, stanchions and stops, with the shadows they throw
-    /// on the bed.
+    /// Rails and stanchions, with the shadows they throw on the bed.
     fn fixtures(&self, high: &mut Bench, cast: &mut Bench) {
         let gauge = self.gauge;
-        let stock = finish::DARK;
         for side in [-1.0, 1.0] {
-            let way = gauge.way(side);
-            cast.shadow_bar(&way, 0.0, 120);
-            high.forge_bar(&way, stock);
-            if self.spin.drive != Drive::Rack {
-                continue;
-            }
-            // A rack is its way with teeth standing up from it: from above,
-            // a ribbing of crests and the flanks between them.
-            let middle = side * (gauge.bed + 0.5 + WAY * 0.5);
-            let foot = WAY_TOP - TOOTH;
-            let tooth = extrusion(
-                &[
-                    [-0.42 * RACK_PITCH, foot],
-                    [-0.17 * RACK_PITCH, WAY_TOP],
-                    [0.17 * RACK_PITCH, WAY_TOP],
-                    [0.42 * RACK_PITCH, foot],
-                ],
-                [middle - PINION_FACE * 0.5, middle + PINION_FACE * 0.5],
-            );
-            let span = gauge.ends.map(|end| (end / RACK_PITCH).round() as i32);
-            for index in span[0] + 1..span[1] {
-                high.forge(index as f32 * RACK_PITCH, &tooth, stock);
-            }
+            let rail = gauge.rail(side);
+            cast.shadow_bar(&rail, 0.0, 120);
+            high.forge_bar(&rail, finish::DARK);
         }
 
-        // The comb: lands whose V notches seat the ball.
-        let fore = gauge.fore();
-        let lip = fore + COMB;
-        let apex = lip - BALL;
-        let mut edges = vec![(gauge.ends[0] - POST, false)];
-        edges.extend(gauge.stations.iter().map(|station| (*station, true)));
-        edges.push((gauge.ends[1] + POST, false));
-        for pair in edges.windows(2) {
-            let [(from, from_notch), (to, to_notch)] = [pair[0], pair[1]];
-            let middle = f32::midpoint(from, to);
-            let mut land = vec![[from - middle, fore], [to - middle, fore]];
-            if to_notch {
-                land.extend([[to - middle, apex], [to - NOTCH - middle, lip]]);
-            } else {
-                land.push([to - middle, lip]);
-            }
-            if from_notch {
-                land.extend([[from + NOTCH - middle, lip], [from - middle, apex]]);
-            } else {
-                land.push([from - middle, lip]);
-            }
-            high.forge(middle, &prism(&land, [0.0, WAY_TOP]), stock);
-        }
-
-        let law = self.spin.arrest.law();
+        // A stanchion is a block across both rails. A shallow dock is cut in
+        // its inner face, wider at the mouth, for the runner's tongue.
+        let hold = gauge.flank();
+        let [root, mouth] = DOCK_HALF;
         for (side, outward) in [(0_usize, -1.0_f32), (1, 1.0)] {
             let face = gauge.ends[side];
-            let hold = gauge.bed + WAY + 1.5;
-            let stanchion = slab(POST * 0.5, [-hold, hold], [0.0, POST_TOP], Sides::all(1.1));
-            let post = face + outward * POST * 0.5;
-            cast.shadow(post, &stanchion, 0.0, 130);
-            high.forge(post, &stanchion, finish::MACHINED);
+            let stanchion = plate(
+                &[
+                    [0.0, -hold],
+                    [0.0, -mouth],
+                    [DOCK, -root],
+                    [DOCK, root],
+                    [0.0, mouth],
+                    [0.0, hold],
+                    [POST, hold],
+                    [POST, -hold],
+                ]
+                .map(|[along, across]| [outward * along, across]),
+                [outward * POST * 0.5, 0.0],
+                [0.0, POST_TOP],
+                0.9,
+            );
+            cast.shadow(face, &stanchion, 0.0, 130);
+            high.forge(face, &stanchion, finish::MACHINED);
             for screw in [-1.0, 1.0] {
                 high.forge(
-                    post,
+                    face + outward * POST * 0.5,
                     &sphere_dome(
                         0.0,
                         screw * (gauge.bed + 2.5),
@@ -500,12 +199,6 @@ impl Works<'_> {
                     ),
                     finish::DARK,
                 );
-            }
-            let depression = self.carriage.stops[side].min(law.stroke);
-            for (model, material) in stop(self.spin.arrest, depression) {
-                let model = if side == 0 { model } else { mirrored(&model) };
-                cast.shadow(face, &model, 0.0, 110);
-                high.forge(face, &model, material);
             }
         }
     }
@@ -631,80 +324,75 @@ impl Works<'_> {
         scene
     }
 
-    /// The runner itself, rocked on its shoes. Returns the crystal's rim.
+    /// The runner itself, which slides on the rails by friction alone.
+    /// Returns the crystal's rim.
     fn runner(&self, top: &mut Bench, cast: &mut Bench) -> Vec<Facet> {
         let gauge = self.gauge;
         let place = self.carriage.place;
         let rock = self.carriage.rock;
         let window = gauge.window();
         let outline = gauge.outline();
+        let flank = gauge.flank();
+        let metal = if self.gripped {
+            finish::GRIPPED
+        } else {
+            finish::MACHINED
+        };
         let mount = |bench: &mut Bench, model: &Model, material| {
-            bench.forge(place, &pitched(model, rock, WAY_TOP), material);
+            bench.forge(place, &pitched(model, rock, RAIL_TOP), material);
         };
 
-        // The detent plunger: a sprung ball in a barrel, riding the comb.
-        let lip = gauge.fore() + COMB;
-        let ball = lip + BALL * (1.0 - self.seat);
-        mount(
-            top,
-            &sphere_dome(0.0, ball, 2.0, BALL, BALL, BALL, 5, 10, true),
-            finish::POLISHED,
-        );
-        mount(
-            top,
-            &slab(
-                2.6,
-                [lip + BALL - 0.3, -outline[1] + 0.6],
-                [0.8, SOLE + 1.4],
-                Sides::all(0.7),
-            ),
-            finish::DARK,
-        );
-
-        let ways = gauge.bed + 0.5 + WAY * 0.5;
-        let [reach, lane, height] = gauge.axle();
-        for (end, side) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-            if self.spin.drive == Drive::Cord {
-                mount(
-                    top,
-                    &shifted(
-                        &slab(1.6, [-2.4, 2.4], [WAY_TOP, 6.0], Sides::all(0.6)),
-                        end * (outline[0] + 1.2),
-                        side * ways,
-                    ),
-                    finish::DARK,
-                );
-                continue;
-            }
-            // A fork reaches out from the frame to carry the axle, and the
-            // pinion rides its rack between the cheeks. The tooth in mesh
-            // stands still, a rack tooth standing at every whole pitch along
-            // the rail; seen from above, the teeth march across the rim.
-            let stretch = reach - outline[0] + 1.3;
-            for cheek in [-1.0, 1.0] {
-                mount(
-                    top,
-                    &shifted(
-                        &slab(
-                            stretch * 0.5,
-                            [-0.3, 0.3],
-                            [height - 0.7, height + 0.7],
-                            Sides::all(0.2),
-                        ),
-                        end * (outline[0] - 0.4 + stretch * 0.5),
-                        side * lane + cheek * (PINION_FACE * 0.5 + 0.5),
-                    ),
-                    finish::DARK,
-                );
-            }
-            let turn = (place + end * reach) / PINION + PI - PI / PINION_TEETH as f32;
-            let wheel = shifted(
-                &pinion(PINION_TEETH, PINION, TOOTH, PINION_FACE, height, turn),
-                end * reach,
-                side * lane,
+        // What leaves the frame is fixed beneath its edge, so the frame is
+        // forged last and hides each root.
+        for side in [-1.0, 1.0] {
+            mount(
+                top,
+                &grip(outline[0] - GRIP_INSET, [outline[1] - 0.3, flank], side),
+                finish::STRAP,
             );
-            cast.shadow(place, &pitched(&wheel, rock, WAY_TOP), 0.0, 105);
-            mount(top, &wheel, finish::MACHINED);
+        }
+        // The detent: a triangular tooth off the middle of the fore edge,
+        // its point out over the void. It is darkened stock, to stand out
+        // from the bare grip it crosses.
+        let root = outline[1] - 0.5;
+        let lift = RAIL_TOP + PLY + 0.3;
+        mount(
+            top,
+            &plate(
+                &[
+                    [-DETENT[0], -root],
+                    [0.0, -(flank + DETENT[1])],
+                    [DETENT[0], -root],
+                ],
+                [0.0, -(outline[1] + 1.2)],
+                [lift, lift + 1.5],
+                0.5,
+            ),
+            if self.gripped {
+                finish::DARK_GRIPPED
+            } else {
+                finish::DARK
+            },
+        );
+        // A tongue off each end, a little narrower than the dock it enters.
+        let [narrow, broad] = DOCK_HALF.map(|half| half - 0.4);
+        for end in [-1.0, 1.0] {
+            mount(
+                top,
+                &plate(
+                    &[
+                        [outline[0] - 0.5, -broad],
+                        [outline[0] + TONGUE, -narrow],
+                        [outline[0] + TONGUE, narrow],
+                        [outline[0] - 0.5, broad],
+                    ]
+                    .map(|[along, across]| [end * along, across]),
+                    [end * (outline[0] + TONGUE * 0.4), 0.0],
+                    [SOLE, SOLE + 2.0],
+                    0.35,
+                ),
+                metal,
+            );
         }
 
         let (pane, facets) = crystal(window, TABLE, &RIM);
@@ -717,16 +405,8 @@ impl Works<'_> {
             },
         );
         let bezel = frame(outline, window, [SOLE, CROWN], 1.3);
-        cast.shadow(place, &pitched(&bezel, rock, WAY_TOP), 0.0, 105);
-        mount(
-            top,
-            &bezel,
-            if self.gripped {
-                finish::GRIPPED
-            } else {
-                finish::MACHINED
-            },
-        );
+        cast.shadow(place, &pitched(&bezel, rock, RAIL_TOP), 0.0, 105);
+        mount(top, &bezel, metal);
         for (end, side) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             mount(
                 top,
@@ -749,31 +429,23 @@ impl Works<'_> {
 
     /// The Lockout Grille: the plunger's mesh, pillowed over the whole rail
     /// from one stanchion to the other. Its wires come down outside the
-    /// bedplate, on the panel the bedplate stands on.
+    /// casing, on the panel.
     fn grille(&self, top: &mut Bench, cast: &mut Bench) {
         let gauge = self.gauge;
         let [low, high] = gauge.ends;
         let travel = (high - low) * 0.5;
-        let hold = gauge.bed + WAY + 1.5;
         let frame = gauge.outline()[1];
-        let [fore, aft] = gauge.plate_across();
-        let centre = f32::midpoint(fore, aft);
-        let plate = [travel + POST + MARGIN, (aft - fore) * 0.5];
-        let Wrought { mesh, screws } = Grille::over(Edge::about(plate), |x, y| {
-            let y = y + centre;
-            let height = if x.abs() <= travel && y.abs() <= frame {
+        let reach = gauge.flank() + DETENT[1];
+        let Wrought { mesh, screws } = Grille::over(Edge::about(gauge.casing().hole()), |x, y| {
+            if x.abs() <= travel && y.abs() <= frame {
                 CROWN
-            } else if x.abs() <= travel + POST && y.abs() <= hold {
+            } else if x.abs() <= travel + POST && y.abs() <= reach {
                 POST_TOP
             } else {
                 0.0
-            };
-            height - SOLE_PLATE
+            }
         })
-        .wrought(SOLE_PLATE);
-        let [mesh, screws] = [mesh, screws].map(|model| {
-            model.transformed(|point| point + Vec3::new(0.0, centre, 0.0), |normal| normal)
-        });
+        .wrought(0.0);
         let middle = f32::midpoint(low, high);
         cast.shadow(middle, &mesh, 0.0, lockout::SHADE);
         top.forge(middle, &mesh, finish::MACHINED);
@@ -781,82 +453,50 @@ impl Works<'_> {
     }
 }
 
-/// One stop at the low end of the rail, its plunger depressed by
-/// `depression`, as dies standing at the stanchion's inner face.
-fn stop(arrest: Arrest, depression: f32) -> Vec<(Model, Material)> {
-    let on_axis = |along: f32| Vec3::new(along, 0.0, STOP_AXIS);
-    let face = REACH - depression;
-    match arrest {
-        Arrest::Sprung => vec![
-            (
-                cylinder_segment(on_axis(1.0 - POST), on_axis(2.2), 2.4, 2.4, 10),
-                finish::DARK,
-            ),
-            (
-                cylinder_segment(on_axis(2.2), on_axis(3.0), 2.9, 2.9, 10),
-                finish::CAST,
-            ),
-            (
-                cylinder_segment(on_axis(3.0), on_axis(face - 1.4), 0.8, 0.8, 6),
-                finish::POLISHED,
-            ),
-            (
-                coil(on_axis(3.0), on_axis(face - 1.4), 2.0, 4.0, 0.42),
-                finish::SPRING,
-            ),
-            (
-                cylinder_segment(on_axis(face - 1.4), on_axis(face), 3.1, 3.1, 12),
-                finish::MACHINED,
-            ),
-        ],
-        Arrest::Rubber => {
-            // Rubber keeps its volume: what the block loses in length it
-            // gains in girth.
-            let free = REACH - 1.4;
-            let length = free - depression;
-            let girth = 4.2 * (free / length).sqrt();
-            vec![
-                (
-                    shifted(
-                        &slab(0.7, [-5.0, 5.0], [1.0, 9.0], Sides::all(0.5)),
-                        0.7,
-                        0.0,
-                    ),
-                    finish::DARK,
-                ),
-                (
-                    shifted(
-                        &slab(length * 0.5, [-girth, girth], [1.6, 8.6], Sides::all(1.3)),
-                        1.4 + length * 0.5,
-                        0.0,
-                    ),
-                    finish::RUBBER,
-                ),
-            ]
-        }
-        Arrest::Dashpot => vec![
-            (
-                cylinder_segment(on_axis(1.0 - POST), on_axis(4.6), 3.0, 3.0, 12),
-                finish::DARK,
-            ),
-            (
-                cylinder_z(1.6, 0.0, STOP_AXIS + 3.0, STOP_AXIS + 3.02, 0.8, 0.8, 8),
-                finish::ABYSS,
-            ),
-            (
-                cylinder_segment(on_axis(4.6), on_axis(5.4), 2.2, 2.2, 10),
-                finish::CAST,
-            ),
-            (
-                cylinder_segment(on_axis(5.4), on_axis(face - 1.0), 1.1, 1.1, 8),
-                finish::POLISHED,
-            ),
-            (
-                cylinder_segment(on_axis(face - 1.0), on_axis(face), 2.4, 2.0, 10),
-                finish::MACHINED,
-            ),
-        ],
+/// One grip: a trapezoid of sheet fixed along the frame's long edge at
+/// `near`, `half` long there and flaring as it crosses the rail to the
+/// rail's edge at `far`, where it is bent down round the rail into the void.
+/// What it does beneath the rail is not seen. `side` is the flank it stands
+/// on.
+fn grip(half: f32, [near, far]: [f32; 2], side: f32) -> Model {
+    const ARC: usize = 6;
+    let top = RAIL_TOP + PLY;
+    let wide = half + GRIP_FLARE;
+    // The bend's outer skin clears the rail's edge by the sheet's own gauge.
+    let turn = far + PLY - GRIP_BEND;
+    // A point of the sheet's skin where it leans `lean` from level.
+    let skin = |along: f32, across: f32, height: f32, lean: f32| {
+        let (sine, cosine) = lean.sin_cos();
+        Vertex::new(
+            Vec3::new(along, side * across, height),
+            Vec3::new(0.0, side * sine, cosine),
+        )
+    };
+    let mut model = Model::default();
+    model.quad([
+        skin(-half, near, top, 0.0),
+        skin(half, near, top, 0.0),
+        skin(wide, turn, top, 0.0),
+        skin(-wide, turn, top, 0.0),
+    ]);
+    for step in 0..ARC {
+        let [from, to] = [step, step + 1].map(|step| FRAC_PI_2 * step as f32 / ARC as f32);
+        let bent = |along: f32, lean: f32| {
+            skin(
+                along,
+                turn + GRIP_BEND * lean.sin(),
+                top - GRIP_BEND * (1.0 - lean.cos()),
+                lean,
+            )
+        };
+        model.quad([
+            bent(-wide, from),
+            bent(wide, from),
+            bent(wide, to),
+            bent(-wide, to),
+        ]);
     }
+    model
 }
 
 /// Caution hatching confined to `cell`: enamel bands at 45 degrees.

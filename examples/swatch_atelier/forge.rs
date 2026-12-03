@@ -542,6 +542,12 @@ impl Liner {
         }
     }
 
+    /// A casing round an opening of half-size `clear`, in which what it
+    /// holds stands free.
+    pub const fn around(clear: [f32; 2]) -> Self {
+        Self { clear, gap: ABUT }
+    }
+
     /// A lining driven into a hole cut square to its outside, round an
     /// opening of half-size `clear` that a part moves through. Its flats
     /// bear on the sides of the hole, which shows only at its corners,
@@ -576,11 +582,17 @@ impl Liner {
     /// Fit it about the batch's origin, in a hole through the surface at
     /// height 0.
     pub fn fit(self, batch: &mut ForgeBatch) {
-        let [wide, tall] = self.hole();
-        let lip = self.lip();
+        let [floor, lip] = self.dies();
         batch.shadow(&lip, 0.0, 150);
-        batch.forge(&floor_quad(wide, tall, 0.0), finish::ABYSS);
+        batch.forge(&floor, finish::ABYSS);
         batch.forge(&lip, finish::SHEET);
+    }
+
+    /// Its two dies about the origin, for a surface at height 0: the floor
+    /// of its hole, and the lip of its sheet.
+    pub fn dies(self) -> [Model; 2] {
+        let [wide, tall] = self.hole();
+        [floor_quad(wide, tall, 0.0), self.lip()]
     }
 
     /// The sheet's upper edge.

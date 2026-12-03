@@ -136,12 +136,13 @@ finishes and inks by name from one table
 
 1. **Selectors**: one-of-n selection as two mechanisms under one contract and
    one equation of motion (a sprung hitch behind a bounded drive, a ball
-   detent, water drag, and three kinds of stop): the value changes the instant
+   detent, water drag, and a stop at each end): the value changes the instant
    the hand decides, and the mechanism follows with its own inertia. A runner,
    for a choice that changes what the page shows, is a bronze-framed sapphire
-   window on a slide-rule rail: exact Snell-law bending through the crystal's
-   rim facets and swept-solid wakes, across rack and tuning-cord drives,
-   lamplit and bone beds, a vertical ladder, and a hatched "none" siding. A
+   window sliding by friction on two plain rails, held to them by a sheet grip
+   bent round each: exact Snell-law bending through the crystal's rim facets
+   and swept-solid wakes, across black, lamplit and bone beds, a vertical
+   ladder, and a hatched "none" siding. A
    dial, for an ambient setting, is a fluted, crowned knob, riveted through
    its middle, swinging a triangular nose over the bare panel: up to six stations, each a stamped
    metal plaque of any length, its nearest corner drawn out to a point on the

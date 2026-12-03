@@ -277,24 +277,12 @@ pub mod finish {
     pub const MACHINED: Material = Material::Bronze(1.0);
     /// Machined bronze under a hand.
     pub const GRIPPED: Material = Material::Bronze(1.14);
+    /// Rolled sheet left bare: grips.
+    pub const STRAP: Material = Material::Bronze(0.86);
     /// Rolled sheet, blacked: liners, darker than whatever they line.
     pub const SHEET: Material = Material::Darkened(0.6);
-    /// Mirror polish: balls and rods.
-    pub const POLISHED: Material = Material::Polished;
-    /// Spring wire.
-    pub const SPRING: Material = Material::Pewter(1.3);
     /// Bone enamel: a light bed.
     pub const BONE: Material = Material::BoneEnamel(1.0);
-    /// Waxed tuning cord.
-    pub const CORD: Material = Material::RoughEnamel {
-        albedo: [186.0, 166.0, 126.0],
-        seed: 3,
-    };
-    /// Bumper rubber.
-    pub const RUBBER: Material = Material::RoughEnamel {
-        albedo: [58.0, 52.0, 46.0],
-        seed: 7,
-    };
     /// The inside of anything open.
     pub const ABYSS: Material = Material::Abyss;
 }

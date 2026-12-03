@@ -3,13 +3,13 @@
 //! along the rail, y across it, z toward the viewer, with the engraved bed
 //! in the assembly plane.
 
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::FRAC_PI_2;
 
 use brass_foundry::{Model, Vec3, Vertex};
 use brass_poolrooms::egui::{Pos2, Rect, Shape, Vec2, vec2};
 
 use crate::swatch_atelier::{
-    forge::{Forging, Laid, cylinder_segment, forged},
+    forge::{Forging, Laid, forged},
     materials::Material,
 };
 
@@ -294,136 +294,6 @@ pub fn crystal(half: [f32; 2], table: f32, rim: &[(f32, f32)]) -> (Model, Vec<Fa
         z_inner = z_outer;
     }
     (model, facets)
-}
-
-/// A right prism over a convex outline.
-pub fn prism(outline: &[[f32; 2]], rise: [f32; 2]) -> Model {
-    let [z0, z1] = rise;
-    let count = outline.len() as f32;
-    let centre = outline.iter().fold([0.0, 0.0], |sum, point| {
-        [sum[0] + point[0] / count, sum[1] + point[1] / count]
-    });
-    let top = |[x, y]: [f32; 2]| vertex(x, y, z1, UP);
-    let mut model = Model::default();
-    for index in 1..outline.len().saturating_sub(1) {
-        model.triangle(
-            top(outline[0]),
-            top(outline[index]),
-            top(outline[index + 1]),
-        );
-    }
-    for (index, &[x0, y0]) in outline.iter().enumerate() {
-        let [x1, y1] = outline[(index + 1) % outline.len()];
-        let wall = [y1 - y0, x0 - x1];
-        let outward = wall[0] * (f32::midpoint(x0, x1) - centre[0])
-            + wall[1] * (f32::midpoint(y0, y1) - centre[1]);
-        let normal = Vec3::new(wall[0], wall[1], 0.0) * outward.signum();
-        model.quad([
-            vertex(x0, y0, z0, normal),
-            vertex(x1, y1, z0, normal),
-            vertex(x1, y1, z1, normal),
-            vertex(x0, y0, z1, normal),
-        ]);
-    }
-    model
-}
-
-/// A solid of one section all the way across the rail. `section` is its
-/// outline in the plane of travel, as places along the rail and heights above
-/// the bed, star-shaped about its own centre; `across` is the two faces it is
-/// cut off at, ascending.
-pub fn extrusion(section: &[[f32; 2]], across: [f32; 2]) -> Model {
-    let count = section.len() as f32;
-    let centre = section.iter().fold([0.0, 0.0], |sum, point| {
-        [sum[0] + point[0] / count, sum[1] + point[1] / count]
-    });
-    let mut model = Model::default();
-    for (index, &[x0, z0]) in section.iter().enumerate() {
-        let [x1, z1] = section[(index + 1) % section.len()];
-        let wall = [z1 - z0, x0 - x1];
-        let outward = wall[0] * (f32::midpoint(x0, x1) - centre[0])
-            + wall[1] * (f32::midpoint(z0, z1) - centre[1]);
-        let normal = Vec3::new(wall[0], 0.0, wall[1]) * outward.signum();
-        model.quad([
-            vertex(x0, across[0], z0, normal),
-            vertex(x1, across[0], z1, normal),
-            vertex(x1, across[1], z1, normal),
-            vertex(x0, across[1], z0, normal),
-        ]);
-        for (face, outward) in [(across[0], -1.0), (across[1], 1.0)] {
-            let normal = Vec3::new(0.0, outward, 0.0);
-            model.triangle(
-                vertex(centre[0], face, centre[1], normal),
-                vertex(x0, face, z0, normal),
-                vertex(x1, face, z1, normal),
-            );
-        }
-    }
-    model
-}
-
-/// A spur pinion standing on its rim, its axle across the rail at `height`.
-/// At no `turn` a tooth stands straight up; a positive turn carries it down
-/// the rail.
-pub fn pinion(
-    teeth: usize,
-    pitch_radius: f32,
-    tooth: f32,
-    face: f32,
-    height: f32,
-    turn: f32,
-) -> Model {
-    let pitch = TAU / teeth as f32;
-    let [root, tip] = [pitch_radius - tooth * 0.5, pitch_radius + tooth * 0.5];
-    let rim = |radius: f32, angle: f32| [radius * angle.sin(), height + radius * angle.cos()];
-    let section = (0..teeth)
-        .flat_map(|index| {
-            let angle = turn + pitch * index as f32;
-            [
-                rim(root, angle - 0.32 * pitch),
-                rim(tip, angle - 0.16 * pitch),
-                rim(tip, angle + 0.16 * pitch),
-                rim(root, angle + 0.32 * pitch),
-            ]
-        })
-        .collect::<Vec<_>>();
-    extrusion(&section, [-face * 0.5, face * 0.5])
-}
-
-/// A helical spring wound between two points of a level axis.
-pub fn coil(from: Vec3, to: Vec3, radius: f32, turns: f32, wire: f32) -> Model {
-    let axis = to - from;
-    let mut model = Model::default();
-    if axis.length() <= 1e-3 {
-        return model;
-    }
-    let side = axis.cross(UP).normalized();
-    let steps = (turns * 10.0).ceil().max(1.0);
-    let at = |step: f32| {
-        let (sine, cosine) = (TAU * turns * step / steps).sin_cos();
-        from + axis * (step / steps) + side * (radius * cosine) + UP * (radius * sine)
-    };
-    for step in 0..steps as u32 {
-        let step = step as f32;
-        model.append(cylinder_segment(at(step), at(step + 1.0), wire, wire, 5));
-    }
-    model
-}
-
-/// The die moved within its station.
-pub fn shifted(model: &Model, along: f32, across: f32) -> Model {
-    model.transformed(
-        |point| Vec3::new(point.x + along, point.y + across, point.z),
-        |normal| normal,
-    )
-}
-
-/// The die reflected to face down the rail.
-pub fn mirrored(model: &Model) -> Model {
-    model.transformed(
-        |point| Vec3::new(-point.x, point.y, point.z),
-        |normal| Vec3::new(-normal.x, normal.y, normal.z),
-    )
 }
 
 /// The die rocked about the cross-rail axis at height `pivot`; a positive

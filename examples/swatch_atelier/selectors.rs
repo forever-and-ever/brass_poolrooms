@@ -15,14 +15,14 @@ use brass_poolrooms::{
 
 use self::{
     dial::{Dial, Rose},
-    runner::{Arrest, Bed, Drive, Engraving, Runner, Spin},
+    runner::{Bed, Engraving, Runner, Spin},
 };
 use super::{
     forge::{swatch_bay, tab_heading},
     switchgear::{Fitting, yoke_toggle},
 };
 
-/// Water impulse of a stop struck at the drive's full pace, and the closing
+/// Water impulse of a stop struck at the hand's full pace, and the closing
 /// pace beneath which a touch is silent.
 const HAMMER: f32 = 0.5;
 const HAMMER_PACE: f32 = 30.0;
@@ -124,17 +124,11 @@ impl RunnerBay {
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, fitted: bool, locked: bool) {
+    fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
         bay(ui, self.title, self.law, self.spin.scale > 1.0, |ui| {
-            let landmarks = self.runner.show(
-                ui,
-                water,
-                self.title,
-                &self.spin,
-                &mut self.value,
-                fitted,
-                locked,
-            );
+            let landmarks =
+                self.runner
+                    .show(ui, water, self.title, &self.spin, &mut self.value, locked);
             let chosen = if self.spin.siding && self.value == 0 {
                 "none"
             } else {
@@ -256,7 +250,7 @@ struct Twin {
 }
 
 impl Twin {
-    fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, fitted: bool) {
+    fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         bay(
             ui,
             "10 · ONE VALUE, BOTH MECHANISMS",
@@ -270,7 +264,6 @@ impl Twin {
                         "twin-runner",
                         &self.spin,
                         &mut self.value,
-                        fitted,
                         false,
                     );
                     ui.add_space(36.0);
@@ -287,8 +280,6 @@ impl Twin {
 /// The selector proof sheet: runners down one column, dials down the other,
 /// and under both one value that the two kinds share.
 pub struct SelectorsTab {
-    /// Whether the cord runners' trench covers are screwed down.
-    fitted: bool,
     /// Whether the last bay of each column stands under its Lockout Grille.
     locked: bool,
     runners: [RunnerBay; 6],
@@ -303,17 +294,14 @@ impl Default for SelectorsTab {
             ladder: false,
             siding: false,
             bed: Bed::Abyss,
-            drive: Drive::Rack,
-            arrest: Arrest::Sprung,
             scale: 1.0,
         };
         Self {
-            fitted: false,
             locked: false,
             runners: [
                 RunnerBay::new(
                     "00 · RUNNER ANATOMY AT TWICE SIZE",
-                    "sapphire crystal in a bronze bezel · ball detent on a notched comb · four pinions riding two racks on edge · coil-sprung buffers",
+                    "sapphire crystal in a bronze bezel, sliding by friction on two plain rails · a sheet grip off each long edge, flared, and bent round its rail into the void · a triangular detent · a tongue on each end that docks in its stanchion",
                     Spin {
                         options: &PHENOTYPE,
                         scale: 2.0,
@@ -322,38 +310,34 @@ impl Default for SelectorsTab {
                     1,
                 ),
                 RunnerBay::new(
-                    "01 · RACK RUNNER",
-                    "black recess, light ink · the ways are racks toothed toward the eye, and a pinion at each corner of the frame rides them on edge · coil-sprung buffers",
+                    "01 · BLACK BED",
+                    "black recess, light ink · rails and stanchions stand in a hole cased with one strip of bent sheet, with void all round them and nothing beneath",
                     spin,
                     2,
                 ),
                 RunnerBay::new(
-                    "02 · CORD RUNNER",
-                    "lamp carriage under a stencil · tuning cord over capstan and idler, sprung at the clamp · rubber bumpers",
+                    "02 · LAMPLIT STENCIL",
+                    "a black stencil over a lamp the runner carries beneath it",
                     Spin {
                         options: &FIELDS,
                         bed: Bed::Lamplit,
-                        drive: Drive::Cord,
-                        arrest: Arrest::Rubber,
                         ..spin
                     },
                     1,
                 ),
                 RunnerBay::new(
                     "03 · SLIDE RULE",
-                    "bone scale, soot ink, two-line engraving · tuning cord · water dashpots that vent a jet and creep back",
+                    "bone scale, soot ink, two-line engraving",
                     Spin {
                         options: &SUBSTANCES,
                         bed: Bed::Bone,
-                        drive: Drive::Cord,
-                        arrest: Arrest::Dashpot,
                         ..spin
                     },
                     0,
                 ),
                 RunnerBay::new(
                     "04 · LADDER",
-                    "engravings too long to stand abreast stack down a vertical rail; type is never squeezed · rack runner",
+                    "engravings too long to stand abreast stack down a vertical rail; type is never squeezed",
                     Spin {
                         options: &HORMONES,
                         ladder: true,
@@ -368,7 +352,6 @@ impl Default for SelectorsTab {
                         options: &SEX,
                         siding: true,
                         bed: Bed::Bone,
-                        arrest: Arrest::Rubber,
                         ..spin
                     },
                     0,
@@ -423,15 +406,6 @@ impl SelectorsTab {
             "click an option, drag the mechanism, or focus it and use the arrow keys · the value changes at once and the mechanism follows with its own inertia · flip WET/DRY to change the crystal's bend and every ring-down",
         );
         let _ = ui.horizontal(|ui| {
-            let _ = ui.label(chrome::eyebrow("TRENCH COVERS"));
-            let _ = yoke_toggle(
-                ui,
-                water,
-                "selector-covers",
-                &mut self.fitted,
-                Fitting::free(["FITTED", "LIFTED"]),
-            );
-            ui.add_space(28.0);
             let _ = ui.label(chrome::eyebrow("LOCKOUT GRILLES"));
             let _ = yoke_toggle(
                 ui,
@@ -453,7 +427,7 @@ impl SelectorsTab {
             );
             let last = self.runners.len() - 1;
             for (index, bay) in self.runners.iter_mut().enumerate() {
-                bay.show(rail, water, self.fitted, self.locked && index == last);
+                bay.show(rail, water, self.locked && index == last);
                 rail.add_space(10.0);
             }
             role(
@@ -467,6 +441,6 @@ impl SelectorsTab {
                 rose.add_space(10.0);
             }
         });
-        self.twin.show(ui, water, self.fitted);
+        self.twin.show(ui, water);
     }
 }
