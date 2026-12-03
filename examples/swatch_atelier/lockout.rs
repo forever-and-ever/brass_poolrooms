@@ -11,9 +11,10 @@
 use std::f32::consts::TAU;
 
 use brass_foundry::{Model, Vec3, Vertex};
+use brass_poolrooms::egui;
 
 use super::{
-    forge::{ForgeBatch, GAUGE, plate, sphere_dome},
+    forge::{ForgeBatch, GAUGE, Liner, PROUD, plate, sphere_dome},
     materials::{Material, finish},
 };
 
@@ -126,7 +127,7 @@ fn stations(half: f32) -> Vec<f32> {
 }
 
 /// Where the ends of a grille's wires are made fast.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mount {
     /// Outside the casing, each beaten into a spade and screwed down: the
     /// standard.
@@ -134,6 +135,33 @@ pub enum Mount {
     /// To the casing, each beaten flat, turned down the outside of its sheet
     /// and riveted through it.
     Riveted,
+}
+
+impl Mount {
+    /// The mounting the Atelier has standing, which every grille over a
+    /// casing takes: the standard, until the lever at the head of a page is
+    /// thrown. It stands only while the two are being compared.
+    pub fn standing(ctx: &egui::Context) -> Self {
+        ctx.data(|data| data.get_temp(Self::order()))
+            .unwrap_or(Self::Screwed)
+    }
+
+    /// Make this the standing mounting.
+    pub fn stand(self, ctx: &egui::Context) {
+        let _ = ctx.data_mut(|data| data.insert_temp(Self::order(), self));
+    }
+
+    fn order() -> egui::Id {
+        egui::Id::new("lockout-mount")
+    }
+
+    /// The grille over `casing` that clears `relief`, mounted this way.
+    pub fn grille(self, casing: Liner, relief: impl Fn(f32, f32) -> f32) -> Wrought {
+        match self {
+            Self::Screwed => Grille::over(Edge::about(casing.hole()), relief).wrought(0.0),
+            Self::Riveted => Grille::over(Edge::upon(casing.outside()), relief).riveted(PROUD),
+        }
+    }
 }
 
 /// A Lockout Grille: the pillow its mesh is woven on, which falls from a

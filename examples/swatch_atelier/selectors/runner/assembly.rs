@@ -18,7 +18,7 @@ use super::{
 };
 use crate::swatch_atelier::{
     forge::{plate, sphere_dome},
-    lockout::{self, Edge, Grille, Wrought},
+    lockout::{self, Mount, Wrought},
     materials::{Material, finish, ink},
 };
 
@@ -115,7 +115,7 @@ impl Works<'_> {
         let mut top = self.bench.fresh();
         let facets = self.runner(&mut top, &mut cast);
         if locked {
-            self.grille(&mut top, &mut cast);
+            self.grille(Mount::standing(painter.ctx()), &mut top, &mut cast);
         }
         let mut scene = self.bed(inscriptions);
         scene.push(cast.shape(painter.pixels_per_point()));
@@ -442,7 +442,7 @@ impl Works<'_> {
     /// The Lockout Grille: the plunger's mesh, pillowed over the whole rail
     /// from one stanchion to the other. Its wires come down outside the
     /// casing, on the panel.
-    fn grille(&self, top: &mut Bench, cast: &mut Bench) {
+    fn grille(&self, mount: Mount, top: &mut Bench, cast: &mut Bench) {
         let gauge = self.gauge;
         let [low, high] = gauge.ends;
         let travel = (high - low) * 0.5;
@@ -453,7 +453,7 @@ impl Works<'_> {
             welds,
             fasteners,
             stud,
-        } = Grille::over(Edge::about(gauge.casing().hole()), |x, y| {
+        } = mount.grille(gauge.casing(), |x, y| {
             if x.abs() <= travel && y.abs() <= frame {
                 CROWN
             } else if x.abs() <= travel + POST && y.abs() <= reach {
@@ -461,8 +461,7 @@ impl Works<'_> {
             } else {
                 0.0
             }
-        })
-        .wrought(0.0);
+        });
         let middle = f32::midpoint(low, high);
         cast.shadow(middle, &mesh, 0.0, lockout::SHADE);
         top.forge(middle, &mesh, finish::MACHINED);

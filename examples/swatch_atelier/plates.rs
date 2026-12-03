@@ -15,7 +15,7 @@ use super::forge::{
     cylinder_z, floor_quad, frame_dt, paint_corner_brackets, paint_engraved_text,
     paint_inspection_tag, refusal_ping, sphere_dome,
 };
-use super::lockout::{Edge, Grille, MOUNT};
+use super::lockout::{Edge, Grille, MOUNT, Mount};
 use super::materials::{
     ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
 };
@@ -189,14 +189,13 @@ pub fn forged_plate(
     }
 
     if locked_out {
-        let grille = Grille::over(Edge::about(casing.hole()), |x, y| {
+        let grille = Mount::standing(ui.ctx()).grille(casing, |x, y| {
             if x.abs() <= hw && y.abs() <= hh {
                 crown_top
             } else {
                 0.0
             }
-        })
-        .wrought(0.0);
+        });
         grille.shade(&mut batch, crown_top);
         grille.fit(&mut batch);
     }

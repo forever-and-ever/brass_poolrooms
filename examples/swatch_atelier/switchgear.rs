@@ -11,11 +11,11 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ForgeBatch, Liner, PROUD, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
-    dish, floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
+    ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z, dish,
+    floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
     sphere_dome,
 };
-use super::lockout::{self, Edge, Grille, Mount};
+use super::lockout::{self, Mount};
 use super::materials::{
     ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
 };
@@ -120,10 +120,7 @@ fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, lockout: Option<
             0.0
         }
     };
-    let grille = lockout.map(|mount| match mount {
-        Mount::Screwed => Grille::over(Edge::about(casing.hole()), relief).wrought(0.0),
-        Mount::Riveted => Grille::over(Edge::upon(casing.outside()), relief).riveted(PROUD),
-    });
+    let grille = lockout.map(|mount| mount.grille(casing, relief));
     if let Some(grille) = &grille {
         grille.shade(batch, 0.0);
     }
@@ -287,7 +284,7 @@ pub fn yoke_toggle(
         &mut batch,
         lever,
         (tilt.pos * 0.68).clamp(-lever.sweep, lever.sweep),
-        locked.then_some(Mount::Screwed),
+        locked.then(|| Mount::standing(ui.ctx())),
     );
     batch.paint(ui.painter());
     changed
@@ -725,7 +722,7 @@ impl Switchgear {
             &mut batch,
             lever,
             (self.tri_spring.pos * 0.72).clamp(-lever.sweep, lever.sweep),
-            locked.then_some(Mount::Screwed),
+            locked.then(|| Mount::standing(ui.ctx())),
         );
         batch.paint(ui.painter());
     }

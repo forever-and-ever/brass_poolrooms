@@ -56,7 +56,7 @@ use self::{
 };
 use super::{
     forge::{ForgeBatch, Liner, beveled_slab, cylinder_z, dish, frame_dt, refusal_ping},
-    lockout::{self, Edge, Grille},
+    lockout::{self, Mount},
     materials::{finish, ink},
 };
 
@@ -423,10 +423,8 @@ impl FigureWheel {
         }
 
         let grille = locked.then(|| {
-            Grille::over(Edge::about(berth.casing.hole()), |x, y| {
-                self.hand.relief(x - berth.column, y)
-            })
-            .wrought(0.0)
+            Mount::standing(ui.ctx())
+                .grille(berth.casing, |x, y| self.hand.relief(x - berth.column, y))
         });
         let mut batch = window.batch();
         wheel::glaze(&mut batch, glass, wet);
