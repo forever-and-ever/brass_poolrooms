@@ -124,16 +124,45 @@ const fn punch(depth: u8, roll: u8, upset: u8, blacking: u8) -> Punch {
     }
 }
 
-/// A whole setting of the register: an alloy and its temper, how its face
-/// was left, the rig over it and the punch that marks it.
+/// One part's metal: an alloy and its temper.
 #[derive(Clone, Copy, PartialEq)]
-struct Look {
+struct Pour {
     alloy: Charge,
     /// Degrees the alloy's hue is turned toward green, and the percentages
     /// its chroma and its body's lightness are scaled by.
     hue: i8,
     chroma: u8,
     value: u8,
+}
+
+impl Pour {
+    const fn of(alloy: usize) -> Self {
+        Self {
+            alloy: ALLOYS[alloy].1,
+            hue: 0,
+            chroma: 100,
+            value: 100,
+        }
+    }
+
+    /// The alloy as its temper leaves it.
+    fn charge(self) -> Charge {
+        self.alloy.tempered(
+            f32::from(self.hue).to_radians(),
+            f32::from(self.chroma) / 100.0,
+            f32::from(self.value) / 100.0,
+        )
+    }
+}
+
+/// A whole setting of the register: the metal of whatever a hand moves, of
+/// the plaques that name things and of what a part is let into, how a face
+/// was left, the rig over it and the punch that marks it.
+#[derive(Clone, Copy, PartialEq)]
+struct Look {
+    actuator: Pour,
+    label: Pour,
+    casing: Pour,
     face: Finish,
     rig: Rig,
     punch: Punch,
@@ -141,11 +170,11 @@ struct Look {
 }
 
 /// Looks to start from.
-const LOOKS: [(&str, Look); 6] = [
+const LOOKS: [(&str, Look); 7] = [
     (
         "TONED BRASS",
         look(
-            2,
+            [2; 3],
             finish(Lay::Across, 50, 35, 45, 40),
             DARK_FIELD,
             STAMPED_AND_BLACKED,
@@ -155,7 +184,7 @@ const LOOKS: [(&str, Look); 6] = [
     (
         "BRIGHT BRASS",
         look(
-            1,
+            [1; 3],
             finish(Lay::Across, 40, 35, 30, 10),
             rig(100, 0, 100, 100, 0, 0),
             punch(100, 100, 0, 95),
@@ -165,7 +194,7 @@ const LOOKS: [(&str, Look); 6] = [
     (
         "KEY PLATE",
         look(
-            2,
+            [2; 3],
             finish(Lay::Across, 50, 35, 45, 45),
             DARK_FIELD,
             STAMPED_AND_BLACKED,
@@ -175,7 +204,7 @@ const LOOKS: [(&str, Look); 6] = [
     (
         "OLD BRONZE",
         look(
-            0,
+            [0; 3],
             finish(Lay::Down, 40, 35, 45, 70),
             DARK_FIELD,
             punch(100, 100, 0, 90),
@@ -185,7 +214,7 @@ const LOOKS: [(&str, Look); 6] = [
     (
         "NICKEL",
         look(
-            8,
+            [8; 3],
             finish(Lay::Tumbled, 60, 50, 30, 25),
             DARK_FIELD,
             STAMPED_AND_BLACKED,
@@ -195,21 +224,37 @@ const LOOKS: [(&str, Look); 6] = [
     (
         "RAKED BARE",
         look(
-            3,
+            [3; 3],
             finish(Lay::Across, 60, 35, 60, 55),
             rig(30, 150, 40, 0, 0, 10),
             punch(100, 120, 20, 0),
             ReliefLaw::Sunk,
         ),
     ),
+    (
+        "THREE METALS",
+        look(
+            [4, 2, 0],
+            finish(Lay::Across, 50, 35, 45, 40),
+            DARK_FIELD,
+            STAMPED_AND_BLACKED,
+            ReliefLaw::ByFinish,
+        ),
+    ),
 ];
 
-const fn look(alloy: usize, face: Finish, rig: Rig, punch: Punch, relief: ReliefLaw) -> Look {
+/// A look whose actuators, labels and casings are of those alloys.
+const fn look(
+    [actuator, label, casing]: [usize; 3],
+    face: Finish,
+    rig: Rig,
+    punch: Punch,
+    relief: ReliefLaw,
+) -> Look {
     Look {
-        alloy: ALLOYS[alloy].1,
-        hue: 0,
-        chroma: 100,
-        value: 100,
+        actuator: Pour::of(actuator),
+        label: Pour::of(label),
+        casing: Pour::of(casing),
         face,
         rig,
         punch,
@@ -356,21 +401,27 @@ impl FoundryOpticsAtelier {
                     "a look sets every dial below at once · start from the nearest and move the dials",
                 );
 
-                axis(ui, "ALLOY", |ui| choices(ui, &mut self.look.alloy, ALLOYS));
-                rails(ui, |ui| {
-                    dial(ui, "HUE", &mut self.look.hue, -16..=16, 1.0, "°");
-                    dial(ui, "CHROMA", &mut self.look.chroma, 50..=150, 5.0, "%");
-                    dial(ui, "VALUE", &mut self.look.value, 60..=140, 5.0, "%");
-                    let Charge { body, glint } = self.charge();
-                    let _poured = ui.label(chrome::muted(format!(
-                        "BODY {} · GLINT {}",
-                        hex(body),
-                        hex(glint)
-                    )));
-                });
+                for (part, pour) in [
+                    ("ACTUATOR", &mut self.look.actuator),
+                    ("LABEL", &mut self.look.label),
+                    ("CASING", &mut self.look.casing),
+                ] {
+                    axis(ui, part, |ui| choices(ui, &mut pour.alloy, ALLOYS));
+                    rails(ui, |ui| {
+                        dial(ui, "HUE", &mut pour.hue, -16..=16, 1.0, "°");
+                        dial(ui, "CHROMA", &mut pour.chroma, 50..=150, 5.0, "%");
+                        dial(ui, "VALUE", &mut pour.value, 60..=140, 5.0, "%");
+                        let Charge { body, glint } = pour.charge();
+                        let _poured = ui.label(chrome::muted(format!(
+                            "BODY {} · GLINT {}",
+                            hex(body),
+                            hex(glint)
+                        )));
+                    });
+                }
                 note(
                     ui,
-                    "an alloy is a body colour and a mirror tint · HUE turns both from red toward green · CHROMA greys or enriches them · VALUE darkens or pales the body",
+                    "each part is poured apart: ACTUATOR whatever a hand moves · LABEL the plaques that name things · CASING what a part is let into · an alloy is a body colour and a mirror tint · HUE turns both from red toward green · CHROMA greys or enriches them · VALUE darkens or pales the body"
                 );
 
                 axis(ui, "FACE", |ui| {
@@ -443,9 +494,9 @@ impl FoundryOpticsAtelier {
         heading(
             ui,
             "SHARED GEOMETRY COUPONS",
-            "Each coupon at its actual size and under a 3× loupe, in the selected alloy, face and rig.",
+            "Each coupon at its actual size and under a 3× loupe, in the actuator's alloy and the selected face and rig.",
         );
-        coupons(ui, self.candidate());
+        coupons(ui, self.candidate(), self.look.casing.charge());
         ui.add_space(18.0);
         heading(
             ui,
@@ -456,12 +507,42 @@ impl FoundryOpticsAtelier {
         ui.add_space(10.0);
         let _loupe = ui.horizontal_wrapped(|ui| {
             for size in MechanismSize::ALL {
-                let pressing = self.pressing(self.symbol, size, self.look.punch, self.look.relief);
+                let pressing = self.pressing(
+                    Blank::Plunger(size),
+                    self.symbol,
+                    self.look.punch,
+                    self.look.relief,
+                );
                 let berth = ("mark", self.symbol.name(), size);
                 let _actual = press(ui, berth, pressing, 1.0);
                 ui.add_space(6.0);
                 let _loupe = press(ui, berth, pressing, 4.0);
                 ui.add_space(22.0);
+            }
+        });
+        ui.add_space(18.0);
+        heading(
+            ui,
+            "FITTED",
+            "The three metals at once: the crown in a casing of bent sheet and, beside it, the plaque that names it. Each gauge at its actual size, then four times over.",
+        );
+        let abreast = Layout::left_to_right(Align::Center).with_main_wrap(true);
+        let room = Vec2::new(ui.available_width(), 4.0 * MechanismSize::Large.side());
+        let _fitted = ui.allocate_ui_with_layout(room, abreast, |ui| {
+            for size in MechanismSize::ALL {
+                for loupe in [1.0, 4.0] {
+                    for (part, blank) in [
+                        ("cased", Blank::Cased(size)),
+                        ("plaque", Blank::Plaque(size)),
+                    ] {
+                        let pressing =
+                            self.pressing(blank, self.symbol, self.look.punch, self.look.relief);
+                        let _part = press(ui, (part, self.symbol.name(), size), pressing, loupe);
+                        ui.add_space(4.0 * loupe);
+                    }
+                    ui.add_space(6.0);
+                }
+                ui.add_space(16.0);
             }
         });
         ui.add_space(18.0);
@@ -527,7 +608,8 @@ impl FoundryOpticsAtelier {
                     ui.add_space(7.0);
                     let _gauges = ui.horizontal(|ui| {
                         for size in MechanismSize::ALL {
-                            let pressing = self.pressing(self.symbol, size, punch, relief);
+                            let pressing =
+                                self.pressing(Blank::Plunger(size), self.symbol, punch, relief);
                             let berth = ("punch", name, relief, self.symbol.name(), size);
                             let _actual = press(ui, berth, pressing, 1.0);
                             ui.add_space(9.0);
@@ -596,7 +678,12 @@ impl FoundryOpticsAtelier {
                         let response = press(
                             ui,
                             ("mark", symbol.name(), size),
-                            self.pressing(symbol, size, self.look.punch, self.look.relief),
+                            self.pressing(
+                                Blank::Plunger(size),
+                                symbol,
+                                self.look.punch,
+                                self.look.relief,
+                            ),
                             1.0,
                         );
                         if size < symbol.least_gauge() {
@@ -613,38 +700,31 @@ impl FoundryOpticsAtelier {
         });
     }
 
-    /// The selected alloy as the temper dials leave it.
-    fn charge(&self) -> Charge {
-        self.look.alloy.tempered(
-            f32::from(self.look.hue).to_radians(),
-            f32::from(self.look.chroma) / 100.0,
-            f32::from(self.look.value) / 100.0,
-        )
-    }
-
+    /// The actuator's metal under the selected face and rig.
     fn candidate(&self) -> Candidate {
         Candidate {
-            charge: self.charge(),
+            charge: self.look.actuator.charge(),
             finish: self.look.face,
             rig: self.look.rig,
         }
     }
 
-    fn pressing(
-        &self,
-        symbol: Symbol,
-        size: MechanismSize,
-        punch: Punch,
-        relief: ReliefLaw,
-    ) -> Pressing {
+    /// `blank` marked with `symbol`, each part of it in its own metal: a
+    /// plaque in the label's, anything else in the actuator's, and whatever
+    /// cases it in the casing's.
+    fn pressing(&self, blank: Blank, symbol: Symbol, punch: Punch, relief: ReliefLaw) -> Pressing {
         let floor = match self.finish.resolve(symbol) {
             MonoglyphFinish::BrightCut => Floor::Bare,
             MonoglyphFinish::Void => Floor::Void,
             MonoglyphFinish::Danger => Floor::Danger,
             MonoglyphFinish::Love => Floor::Love,
         };
+        let metal = match blank {
+            Blank::Plaque(_) => self.look.label,
+            _ => self.look.actuator,
+        };
         Pressing {
-            blank: Blank::Plunger(size),
+            blank,
             mark: Some(Mark {
                 glyph: symbol.glyph(),
                 proud: match relief {
@@ -655,7 +735,11 @@ impl FoundryOpticsAtelier {
                 floor,
                 punch,
             }),
-            stock: self.candidate(),
+            stock: Candidate {
+                charge: metal.charge(),
+                ..self.candidate()
+            },
+            casing: self.look.casing.charge(),
         }
     }
 }
@@ -743,7 +827,7 @@ fn heading(ui: &mut egui::Ui, title: &str, law: &str) {
     ui.add_space(14.0);
 }
 
-fn coupons(ui: &mut egui::Ui, stock: Candidate) {
+fn coupons(ui: &mut egui::Ui, stock: Candidate, casing: Charge) {
     let _bed = egui::Frame::new()
         .fill(chrome::SURFACE)
         .stroke(Stroke::new(1.0_f32, chrome::EDGE))
@@ -765,6 +849,7 @@ fn coupons(ui: &mut egui::Ui, stock: Candidate) {
                                 blank,
                                 mark: None,
                                 stock,
+                                casing,
                             };
                             let _actual = press(ui, ("coupon", name), pressing, 1.0);
                             ui.add_space(8.0);
@@ -1150,7 +1235,7 @@ fn working_mandate(ui: &mut egui::Ui) {
     mandate(
         ui,
         "ALLOY",
-        "A charge is a body colour and a mirror tint. The register's alloys are starting points drawn after real ones; the temper dials move between them, and the reading beside the dials is the charge to freeze.",
+        "A charge is a body colour and a mirror tint. The register's alloys are starting points drawn after real ones; the temper dials move between them, and the reading beside the dials is the charge to freeze. Three parts are poured apart: whatever a hand moves, the plaques that name things, and what a part is let into.",
     );
     mandate(
         ui,

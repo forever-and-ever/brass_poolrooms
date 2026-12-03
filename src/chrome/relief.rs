@@ -462,7 +462,8 @@ enum Matter {
     Absent,
     /// The dark a part stands in.
     Abyss,
-    /// The fixed frame round a plunger.
+    /// What holds a part in the panel: the frame cast round a plunger, or
+    /// the sheet bent round one. It is of the casing's own metal.
     Casing,
     /// Brass as it was cut.
     Stock,
@@ -483,8 +484,15 @@ struct Site {
 /// A part before it is marked.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Blank {
-    /// A monoglyph's plunger at rest in its casing.
+    /// A monoglyph's plunger at rest in its cast casing.
     Plunger(MechanismSize),
+    /// The plunger a hole of that gauge has room for at rest in a casing of
+    /// bent sheet.
+    Cased(MechanismSize),
+    /// The plaque that names a cased plunger of that gauge: a plate
+    /// chamfered all round and riveted at either end, its face as wide as
+    /// the plunger's crown.
+    Plaque(MechanismSize),
     /// A bevelled plate.
     Plate,
     /// A ball standing half out of the bench.
@@ -504,11 +512,39 @@ impl Blank {
     const SCREW_THREAD: f32 = 0.9;
     const SCREW_LEAD: f32 = 6.23;
     const SCREW_HALF: f32 = 12.0;
+    /// A casing's sheet, as the Atelier's standard stock has it: how far it
+    /// stands off the sides of its hole, its gauge, the gap a plunger leaves
+    /// it, the inside radius of its bends, the width of its open seam and
+    /// how far its lip stands proud.
+    const SHEET_GAP: f32 = 0.8;
+    const SHEET_GAUGE: f32 = 0.6;
+    const SHEET_ABUT: f32 = 0.8;
+    const SHEET_BEND: f32 = 0.7;
+    const SHEET_SEAM: f32 = 0.6;
+    const SHEET_PROUD: f32 = 0.5;
+    /// A plaque: the land at either end of its face, the margin above and
+    /// below it, the height of its face and the width of its chamfer.
+    const PLAQUE: [f32; 4] = [6.4, 1.0, 1.5, 0.8];
+    /// A plaque's rivets: how far in from an end one stands, its radius and
+    /// the rise of its dome.
+    const RIVET: [f32; 3] = [3.2, 1.1, 0.6];
+
+    /// Half the body and half the crown of a plunger cased in sheet.
+    fn cased(size: MechanismSize) -> [f32; 2] {
+        let gauge = momentary_gauge(size.side() as u8);
+        let body = gauge.socket_half - (Self::SHEET_GAP + Self::SHEET_GAUGE + Self::SHEET_ABUT);
+        [body, body - (gauge.body_half - gauge.top_half)]
+    }
 
     /// Half the rectangle the blank is seen in, in points.
     pub(crate) fn half(self) -> Vec2 {
         match self {
-            Self::Plunger(size) => Vec2::splat(0.5 * size.side()),
+            Self::Plunger(size) | Self::Cased(size) => Vec2::splat(0.5 * size.side()),
+            Self::Plaque(size) => {
+                let [land, margin, ..] = Self::PLAQUE;
+                let [_, face] = Self::cased(size);
+                vec2(face + land, face + margin)
+            }
             Self::Plate => Vec2::splat(Self::PLATE_HALF),
             Self::Ball => Vec2::splat(Self::BALL),
             Self::Barrel => Self::BARREL.into(),
@@ -520,6 +556,7 @@ impl Blank {
     fn crown(self) -> Option<f32> {
         match self {
             Self::Plunger(size) => Some(momentary_gauge(size.side() as u8).top_half),
+            Self::Cased(size) | Self::Plaque(size) => Some(Self::cased(size)[1]),
             Self::Plate | Self::Ball | Self::Barrel | Self::Screw => None,
         }
     }
@@ -553,6 +590,63 @@ impl Blank {
                     height,
                     matter,
                     edge: gauge.top_half - reach,
+                }
+            }
+            Self::Cased(size) => {
+                let hole = 0.5 * size.side();
+                let [body, top] = Self::cased(size);
+                let lined = hole - Self::SHEET_GAP - Self::SHEET_GAUGE;
+                let outer = square(
+                    point,
+                    hole - Self::SHEET_GAP,
+                    Self::SHEET_BEND + Self::SHEET_GAUGE,
+                );
+                let inner = square(point, lined, Self::SHEET_BEND);
+                // The sheet's last run, along the bottom, stops a seam short
+                // of the bend it set out from.
+                let seam = point.y > 0.0
+                    && (0.0..Self::SHEET_SEAM).contains(&(point.x + lined - Self::SHEET_BEND));
+                let (height, matter) = if reach > body {
+                    if outer > 0.0 && inner < 0.0 && !seam {
+                        let shoulder = outer.min(-inner) / CASING_RIM_BEVEL;
+                        (Self::SHEET_PROUD * shoulder.min(1.0), Matter::Casing)
+                    } else {
+                        (0.0, Matter::Abyss)
+                    }
+                } else if reach > top {
+                    let down = (reach - top) / (body - top);
+                    (MONOGLYPH_REST - MONOGLYPH_BEVEL_DEPTH * down, Matter::Stock)
+                } else {
+                    let out = point.length_sq() / (2.0 * top * top);
+                    (MONOGLYPH_REST + CROWNING * (1.0 - out), Matter::Dressed)
+                };
+                Site {
+                    height,
+                    matter,
+                    edge: top - reach,
+                }
+            }
+            Self::Plaque(_) => {
+                let [_, _, face, chamfer] = Self::PLAQUE;
+                let [inset, radius, rise] = Self::RIVET;
+                let half = self.half();
+                let rivet = vec2(point.x.abs() - (half.x - inset), point.y).length() / radius;
+                if rivet < 1.0 {
+                    return Site {
+                        height: face + rise * (1.0 - rivet * rivet).sqrt(),
+                        matter: Matter::Stock,
+                        edge: 0.0,
+                    };
+                }
+                let within = (half - point.abs()).min_elem().max(0.0);
+                Site {
+                    height: face * (within / chamfer).min(1.0),
+                    matter: if within < chamfer {
+                        Matter::Stock
+                    } else {
+                        Matter::Dressed
+                    },
+                    edge: within - chamfer,
                 }
             }
             Self::Plate => {
@@ -884,13 +978,15 @@ fn scratches(point: Vec2, lay: Lay) -> f32 {
             )
 }
 
-/// One part to press: the blank, the mark punched into its crown and the
-/// brass, finish and light it is made and seen in.
+/// One part to press: the blank, the mark punched into its crown, the
+/// brass, finish and light it is made and seen in, and the metal of
+/// whatever casing it stands in.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) struct Pressing {
     pub(crate) blank: Blank,
     pub(crate) mark: Option<Mark>,
     pub(crate) stock: Candidate,
+    pub(crate) casing: optics::Charge,
 }
 
 /// A pressing resolved to device pixels, and where its raster begins
@@ -985,6 +1081,10 @@ impl Pressing {
             .mark
             .map(|mark| (mark.floor, share(mark.punch.blacking)));
         let wipe = cut.as_ref().map_or(0.0, |cut| cut.wipe);
+        let casing = Candidate {
+            charge: self.casing,
+            ..self.stock
+        };
         let burnished = Candidate {
             finish: optics::Finish {
                 tooth: 0,
@@ -1053,7 +1153,12 @@ impl Pressing {
                             Matter::Stock | Matter::Absent | Matter::Abyss => (1.0, 0.0),
                         };
                         let film = share(finish.patina) * held;
-                        let mut metal = optics::brass(normal, self.stock, sky);
+                        let stock = if sample.matter == Matter::Casing {
+                            casing
+                        } else {
+                            self.stock
+                        };
+                        let mut metal = optics::brass(normal, stock, sky);
                         if sample.burnish > 0.0 {
                             metal =
                                 mix(metal, optics::brass(normal, burnished, sky), sample.burnish);
