@@ -128,12 +128,12 @@ fn stations(half: f32) -> Vec<f32> {
 /// Where the ends of a grille's wires are made fast.
 #[derive(Clone, Copy)]
 pub enum Mount {
-    /// On the panel outside the casing, each beaten into a spade and screwed
-    /// down: the standard.
-    Panel,
-    /// On the casing, each beaten flat, turned down the outside of its sheet
+    /// Outside the casing, each beaten into a spade and screwed down: the
+    /// standard.
+    Screwed,
+    /// To the casing, each beaten flat, turned down the outside of its sheet
     /// and riveted through it.
-    Casing,
+    Riveted,
 }
 
 /// A Lockout Grille: the pillow its mesh is woven on, which falls from a

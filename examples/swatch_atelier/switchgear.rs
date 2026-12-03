@@ -121,8 +121,8 @@ fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, lockout: Option<
         }
     };
     let grille = lockout.map(|mount| match mount {
-        Mount::Panel => Grille::over(Edge::about(casing.hole()), relief).wrought(0.0),
-        Mount::Casing => Grille::over(Edge::upon(casing.sheet()), relief).riveted(PROUD),
+        Mount::Screwed => Grille::over(Edge::about(casing.hole()), relief).wrought(0.0),
+        Mount::Riveted => Grille::over(Edge::upon(casing.sheet()), relief).riveted(PROUD),
     });
     if let Some(grille) = &grille {
         grille.shade(batch, 0.0);
@@ -287,7 +287,7 @@ pub fn yoke_toggle(
         &mut batch,
         lever,
         (tilt.pos * 0.68).clamp(-lever.sweep, lever.sweep),
-        locked.then_some(Mount::Panel),
+        locked.then_some(Mount::Screwed),
     );
     batch.paint(ui.painter());
     changed
@@ -302,8 +302,8 @@ pub fn mount_study(ui: &mut egui::Ui) {
     let room = vec2(hole[0] + MARGIN, hole[1] + MARGIN) * (2.0 * SCALE);
     let _ = ui.horizontal(|ui| {
         for (mount, name) in [
-            (Mount::Panel, "FEET SCREWED TO THE PANEL"),
-            (Mount::Casing, "ENDS RIVETED TO THE CASING"),
+            (Mount::Screwed, "FEET SCREWED TO THE PANEL"),
+            (Mount::Riveted, "ENDS RIVETED TO THE CASING"),
         ] {
             let _ = ui.vertical(|ui| {
                 let _ = ui.label(chrome::eyebrow(name));
@@ -725,7 +725,7 @@ impl Switchgear {
             &mut batch,
             lever,
             (self.tri_spring.pos * 0.72).clamp(-lever.sweep, lever.sweep),
-            locked.then_some(Mount::Panel),
+            locked.then_some(Mount::Screwed),
         );
         batch.paint(ui.painter());
     }
