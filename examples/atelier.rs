@@ -18,6 +18,7 @@ mod swatch_atelier {
     pub mod font_raster;
     pub mod forge;
     pub mod instruments;
+    pub mod liners;
     pub mod lockout;
     pub mod materials;
     pub mod plaque;
@@ -48,6 +49,7 @@ use swatch_atelier::{
     font_raster::FontRaster,
     forge::sweep_anvil,
     instruments::Instruments,
+    liners,
     plates::Plates,
     positioners::Positioners,
     selectors::Selectors,
@@ -248,6 +250,9 @@ ledger! {
         "lockout-grille" [] Half LOCKED,
             "the checkbox's grille, and the same law carried to a monoglyph and a rail · beneath, a toggle under the grille mounted both ways: its feet screwed to the panel, which is the standard, and its ends riveted to the casing"
             => |stock, ui, water, locked| stock.plates.lockout(ui, water, locked);
+        "casing-stock" [] Whole None,
+            "the casing's sheet and gaps brought down by stages, every cut casing the same three holes · what each takes from a side as gap, sheet, gap, and the crowns it leaves at 20, 24 and 32 pt, beside today's cast rim · the last two are driven, with no gap outside the sheet"
+            => |_, ui, water, _| liners::range(ui, water);
         "bulkhead" [] Whole None,
             "a knurled splitter between two panes · corner brackets and an inspection tag on the right-hand pane · a milled rule above"
             => |stock, ui, water, _| stock.plates.bulkhead(ui, water);

@@ -455,6 +455,37 @@ const ABUT: f32 = 0.8;
 const BEND: f32 = 0.7;
 const SEAM: f32 = 0.6;
 
+/// The stock a liner is bent from and the way it is fitted: the gauge of the
+/// sheet, the gap whatever is let into it leaves, the inside radius of its
+/// bends, and the width of its open seam.
+#[derive(Clone, Copy)]
+pub struct Sheet {
+    pub gauge: f32,
+    pub abut: f32,
+    pub bend: f32,
+    pub seam: f32,
+}
+
+impl Sheet {
+    /// The one every mechanism is cased in.
+    pub const STANDARD: Self = Self {
+        gauge: GAUGE,
+        abut: ABUT,
+        bend: BEND,
+        seam: SEAM,
+    };
+
+    /// A casing of this stock round a part of half-size `part`, its sheet
+    /// standing `gap` off the sides of its hole.
+    pub fn casing(self, part: [f32; 2], gap: f32) -> Liner {
+        Liner {
+            clear: part.map(|half| half + self.abut),
+            gap,
+            stock: self,
+        }
+    }
+}
+
 /// A liner: one strip of dark sheet bent round the inside of a hole. It is
 /// brought round three bends and closed at the fourth corner, where its end
 /// butts its beginning and the seam is left open. It is the casing of every
@@ -465,6 +496,7 @@ pub struct Liner {
     clear: [f32; 2],
     /// How far the sheet stands from the sides of its hole.
     gap: f32,
+    stock: Sheet,
 }
 
 impl Liner {
@@ -476,21 +508,23 @@ impl Liner {
         Self {
             clear: hole.map(|half| half - GAUGE - ABUT),
             gap: ABUT,
+            stock: Sheet::STANDARD,
         }
     }
 
     /// A casing round a part of half-size `part` let into it.
     pub fn berthing(part: [f32; 2]) -> Self {
-        Self {
-            clear: part.map(|half| half + ABUT),
-            gap: ABUT,
-        }
+        Sheet::STANDARD.casing(part, ABUT)
     }
 
     /// A casing round an opening of half-size `clear`, in which what it
     /// holds stands free.
     pub const fn around(clear: [f32; 2]) -> Self {
-        Self { clear, gap: ABUT }
+        Self {
+            clear,
+            gap: ABUT,
+            stock: Sheet::STANDARD,
+        }
     }
 
     /// A lining driven into a hole cut square to its outside, round an
@@ -498,22 +532,26 @@ impl Liner {
     /// bear on the sides of the hole, which shows only at its corners,
     /// behind the round bends of the sheet.
     pub const fn driven(clear: [f32; 2]) -> Self {
-        Self { clear, gap: 0.0 }
+        Self {
+            clear,
+            gap: 0.0,
+            stock: Sheet::STANDARD,
+        }
     }
 
     /// Half-size of the part let into a casing.
     pub fn berth(self) -> [f32; 2] {
-        self.clear.map(|half| half - ABUT)
+        self.clear.map(|half| half - self.stock.abut)
     }
 
     /// Half-size of the sheet's outer face.
-    pub fn sheet(self) -> [f32; 2] {
-        self.clear.map(|half| half + GAUGE)
+    pub fn outside(self) -> [f32; 2] {
+        self.clear.map(|half| half + self.stock.gauge)
     }
 
     /// Half-size of the hole cut to take it.
     pub fn hole(self) -> [f32; 2] {
-        self.clear.map(|half| half + GAUGE + self.gap)
+        self.clear.map(|half| half + self.stock.gauge + self.gap)
     }
 
     /// The standard mounting of a mechanism. The casing is fitted; a
@@ -549,25 +587,28 @@ impl Liner {
     fn lip(self) -> Model {
         const ARC: usize = 4;
         let [wide, tall] = self.clear;
+        let Sheet {
+            gauge, bend, seam, ..
+        } = self.stock;
         // The sheet's inner edge and the way out through it, from the seam at
         // the lower left. The first run comes up the left side from the full
         // depth of the corner; the last, along the bottom, stops a seam short
         // of it.
-        let mut course = vec![([-wide, tall + GAUGE], [-1.0, 0.0])];
+        let mut course = vec![([-wide, tall + gauge], [-1.0, 0.0])];
         for (centre, quarter) in [
-            ([-wide + BEND, -tall + BEND], 2.0),
-            ([wide - BEND, -tall + BEND], 3.0),
-            ([wide - BEND, tall - BEND], 0.0),
+            ([-wide + bend, -tall + bend], 2.0),
+            ([wide - bend, -tall + bend], 3.0),
+            ([wide - bend, tall - bend], 0.0),
         ] {
             for step in 0..=ARC {
                 let (sine, cosine) = (FRAC_PI_2 * (quarter + step as f32 / ARC as f32)).sin_cos();
                 course.push((
-                    [centre[0] + BEND * cosine, centre[1] + BEND * sine],
+                    [centre[0] + bend * cosine, centre[1] + bend * sine],
                     [cosine, sine],
                 ));
             }
         }
-        course.push(([-wide + SEAM, tall], [0.0, 1.0]));
+        course.push(([-wide + seam, tall], [0.0, 1.0]));
         let up = Vec3::new(0.0, 0.0, 1.0);
         let edge = |([x, y], [out, down]): ([f32; 2], [f32; 2]), reach: f32| {
             Vertex::new(Vec3::new(x + out * reach, y + down * reach, PROUD), up)
@@ -577,8 +618,8 @@ impl Liner {
             model.quad([
                 edge(pair[0], 0.0),
                 edge(pair[1], 0.0),
-                edge(pair[1], GAUGE),
-                edge(pair[0], GAUGE),
+                edge(pair[1], gauge),
+                edge(pair[0], gauge),
             ]);
         }
         model

@@ -122,7 +122,7 @@ fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, lockout: Option<
     };
     let grille = lockout.map(|mount| match mount {
         Mount::Screwed => Grille::over(Edge::about(casing.hole()), relief).wrought(0.0),
-        Mount::Riveted => Grille::over(Edge::upon(casing.sheet()), relief).riveted(PROUD),
+        Mount::Riveted => Grille::over(Edge::upon(casing.outside()), relief).riveted(PROUD),
     });
     if let Some(grille) = &grille {
         grille.shade(batch, 0.0);
