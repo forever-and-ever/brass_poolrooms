@@ -455,6 +455,10 @@ const ABUT: f32 = 0.8;
 const BEND: f32 = 0.7;
 const SEAM: f32 = 0.6;
 
+/// The margin a mechanism's envelope keeps round its cased hole, for the
+/// shadow its lip throws.
+pub const VERGE: f32 = 1.5;
+
 /// The stock a liner is bent from and the way it is fitted: the gauge of the
 /// sheet, the gap whatever is let into it leaves, the inside radius of its
 /// bends, and the width of its open seam.

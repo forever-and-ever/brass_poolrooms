@@ -4,14 +4,15 @@
 //! `build/foundry_atlas.rs` forges it, carried to other footprints: the same
 //! wire stock at the same pitch, woven the same way, with a nugget of weld
 //! wherever two wires cross. It is mounted one way everywhere. No frame runs
-//! round it: every wire comes down outside the mechanism's casing, where its
-//! end is beaten flat and screwed to the panel. A second mounting, riveted to
-//! the casing's own sheet, is kept for comparison.
+//! round it: every wire comes down on the mechanism's casing, where its end
+//! is beaten flat, turned down the outside of the sheet and riveted through
+//! it, so a grille takes no room on the panel. Only a mechanism with no
+//! casing, which is the dial, stands its grille on feet screwed to the
+//! panel.
 
 use std::f32::consts::TAU;
 
 use brass_foundry::{Model, Vec3, Vertex};
-use brass_poolrooms::egui;
 
 use super::{
     forge::{ForgeBatch, GAUGE, Liner, PROUD, plate, sphere_dome},
@@ -37,19 +38,15 @@ const AIR: f32 = 1.0;
 const HEADROOM: f32 = 1.08;
 const SHOULDER: [f32; 2] = [4.0, 24.0];
 
-/// A wire's foot: how far outside a casing a wire comes down, how thick its
-/// end is beaten, the radius of the spade that leaves, how far the spade
-/// stands off where the wire lands, and the radius of the screw's head.
-const STAND: f32 = 0.6;
+/// A wire's foot: how thick its end is beaten, the radius of the spade that
+/// leaves, how far the spade stands off where the wire lands, and the radius
+/// of the screw's head.
 const BEATEN: f32 = 0.5;
 const SPADE: f32 = 1.2;
 const NECK: f32 = 0.8;
 const SCREW: f32 = 0.65;
 /// How far a foot reaches beyond the outline its wire comes down on.
 pub const FOOT: f32 = NECK + 2.0 * SPADE;
-/// How far beyond its casing's hole a mechanism's envelope reaches, so that
-/// the feet of a Lockout Grille stand inside it whether or not one is fitted.
-pub const MOUNT: f32 = STAND + FOOT;
 
 /// A wire's end on a casing: half the width it is beaten out to, and the
 /// radius and the height of the head of the rivet through it.
@@ -84,14 +81,8 @@ impl Edge {
         Self { half, power: 6.0 }
     }
 
-    /// The standard mounting over a casing whose hole has half-size `hole`:
-    /// every wire comes down just outside it.
-    pub fn about(hole: [f32; 2]) -> Self {
-        Self::square(hole.map(|half| half + STAND))
-    }
-
-    /// The mounting on a casing whose sheet has an outer face of half-size
-    /// `sheet`: every wire comes down on that face.
+    /// The standard mounting, on a casing whose sheet has an outer face of
+    /// half-size `sheet`: every wire comes down on that face.
     pub const fn upon(sheet: [f32; 2]) -> Self {
         Self::square(sheet)
     }
@@ -124,44 +115,6 @@ fn stations(half: f32) -> Vec<f32> {
     (0..count)
         .map(|wire| (wire as f32 - (count as f32 - 1.0) * 0.5) * PITCH)
         .collect()
-}
-
-/// Where the ends of a grille's wires are made fast.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Mount {
-    /// Outside the casing, each beaten into a spade and screwed down: the
-    /// standard.
-    Screwed,
-    /// To the casing, each beaten flat, turned down the outside of its sheet
-    /// and riveted through it.
-    Riveted,
-}
-
-impl Mount {
-    /// The mounting the Atelier has standing, which every grille over a
-    /// casing takes: the standard, until the lever at the head of a page is
-    /// thrown. It stands only while the two are being compared.
-    pub fn standing(ctx: &egui::Context) -> Self {
-        ctx.data(|data| data.get_temp(Self::order()))
-            .unwrap_or(Self::Screwed)
-    }
-
-    /// Make this the standing mounting.
-    pub fn stand(self, ctx: &egui::Context) {
-        let _ = ctx.data_mut(|data| data.insert_temp(Self::order(), self));
-    }
-
-    fn order() -> egui::Id {
-        egui::Id::new("lockout-mount")
-    }
-
-    /// The grille over `casing` that clears `relief`, mounted this way.
-    pub fn grille(self, casing: Liner, relief: impl Fn(f32, f32) -> f32) -> Wrought {
-        match self {
-            Self::Screwed => Grille::over(Edge::about(casing.hole()), relief).wrought(0.0),
-            Self::Riveted => Grille::over(Edge::upon(casing.outside()), relief).riveted(PROUD),
-        }
-    }
 }
 
 /// A Lockout Grille: the pillow its mesh is woven on, which falls from a
@@ -229,9 +182,15 @@ impl Grille {
         point + normal * (layer * (1.0 - self.edge.reach(x, y).min(1.0).powi(8)))
     }
 
-    /// The grille wrought for a surface at height `seat`: two layers of wire,
-    /// a nugget of weld at every crossing, and a screwed foot at each end of
-    /// every wire.
+    /// The standard grille over `casing` that clears `relief`: its wires lie on
+    /// the casing's lip, and each end is riveted to its sheet.
+    pub fn cased(casing: Liner, relief: impl Fn(f32, f32) -> f32) -> Wrought {
+        Self::over(Edge::upon(casing.outside()), relief).riveted(PROUD)
+    }
+
+    /// The grille of a mechanism with no casing, wrought for a surface at
+    /// height `seat`: two layers of wire, a nugget of weld at every crossing,
+    /// and a screwed foot at each end of every wire.
     pub fn wrought(&self, seat: f32) -> Wrought {
         self.woven(seat, foot, finish::DARK)
     }

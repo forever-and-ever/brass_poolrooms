@@ -24,10 +24,7 @@ use super::{
     HAMMER, HAMMER_PACE, Landmark,
     motion::{Carriage, Detent, Motion, PACE, Stop, Track},
 };
-use crate::swatch_atelier::{
-    forge::{frame_dt, refusal_ping},
-    lockout::MOUNT,
-};
+use crate::swatch_atelier::forge::{VERGE, frame_dt, refusal_ping};
 
 /// Travel, in screen points, gathered before one wake is sent to the water.
 const WAKE_QUANTUM: f32 = 1.5;
@@ -83,8 +80,8 @@ impl Runner {
         );
 
         // The mechanism allocates its whole painted envelope: the cased
-        // hole, and round it the room a Lockout Grille's feet stand in.
-        let [long, wide] = gauge.casing().hole().map(|half| half + MOUNT);
+        // hole and its verge.
+        let [long, wide] = gauge.casing().hole().map(|half| half + VERGE);
         let middle = f32::midpoint(gauge.ends[0], gauge.ends[1]);
         let (size, origin) = if spin.ladder {
             (

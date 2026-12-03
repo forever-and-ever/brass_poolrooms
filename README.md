@@ -160,7 +160,7 @@ infinity and takes its finishes and inks by name from one table
   station's bearing. Both take the Lockout Grille, the
   plunger's welded wire mesh, generated for any mechanism from the outline
   its wires come down on and the relief it must clear, every wire's end
-  beaten flat and screwed down outside the casing.
+  beaten flat and riveted to the casing's own sheet.
 - **Plates & Keys**: forged 3D bronze plates (momentary, latching, semantic
   enamels, strikes, inline key-wells, 3D lockout grilles), interlocked gang
   switches, cast stepped keycaps, universal lockout

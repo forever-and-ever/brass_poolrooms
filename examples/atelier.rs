@@ -51,7 +51,6 @@ use swatch_atelier::{
     forge::sweep_anvil,
     instruments::Instruments,
     liners,
-    lockout::Mount,
     plates::Plates,
     selectors::Selectors,
     switchgear::{Fitting, Switchgear, yoke_toggle},
@@ -240,7 +239,7 @@ ledger! {
         "drag-handle" [chrome::DragHandle] Column None, Handles::LAW
             => |stock, ui, water, _| stock.handles.body(ui, water);
         "lockout-grille" [] Half LOCKED,
-            "the checkbox's grille, and the same law carried to a monoglyph and a rail · beneath, a toggle under the grille mounted both ways: its feet screwed to the panel, which is the standard, and its ends riveted to the casing · the SCREWED / RIVETED lever at the head of a page sets which of the two every cased mechanism on it takes when locked · the dial has no casing, and keeps its feet"
+            "the checkbox's grille, and the same law carried to a monoglyph and a rail · every wire of the grille comes down on its casing and is riveted to the sheet"
             => |stock, ui, water, locked| stock.plates.lockout(ui, water, locked);
         "casing-stock" [] Whole None,
             "the casing's sheet and gaps brought down by stages, every cut casing the same three holes · what each takes from a side as gap, sheet, gap, and the crowns it leaves at 20, 24 and 32 pt, beside today's cast rim · the last two are driven, with no gap outside the sheet"
@@ -607,24 +606,6 @@ impl Gallery for Bundle {
                             let _ = self.drained.remove(self.page);
                         } else {
                             let _ = self.drained.insert(self.page);
-                        }
-                        // While the grille's two mountings are compared, a
-                        // page with anything to lock carries their lever.
-                        let lockable = |exhibit: &Exhibit| {
-                            exhibit.page == self.page && exhibit.lock.is_some()
-                        };
-                        if EXHIBITS.iter().any(lockable) {
-                            ui.add_space(10.0);
-                            let mut screwed = Mount::standing(ui.ctx()) == Mount::Screwed;
-                            let legends = Fitting::free(["SCREWED", "RIVETED"]);
-                            if yoke_toggle(ui, water, "mount", &mut screwed, legends) {
-                                let mount = if screwed {
-                                    Mount::Screwed
-                                } else {
-                                    Mount::Riveted
-                                };
-                                mount.stand(ui.ctx());
-                            }
                         }
                     });
                 });

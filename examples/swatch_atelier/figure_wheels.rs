@@ -55,8 +55,8 @@ use self::{
     wheel::{Punch, RADIUS},
 };
 use super::{
-    forge::{ForgeBatch, Liner, beveled_slab, cylinder_z, dish, frame_dt, refusal_ping},
-    lockout::{self, Mount},
+    forge::{ForgeBatch, Liner, VERGE, beveled_slab, cylinder_z, dish, frame_dt, refusal_ping},
+    lockout::Grille,
     materials::{finish, ink},
 };
 
@@ -79,9 +79,6 @@ const DISH: [f32; 2] = [2.0, 0.5];
 const HEAD: [f32; 2] = [1.1, 0.7];
 /// Break of a faceplate's edge.
 const BREAK: f32 = 0.4;
-/// The room kept round the casing, in which the feet of a Lockout Grille
-/// stand.
-const MARGIN: f32 = lockout::MOUNT + 0.5;
 /// Trackpad travel, in points, that turns the wheel one line.
 const NOTCH: f32 = 50.0;
 /// Lines a page key takes the wheel on.
@@ -209,7 +206,7 @@ impl FigureWheel {
         // The mechanism allocates its whole painted envelope: the cased
         // hole, and round it the room a Lockout Grille's feet stand in.
         let (envelope, _) = ui.allocate_exact_size(
-            vec2(hole[0] + MARGIN, hole[1] + MARGIN) * 2.0 * scale,
+            vec2(hole[0] + VERGE, hole[1] + VERGE) * 2.0 * scale,
             Sense::hover(),
         );
         let stand = Stand {
@@ -422,10 +419,8 @@ impl FigureWheel {
             }
         }
 
-        let grille = locked.then(|| {
-            Mount::standing(ui.ctx())
-                .grille(berth.casing, |x, y| self.hand.relief(x - berth.column, y))
-        });
+        let grille = locked
+            .then(|| Grille::cased(berth.casing, |x, y| self.hand.relief(x - berth.column, y)));
         let mut batch = window.batch();
         wheel::glaze(&mut batch, glass, wet);
         batch.paint(painter);

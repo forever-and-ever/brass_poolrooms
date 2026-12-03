@@ -182,15 +182,19 @@ it must clear, with the wire and weld stock and the pitch held fixed. A
 mechanism supplies those two things. It does not get a lockout of its own
 design.
 
-It is mounted one way. It has no frame: every wire of the mesh comes down
-just outside the mechanism's casing, where its end is beaten flat into a
-spade and screwed to the panel. A mechanism's envelope always leaves room for
-those feet, so fitting a grille moves nothing. A second mounting, with each
-wire's end turned down and riveted to the casing's own sheet, needs no room
-on the panel; the Atelier keeps it beside the standard for comparison
-(`lockout::Mount`). Production chrome still runs a
-frame round its grille (`build/foundry_atlas.rs`); that is a debt against
-this section.
+It is mounted one way. It has no frame: every wire of the mesh comes down on
+the mechanism's casing, where its end is beaten flat, turned down the outside
+of the sheet and riveted through it. The rivet's head shows on the sheet's
+inner face. A grille therefore takes no room on the panel, and fitting one
+moves nothing. A mechanism with no casing has nothing to rivet to, and only
+the dial is one: its grille stands on feet, each wire's end beaten into a
+spade and screwed to the panel.
+
+A slider is not locked this way. A mesh or a bar across a whole rail locks
+the rail, when it is the handle that must not move; what holds a handle where
+it stands is still being designed. Production chrome still runs a frame
+round its grille (`build/foundry_atlas.rs`); that is a debt against this
+section.
 
 ## How it is seen
 

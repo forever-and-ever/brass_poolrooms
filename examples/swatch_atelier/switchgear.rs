@@ -11,10 +11,10 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z, dish,
-    floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
+    ForgeBatch, Liner, RefusalShudder, Spring1D, VERGE, beveled_slab, cylinder_segment, cylinder_z,
+    dish, floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
 };
-use super::lockout::{self, Mount};
+use super::lockout::Grille;
 use super::materials::{ENAMEL_DANGER, ENAMEL_LOVE, Material, finish, ink};
 use super::plaque::{self, Plaque};
 
@@ -32,13 +32,9 @@ const INSET: f32 = 2.3;
 const DISH: [f32; 2] = [2.0, 0.5];
 const HEAD: [f32; 2] = [1.1, 0.7];
 /// A legend's plaque: how far off the corner of the casing's hole its point
-/// ends, how far off the side of the hole its rectangle begins, and the room
-/// kept round the whole toggle.
+/// ends, and how far off the side of the hole its rectangle begins.
 const POINT: f32 = 1.0;
 const BERTH: f32 = 7.0;
-const MARGIN: f32 = lockout::MOUNT + 0.5;
-// No foot of a Lockout Grille reaches a plaque's rectangle.
-const _: () = assert!(lockout::MOUNT < BERTH);
 
 /// A lever's proportions: the half-size of its faceplate, the angle it is
 /// thrown either way from straight toward the eye, the length of its shaft
@@ -77,9 +73,8 @@ impl Lever {
 /// from a pivot fixed beneath the middle of the aperture, which is as long
 /// as the shaft sweeps where it passes the faceplate. The shaft comes up out
 /// of the dark, for no light reaches its pivot, and carries a yoke across
-/// its throw. Under `lockout` it stands beneath a Lockout Grille mounted that
-/// way.
-fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, lockout: Option<Mount>) {
+/// its throw. `locked`, it stands under a Lockout Grille.
+fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, locked: bool) {
     let Lever {
         plate,
         sweep,
@@ -117,7 +112,7 @@ fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, lockout: Option<
             0.0
         }
     };
-    let grille = lockout.map(|mount| mount.grille(casing, relief));
+    let grille = locked.then(|| Grille::cased(casing, relief));
     if let Some(grille) = &grille {
         grille.shade(batch, 0.0);
     }
@@ -142,7 +137,7 @@ fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, lockout: Option<
 /// Room for a lever on a faceplate of half-size `plate`, and for the plaques
 /// that name its throws: `legends`, uppermost throw first. The plaques are cut
 /// from one strip and stand in a rank down the right of the casing, together
-/// as tall as its hole and clear of where a Lockout Grille's feet come down.
+/// as tall as its hole.
 /// The uppermost and the lowest are each drawn out to a point at the corner
 /// of the hole its throw is toward. Returns the room, the hand on it, and
 /// where the pivot stands.
@@ -168,11 +163,11 @@ fn berth_lever(
         .fold(0.0, f32::max)
         + plaque::ROOM.x;
     let room = vec2(
-        2.0 * (hole[0] + wide) + MARGIN + BERTH + 1.0,
-        2.0 * (hole[1] + MARGIN),
+        2.0 * (hole[0] + wide) + VERGE + BERTH + 1.0,
+        2.0 * (hole[1] + VERGE),
     );
     let (rect, response) = ui.allocate_exact_size(room * scale, Sense::click_and_drag());
-    let pivot = pos2(rect.left() + (hole[0] + MARGIN) * scale, rect.center().y);
+    let pivot = pos2(rect.left() + (hole[0] + VERGE) * scale, rect.center().y);
     for (index, legend) in legends.iter().enumerate() {
         let level = Plaque::level(
             vec2(
@@ -281,34 +276,10 @@ pub fn yoke_toggle(
         &mut batch,
         lever,
         (tilt.pos * 0.68).clamp(-lever.sweep, lever.sweep),
-        locked.then(|| Mount::standing(ui.ctx())),
+        locked,
     );
     batch.paint(ui.painter());
     changed
-}
-
-/// One toggle at thrice size under a Lockout Grille mounted each way: the
-/// standard, on the panel, and on the casing, for comparison.
-pub fn mount_study(ui: &mut egui::Ui) {
-    const SCALE: f32 = 3.0;
-    let lever = Lever::TWO_THROW;
-    let hole = Liner::berthing(lever.plate).hole();
-    let room = vec2(hole[0] + MARGIN, hole[1] + MARGIN) * (2.0 * SCALE);
-    let _ = ui.horizontal(|ui| {
-        for (mount, name) in [
-            (Mount::Screwed, "FEET SCREWED TO THE PANEL"),
-            (Mount::Riveted, "ENDS RIVETED TO THE CASING"),
-        ] {
-            let _ = ui.vertical(|ui| {
-                let _ = ui.label(chrome::eyebrow(name));
-                let (rect, _) = ui.allocate_exact_size(room, Sense::hover());
-                let mut batch = ForgeBatch::with_scale(rect.center(), SCALE);
-                yoke_lever(&mut batch, lever, lever.sweep, Some(mount));
-                batch.paint(ui.painter());
-            });
-            ui.add_space(18.0);
-        }
-    });
 }
 
 #[derive(Clone, Copy)]
@@ -677,7 +648,7 @@ impl Switchgear {
             &mut batch,
             lever,
             (self.tri_spring.pos * 0.72).clamp(-lever.sweep, lever.sweep),
-            locked.then(|| Mount::standing(ui.ctx())),
+            locked,
         );
         batch.paint(ui.painter());
     }

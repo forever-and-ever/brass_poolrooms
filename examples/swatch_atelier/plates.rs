@@ -11,11 +11,11 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, brass_rule, cylinder_segment,
+    ForgeBatch, Liner, RefusalShudder, Spring1D, VERGE, beveled_slab, brass_rule, cylinder_segment,
     cylinder_z, floor_quad, frame_dt, paint_corner_brackets, paint_engraved_text,
     paint_inspection_tag, refusal_ping,
 };
-use super::lockout::{Edge, Grille, MOUNT, Mount};
+use super::lockout::{Edge, Grille};
 use super::materials::{
     ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
 };
@@ -113,7 +113,7 @@ pub fn forged_plate(
     let width = (text_galley.size().x + 36.0 + legend_w).max(min_width);
     let height = 30.0;
     let (rect, response) = ui.allocate_exact_size(
-        vec2(width + 2.0 * MOUNT, height + 2.0 * MOUNT),
+        vec2(width + 2.0 * VERGE, height + 2.0 * VERGE),
         Sense::click(),
     );
 
@@ -189,7 +189,7 @@ pub fn forged_plate(
     }
 
     if locked_out {
-        let grille = Mount::standing(ui.ctx()).grille(casing, |x, y| {
+        let grille = Grille::cased(casing, |x, y| {
             if x.abs() <= hw && y.abs() <= hh {
                 crown_top
             } else {
@@ -691,8 +691,7 @@ impl Plates {
     }
 
     /// The checkbox's own grille beside the same law carried to a monoglyph
-    /// and a rail, both barred when `locked`; and beneath them a toggle under
-    /// a grille mounted each way.
+    /// and a rail, both barred when `locked`.
     pub fn lockout(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
         let _ = ui.horizontal(|ui| {
             let base_cb = ui
@@ -716,17 +715,17 @@ impl Plates {
             if locked {
                 let r = m_resp.rect;
                 let mut gb = ForgeBatch::new(r.center());
-                // The Monoglyph allocates its lockout envelope, so
-                // the feet stand at the edge of its own rect.
-                let half = [r.width() * 0.5 - MOUNT, r.height() * 0.5 - MOUNT];
-                let grille = Grille::over(Edge::about(half), |x, y| {
+                // The wires come down on the rim of the Monoglyph's own
+                // casing.
+                let half = [r.width() * 0.5, r.height() * 0.5];
+                let grille = Grille::over(Edge::upon(half), |x, y| {
                     if x.abs() <= half[0] && y.abs() <= half[1] {
                         HATCH
                     } else {
                         0.0
                     }
                 })
-                .wrought(0.0);
+                .riveted(RIM);
                 grille.shade(&mut gb, RIM);
                 grille.fit(&mut gb);
                 gb.paint(ui.painter());
@@ -768,8 +767,6 @@ impl Plates {
                 }
             }
         });
-        ui.add_space(12.0);
-        super::switchgear::mount_study(ui);
     }
 
     pub fn typewriter(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
