@@ -1,20 +1,20 @@
-//! Tab 6: Water Laboratory (interactive submerged forcing, `LoadingRaft` & `EmptyDrain`
-//! machines, live Chemistry presets/sliders, Caustic floor study) + Forged 3D Cursor Armory.
+//! The water's chemistry, what forces it, a caustic study, and the cursor
+//! armory.
 
 use std::f32::consts::PI;
 
 use brass_foundry::{Model, Vec3, Vertex};
 use brass_poolrooms::{
-    chrome::{self, Checkbox, LabelSide, MechanismSize, Rail, TypeRole},
+    chrome::{self, TypeRole},
     egui::{self, Color32, Rect, Sense, Stroke, StrokeKind, pos2, vec2},
     water::{Chemistry, Poke, Radiator, Surface},
 };
 
 use super::{
+    apparatus::variable,
     forge::{
-        ForgeBatch, cylinder_segment, cylinder_z, frame_dt, paint_corner_brackets,
-        paint_engraved_text, refusal_ping, sphere_dome, swatch_bay, swirl_wake, tab_heading,
-        torus_ring,
+        ForgeBatch, cylinder_segment, cylinder_z, paint_corner_brackets, paint_engraved_text,
+        refusal_ping, sphere_dome, swirl_wake, torus_ring,
     },
     materials::{ENAMEL_CAUTION, ENAMEL_DANGER, Material, ink},
     plates::{PlateFinish, forged_plate, gang_switch_bar},
@@ -52,349 +52,301 @@ impl PoolTool {
     }
 }
 
-pub struct WaterCursorsTab {
+pub struct WaterCursors {
     tool_idx: usize,
     radiator_norm: Option<[f32; 2]>,
     loading_active: bool,
-    forged_bouncer: bool,
     drain_active: bool,
     caustic_gain: f32,
-    caustic_phase: f32,
     hovered_cursor: usize,
     active_preset: usize,
 }
 
-impl Default for WaterCursorsTab {
+impl Default for WaterCursors {
     fn default() -> Self {
         Self {
             tool_idx: 3,
             radiator_norm: Some([0.74, 0.50]),
             loading_active: false,
-            forged_bouncer: true,
             drain_active: false,
             caustic_gain: 0.65,
-            caustic_phase: 0.0,
             hovered_cursor: 0,
             active_preset: 0,
         }
     }
 }
 
-impl WaterCursorsTab {
+impl WaterCursors {
     pub fn deactivate(water: &mut Surface) {
         water.hide_loading();
         water.hide_drain();
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let dt = frame_dt(ui.ctx());
-        self.caustic_phase += dt * 1.9;
-
-        tab_heading(
+    /// The production chemistry and three departures from it, over the five
+    /// variables they move.
+    pub fn chemistry(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let before = self.active_preset;
+        let _ = gang_switch_bar(
             ui,
-            "WATER LABORATORY, CAUSTIC STUDY & FORGED CURSOR ARMORY",
-            "live GPU shallow-water chemistry & forcing bench · LoadingRaft & EmptyDrain machines · coherent 3D bronze cursors",
+            water,
+            "chem-presets",
+            &["PRODUCTION", "MERCURY", "LAGOON", "STORM"],
+            &mut self.active_preset,
+            true,
+        );
+        if self.active_preset != before {
+            apply_chemistry_preset(water, self.active_preset);
+        }
+        ui.add_space(8.0);
+        let production = Chemistry::default();
+        let mut chemistry = *water.chemistry();
+        variable(
+            ui,
+            water,
+            "WAVE SPEED",
+            &mut chemistry.wave_v,
+            140.0..=580.0,
+            production.wave_v,
+        );
+        variable(
+            ui,
+            water,
+            "DAMPING",
+            &mut chemistry.wave_damp,
+            0.5..=6.0,
+            production.wave_damp,
+        );
+        variable(
+            ui,
+            water,
+            "REFRACTION",
+            &mut chemistry.refract_px,
+            0.2..=3.2,
+            production.refract_px,
+        );
+        variable(
+            ui,
+            water,
+            "DISPERSION",
+            &mut chemistry.ior_spread,
+            0.0..=1.2,
+            production.ior_spread,
+        );
+        variable(
+            ui,
+            water,
+            "LIFT BULGE",
+            &mut chemistry.bulge_px,
+            2.0..=22.0,
+            production.bulge_px,
+        );
+        *water.chemistry_mut() = chemistry;
+    }
+
+    pub fn forcing(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let phase = ui.input(|input| input.time) as f32 * 1.9;
+        let _ = gang_switch_bar(
+            ui,
+            water,
+            "pool-tool-bar",
+            &PoolTool::LABELS,
+            &mut self.tool_idx,
+            true,
+        );
+        ui.add_space(8.0);
+
+        let pool_w = ui.available_width();
+        let pool_h = 190.0;
+        let (pool_rect, resp) =
+            ui.allocate_exact_size(vec2(pool_w, pool_h), Sense::click_and_drag());
+
+        // Fill with exact chrome::PAGE so composite.wgsl's pool_floor mosaic shines straight through!
+        let _ = ui.painter().rect_filled(pool_rect, 2.0, chrome::PAGE);
+        paint_corner_brackets(ui.painter(), pool_rect, 18.0, 3.5, false);
+        paint_engraved_text(
+            ui.painter(),
+            pos2(pool_rect.left() + 96.0, pool_rect.top() + 18.0),
+            "CLICK OR DRAG IN BASIN",
+            TypeRole::Annotation.monospace(ui.style()),
+            Color32::from_rgba_unmultiplied(158, 147, 128, 150),
+            ink::KEYLINE,
         );
 
-        // 1. INTERACTIVE SUBMERGED TEST POOL + WATER MACHINES
-        ui.columns(2, |cols| {
-            swatch_bay(
-                &mut cols[0],
-                "01 · INTERACTIVE SUBMERGED TEST POOL (CLICK OR DRAG)",
-                "open mosaic basin directly over the live WGPU water field · test wakes, swirls, pipe-taps, and radiators",
-                |ui| {
-                    let _ = gang_switch_bar(
-                        ui,
-                        water,
-                        "pool-tool-bar",
-                        &PoolTool::LABELS,
-                        &mut self.tool_idx,
-                        true,
-                    );
-                    ui.add_space(8.0);
-
-                    let pool_w = ui.available_width();
-                    let pool_h = 190.0;
-                    let (pool_rect, resp) =
-                        ui.allocate_exact_size(vec2(pool_w, pool_h), Sense::click_and_drag());
-
-                    // Fill with exact chrome::PAGE so composite.wgsl's pool_floor mosaic shines straight through!
-                    let _ = ui.painter().rect_filled(pool_rect, 2.0, chrome::PAGE);
-                    paint_corner_brackets(ui.painter(), pool_rect, 18.0, 3.5, false);
-                    paint_engraved_text(
-                        ui.painter(),
-                        pos2(pool_rect.left() + 96.0, pool_rect.top() + 18.0),
-                        "CLICK OR DRAG IN BASIN",
-                        TypeRole::Annotation.monospace(ui.style()),
-                        Color32::from_rgba_unmultiplied(158, 147, 128, 150),
-                        ink::KEYLINE,
-                    );
-
-                    let tool = PoolTool::from_index(self.tool_idx);
-                    if let Some(pos) = resp.interact_pointer_pos() {
-                        let stamp = Rect::from_center_size(pos, vec2(26.0, 26.0));
-                        match tool {
-                            PoolTool::Ring if resp.clicked() => {
-                                water.poke(stamp, Poke::ring(2.8));
-                            }
-                            PoolTool::Basin if resp.clicked() => {
-                                water.poke(stamp, Poke::basin(3.2));
-                            }
-                            PoolTool::Sweep if resp.dragged() => {
-                                let d = resp.drag_delta();
-                                if d.length() > 0.4 {
-                                    water.poke(stamp, Poke::slide(2.1, d.x * 3.0));
-                                    if d.y.abs() > 0.5 {
-                                        water.poke(stamp, Poke::drag(1.8, d.y * 2.5));
-                                    }
-                                }
-                            }
-                            PoolTool::Swirl if resp.clicked() || resp.dragged() => {
-                                swirl_wake(water, pos, 36.0, 1.45);
-                            }
-                            PoolTool::Refusal if resp.clicked() => {
-                                refusal_ping(water, stamp);
-                            }
-                            PoolTool::Radiator if resp.clicked() || resp.dragged() => {
-                                let nx = ((pos.x - pool_rect.left()) / pool_rect.width())
-                                    .clamp(0.08, 0.92);
-                                let ny = ((pos.y - pool_rect.top()) / pool_rect.height())
-                                    .clamp(0.12, 0.88);
-                                self.radiator_norm = Some([nx, ny]);
-                            }
-                            _ => {}
+        let tool = PoolTool::from_index(self.tool_idx);
+        if let Some(pos) = resp.interact_pointer_pos() {
+            let stamp = Rect::from_center_size(pos, vec2(26.0, 26.0));
+            match tool {
+                PoolTool::Ring if resp.clicked() => {
+                    water.poke(stamp, Poke::ring(2.8));
+                }
+                PoolTool::Basin if resp.clicked() => {
+                    water.poke(stamp, Poke::basin(3.2));
+                }
+                PoolTool::Sweep if resp.dragged() => {
+                    let d = resp.drag_delta();
+                    if d.length() > 0.4 {
+                        water.poke(stamp, Poke::slide(2.1, d.x * 3.0));
+                        if d.y.abs() > 0.5 {
+                            water.poke(stamp, Poke::drag(1.8, d.y * 2.5));
                         }
                     }
+                }
+                PoolTool::Swirl if resp.clicked() || resp.dragged() => {
+                    swirl_wake(water, pos, 36.0, 1.45);
+                }
+                PoolTool::Refusal if resp.clicked() => {
+                    refusal_ping(water, stamp);
+                }
+                PoolTool::Radiator if resp.clicked() || resp.dragged() => {
+                    let nx = ((pos.x - pool_rect.left()) / pool_rect.width()).clamp(0.08, 0.92);
+                    let ny = ((pos.y - pool_rect.top()) / pool_rect.height()).clamp(0.12, 0.88);
+                    self.radiator_norm = Some([nx, ny]);
+                }
+                _ => {}
+            }
+        }
 
-                    // Active Radiator emitter inside the pool
-                    if let Some([nx, ny]) = self.radiator_norm {
-                        let rpos = pos2(
-                            pool_rect.left() + nx * pool_rect.width(),
-                            pool_rect.top() + ny * pool_rect.height(),
-                        );
-                        water.radiate(Radiator::point("water-lab-radiator", rpos, 0.72, 1.35));
-                        let mut rb = ForgeBatch::new(rpos);
-                        let ring = torus_ring(0.0, 0.0, 1.6, 8.5, 1.6, 18, 6);
-                        let core = sphere_dome(0.0, 0.0, 1.2, 5.2, 5.2, 3.6, 5, 12, true);
-                        rb.forge(&ring, Material::Bronze(1.12));
-                        rb.forge(
-                            &core,
-                            Material::JewelGlass {
-                                tint: ENAMEL_CAUTION,
-                                glow: 0.75 + 0.35 * (self.caustic_phase * 2.2).sin(),
-                            },
-                        );
-                        rb.paint(ui.painter());
-                        ui.ctx().request_repaint();
-                    }
-
-                    // Optional LoadingRaft bouncer card right inside the pool
-                    if self.loading_active {
-                        let bouncer = Rect::from_center_size(
-                            pool_rect.center() + vec2(-pool_w * 0.16, 0.0),
-                            vec2(180.0, 84.0),
-                        );
-                        water.show_loading(ui.ctx(), bouncer);
-                        let _ = ui.painter().rect_filled(bouncer, 2.0, chrome::SURFACE);
-                        if self.forged_bouncer {
-                            paint_corner_brackets(ui.painter(), bouncer, 16.0, 4.0, true);
-                        } else {
-                            let _ = ui.painter().rect_stroke(
-                                bouncer,
-                                2.0,
-                                Stroke::new(1.0, chrome::EDGE_STRONG),
-                                StrokeKind::Inside,
-                            );
-                        }
-                        paint_engraved_text(
-                            ui.painter(),
-                            bouncer.center(),
-                            if self.forged_bouncer {
-                                "FORGED BOUNCER"
-                            } else {
-                                "LEGACY BOUNCER"
-                            },
-                            TypeRole::Label.monospace(ui.style()),
-                            chrome::HOT,
-                            ink::KEYLINE,
-                        );
-                    } else {
-                        water.hide_loading();
-                    }
-
-                    if self.drain_active {
-                        water.show_drain(ui.ctx(), pool_rect);
-                    } else {
-                        water.hide_drain();
-                    }
-
-                    ui.add_space(8.0);
-                    let _ = ui.horizontal_wrapped(|ui| {
-                        let (_, hit_load) = forged_plate(
-                            ui,
-                            water,
-                            "toggle-raft",
-                            if self.loading_active { "STOP RAFT" } else { "LOADING RAFT" },
-                            None,
-                            PlateFinish::Caution,
-                            Some(self.loading_active),
-                            false,
-                            false,
-                            126.0,
-                        );
-                        if hit_load {
-                            self.loading_active = !self.loading_active;
-                        }
-                        let (_, hit_drain) = forged_plate(
-                            ui,
-                            water,
-                            "toggle-drain",
-                            if self.drain_active { "STOP DRAIN" } else { "EMPTY DRAIN" },
-                            None,
-                            PlateFinish::Bronze,
-                            Some(self.drain_active),
-                            false,
-                            false,
-                            122.0,
-                        );
-                        if hit_drain {
-                            self.drain_active = !self.drain_active;
-                        }
-                        let (_, hit_thwack) = forged_plate(
-                            ui,
-                            water,
-                            "pool-thwack",
-                            "SEISMIC THWACK",
-                            None,
-                            PlateFinish::Danger,
-                            None,
-                            false,
-                            false,
-                            138.0,
-                        );
-                        if hit_thwack {
-                            water.thwack(pool_rect, 2.4);
-                        }
-                        let (_, hit_rad) = forged_plate(
-                            ui,
-                            water,
-                            "toggle-rad",
-                            if self.radiator_norm.is_some() {
-                                "CLEAR RADIATOR"
-                            } else {
-                                "DROP RADIATOR"
-                            },
-                            None,
-                            PlateFinish::Optimal,
-                            None,
-                            false,
-                            false,
-                            132.0,
-                        );
-                        if hit_rad {
-                            self.radiator_norm = if self.radiator_norm.is_some() {
-                                None
-                            } else {
-                                Some([0.74, 0.50])
-                            };
-                        }
-                    });
-                    ui.add_space(6.0);
-                    let cb = Checkbox::new(&mut self.forged_bouncer, "Use Forged Corner-Bracketed Bouncer Card (vs Legacy Flat)")
-                        .label_side(LabelSide::Right)
-                        .size(MechanismSize::Small)
-                        .show(ui);
-                    water.checkbox(&cb);
+        // Active Radiator emitter inside the pool
+        if let Some([nx, ny]) = self.radiator_norm {
+            let rpos = pos2(
+                pool_rect.left() + nx * pool_rect.width(),
+                pool_rect.top() + ny * pool_rect.height(),
+            );
+            water.radiate(Radiator::point("water-lab-radiator", rpos, 0.72, 1.35));
+            let mut rb = ForgeBatch::new(rpos);
+            let ring = torus_ring(0.0, 0.0, 1.6, 8.5, 1.6, 18, 6);
+            let core = sphere_dome(0.0, 0.0, 1.2, 5.2, 5.2, 3.6, 5, 12, true);
+            rb.forge(&ring, Material::Bronze(1.12));
+            rb.forge(
+                &core,
+                Material::JewelGlass {
+                    tint: ENAMEL_CAUTION,
+                    glow: 0.75 + 0.35 * (phase * 2.2).sin(),
                 },
             );
+            rb.paint(ui.painter());
+            ui.ctx().request_repaint();
+        }
 
-            // 2. LIVE CHEMISTRY BENCH + CAUSTIC PREVIEW
-            swatch_bay(
-                &mut cols[1],
-                "02 · LIVE WATER CHEMISTRY & WAVE-CURVATURE CAUSTIC STUDY",
-                "direct mutation of Surface::chemistry_mut() + preview of golden wave-convergence caustics on sunken tiles",
-                |ui| {
-                    let prev_preset = self.active_preset;
-                    let _ = gang_switch_bar(
-                        ui,
-                        water,
-                        "chem-presets",
-                        &["CANON", "MERCURY", "LAGOON", "STORM"],
-                        &mut self.active_preset,
-                        true,
-                    );
-                    if self.active_preset != prev_preset {
-                        apply_chemistry_preset(water, self.active_preset);
-                    }
-                    ui.add_space(8.0);
-
-                    let mut wave_v = water.chemistry().wave_v;
-                    let mut wave_damp = water.chemistry().wave_damp;
-                    let mut refract_px = water.chemistry().refract_px;
-                    let mut ior_spread = water.chemistry().ior_spread;
-                    let mut bulge_px = water.chemistry().bulge_px;
-
-                    let _ = egui::Grid::new("chem-sliders")
-                        .num_columns(2)
-                        .spacing(vec2(10.0, 4.0))
-                        .show(ui, |ui| {
-                            let _ = ui.label(chrome::eyebrow("WAVE SPEED"));
-                            let r = Rail::new(&mut wave_v, 140.0..=580.0).width(240.0).show(ui);
-                            water.rail(&r);
-                            ui.end_row();
-
-                            let _ = ui.label(chrome::eyebrow("DAMPING"));
-                            let r = Rail::new(&mut wave_damp, 0.5..=6.0).width(240.0).show(ui);
-                            water.rail(&r);
-                            ui.end_row();
-
-                            let _ = ui.label(chrome::eyebrow("REFRACTION"));
-                            let r = Rail::new(&mut refract_px, 0.2..=3.2).width(240.0).show(ui);
-                            water.rail(&r);
-                            ui.end_row();
-
-                            let _ = ui.label(chrome::eyebrow("DISPERSION"));
-                            let r = Rail::new(&mut ior_spread, 0.0..=1.2).width(240.0).show(ui);
-                            water.rail(&r);
-                            ui.end_row();
-
-                            let _ = ui.label(chrome::eyebrow("LIFT BULGE"));
-                            let r = Rail::new(&mut bulge_px, 2.0..=22.0).width(240.0).show(ui);
-                            water.rail(&r);
-                            ui.end_row();
-                        });
-                    {
-                        let chem = water.chemistry_mut();
-                        chem.wave_v = wave_v;
-                        chem.wave_damp = wave_damp;
-                        chem.refract_px = refract_px;
-                        chem.ior_spread = ior_spread;
-                        chem.bulge_px = bulge_px;
-                    }
-
-                    ui.add_space(8.0);
-                    let _ = ui.horizontal(|ui| {
-                        let _ = ui.label(chrome::eyebrow("CAUSTIC GAIN"));
-                        let r = Rail::new(&mut self.caustic_gain, 0.0..=1.2).width(190.0).show(ui);
-                        water.rail(&r);
-                    });
-                    ui.add_space(6.0);
-                    self.show_caustic_study(ui);
-                },
+        // Optional LoadingRaft bouncer card right inside the pool
+        if self.loading_active {
+            let bouncer = Rect::from_center_size(
+                pool_rect.center() + vec2(-pool_w * 0.16, 0.0),
+                vec2(180.0, 84.0),
             );
+            water.show_loading(ui.ctx(), bouncer);
+            let _ = ui.painter().rect_filled(bouncer, 2.0, chrome::SURFACE);
+            paint_corner_brackets(ui.painter(), bouncer, 16.0, 4.0, true);
+            paint_engraved_text(
+                ui.painter(),
+                bouncer.center(),
+                "LOADING",
+                TypeRole::Label.monospace(ui.style()),
+                chrome::HOT,
+                ink::KEYLINE,
+            );
+        } else {
+            water.hide_loading();
+        }
+
+        if self.drain_active {
+            water.show_drain(ui.ctx(), pool_rect);
+        } else {
+            water.hide_drain();
+        }
+
+        ui.add_space(8.0);
+        let _ = ui.horizontal_wrapped(|ui| {
+            let (_, hit_load) = forged_plate(
+                ui,
+                water,
+                "toggle-raft",
+                if self.loading_active {
+                    "STOP RAFT"
+                } else {
+                    "LOADING RAFT"
+                },
+                None,
+                PlateFinish::Caution,
+                Some(self.loading_active),
+                false,
+                false,
+                126.0,
+            );
+            if hit_load {
+                self.loading_active = !self.loading_active;
+            }
+            let (_, hit_drain) = forged_plate(
+                ui,
+                water,
+                "toggle-drain",
+                if self.drain_active {
+                    "STOP DRAIN"
+                } else {
+                    "EMPTY DRAIN"
+                },
+                None,
+                PlateFinish::Bronze,
+                Some(self.drain_active),
+                false,
+                false,
+                122.0,
+            );
+            if hit_drain {
+                self.drain_active = !self.drain_active;
+            }
+            let (_, hit_thwack) = forged_plate(
+                ui,
+                water,
+                "pool-thwack",
+                "SEISMIC THWACK",
+                None,
+                PlateFinish::Danger,
+                None,
+                false,
+                false,
+                138.0,
+            );
+            if hit_thwack {
+                water.thwack(pool_rect, 2.4);
+            }
+            let (_, hit_rad) = forged_plate(
+                ui,
+                water,
+                "toggle-rad",
+                if self.radiator_norm.is_some() {
+                    "CLEAR RADIATOR"
+                } else {
+                    "DROP RADIATOR"
+                },
+                None,
+                PlateFinish::Optimal,
+                None,
+                false,
+                false,
+                132.0,
+            );
+            if hit_rad {
+                self.radiator_norm = if self.radiator_norm.is_some() {
+                    None
+                } else {
+                    Some([0.74, 0.50])
+                };
+            }
         });
+    }
 
-        ui.add_space(12.0);
-
-        // 3. FORGED 3D CURSOR ARMORY (1X NATIVE + 4X OPTICAL LOUPE)
-        swatch_bay(
+    pub fn caustics(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        variable(
             ui,
-            "03 · FORGED 3D CURSOR ARMORY (1× NATIVE SCALE + 4× OPTICAL LOUPE)",
-            "extending LonginusCursor into one cohesive family of 60°-lit bronze pointers · hover any cell to inspect",
-            |ui| {
-                self.show_cursor_armory(ui, water);
-            },
+            water,
+            "CAUSTIC GAIN",
+            &mut self.caustic_gain,
+            0.0..=1.2,
+            0.65,
         );
+        ui.add_space(6.0);
+        self.show_caustic_study(ui);
     }
 
     fn show_caustic_study(&self, ui: &mut egui::Ui) {
@@ -427,7 +379,7 @@ impl WaterCursorsTab {
         if self.caustic_gain > 0.01 {
             let cols = 72_usize;
             let rows = 18_usize;
-            let t = self.caustic_phase;
+            let t = ui.input(|input| input.time) as f32 * 1.9;
             let mut mesh = egui::Mesh::default();
             mesh.vertices.reserve((cols + 1) * (rows + 1));
             mesh.indices.reserve(cols * rows * 6);
@@ -473,7 +425,7 @@ impl WaterCursorsTab {
         );
     }
 
-    fn show_cursor_armory(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+    pub fn cursors(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         type CursorBuilder = fn() -> (Model, Model, Material, Material);
         let cursors: [(&str, &str, CursorBuilder); 6] = [
             ("MACHINED STYLUS", "default pointer", build_cursor_stylus),

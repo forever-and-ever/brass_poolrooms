@@ -1,11 +1,10 @@
-//! Tab 1: Plates, Interlocked Gang Switches, Cast Keycaps, Hinged Sections,
+//! Plates, Interlocked Gang Switches, Cast Keycaps, Hinged Sections,
 //! Universal 3D Lockout Grilles, Typewriter Aperture, and Architectural Trim.
 
 use brass_foundry::{Model, Vec3};
 use brass_poolrooms::{
     chrome::{
-        self, Checkbox, CornerClose, LabelSide, MechanismSize, Monoglyph, Rail, Section, Symbol,
-        TypeRole,
+        self, Checkbox, CornerClose, LabelSide, MechanismSize, Monoglyph, Rail, Symbol, TypeRole,
     },
     egui::{self, Color32, Key, Rect, Response, Sense, Stroke, pos2, vec2},
     water::{Poke, Surface},
@@ -14,7 +13,7 @@ use brass_poolrooms::{
 use super::forge::{
     ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, brass_rule, cylinder_segment,
     cylinder_z, floor_quad, frame_dt, paint_corner_brackets, paint_engraved_text,
-    paint_inspection_tag, refusal_ping, sphere_dome, swatch_bay, tab_heading,
+    paint_inspection_tag, refusal_ping, sphere_dome,
 };
 use super::lockout::{Edge, Grille, MOUNT};
 use super::materials::{
@@ -575,20 +574,16 @@ fn forged_section(
 
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "swatch bench holds independent interactive state for six unrelated control demos"
+    reason = "one holder of independent interactive state for seven unrelated exhibits"
 )]
-pub struct PlatesTab {
+pub struct Plates {
     latched_modes: [bool; 3],
     strike_pulse: bool,
     gang_mode: usize,
     gang_filter: usize,
     section_open: bool,
-    section_locked: bool,
-    legacy_section_locked: bool,
     rail_val: f32,
-    rail_locked: bool,
     mono_latched: bool,
-    mono_locked: bool,
     typewriter_text: String,
     typewriter_shudder: RefusalShudder,
     carriage_x: Spring1D,
@@ -600,7 +595,7 @@ pub struct PlatesTab {
     show_tag: bool,
 }
 
-impl Default for PlatesTab {
+impl Default for Plates {
     fn default() -> Self {
         Self {
             latched_modes: [true, false, false],
@@ -608,12 +603,8 @@ impl Default for PlatesTab {
             gang_mode: 1,
             gang_filter: 0,
             section_open: true,
-            section_locked: false,
-            legacy_section_locked: true,
             rail_val: 0.58,
-            rail_locked: true,
             mono_latched: true,
-            mono_locked: true,
             typewriter_text: "Poolrooms Typewriter · 60° bronze light".to_owned(),
             typewriter_shudder: RefusalShudder::default(),
             carriage_x: Spring1D::resting(0.5),
@@ -627,584 +618,471 @@ impl Default for PlatesTab {
     }
 }
 
-impl PlatesTab {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        tab_heading(
-            ui,
-            "PLATES, GANG SWITCHES, KEYCAPS & ARCHITECTURAL HARDWARE",
-            "retiring flat egui buttons, sections, keycaps, text fields, and dividers with coherent 3D bronze geometry",
-        );
+impl Plates {
+    /// Momentary and latching plates; every one stands locked when `locked`.
+    pub fn plates(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
+        let mut strike_now = self.strike_pulse;
+        self.strike_pulse = false;
+        if ui.input(|i| i.key_pressed(Key::F9)) {
+            strike_now = true;
+        }
 
-        swatch_bay(
-            ui,
-            "01 · FORGED BRONZE PLATES (RETIRING 128 FLAT EGUI BUTTONS)",
-            "real z-travel · cast socket shadow · latching elevation · inline key-wells · strike & lockout refusal",
-            |ui| {
-                let mut strike_now = self.strike_pulse;
-                self.strike_pulse = false;
-                if ui.input(|i| i.key_pressed(Key::F9)) {
-                    strike_now = true;
-                }
-
-                let _ = ui.horizontal_wrapped(|ui| {
-                    let _ = ui.label(chrome::muted("LEGACY FLAT:"));
-                    let flat = ui.button("Deploy");
-                    chrome::tension(ui, &flat);
-                    if flat.clicked() {
-                        water.click(flat.rect);
-                    }
-                    ui.add_space(12.0);
-                    let _ = ui.label(chrome::muted("FORGED PLATES:"));
-
-                    let (_, _) = forged_plate(
-                        ui,
-                        water,
-                        "plate-momentary",
-                        "FORGE",
-                        Some("F9"),
-                        PlateFinish::Bronze,
-                        None,
-                        false,
-                        strike_now,
-                        108.0,
-                    );
-                    let (_, danger_hit) = forged_plate(
-                        ui,
-                        water,
-                        "plate-danger",
-                        "PURGE",
-                        Some("Del"),
-                        PlateFinish::Danger,
-                        None,
-                        false,
-                        false,
-                        114.0,
-                    );
-                    if danger_hit {
-                        water.thwack(ui.max_rect(), 1.4);
-                    }
-                    let (_, _) = forged_plate(
-                        ui,
-                        water,
-                        "plate-love",
-                        "FAVORITE",
-                        Some("H"),
-                        PlateFinish::Love,
-                        None,
-                        false,
-                        false,
-                        120.0,
-                    );
-                    let (_, _) = forged_plate(
-                        ui,
-                        water,
-                        "plate-optimal",
-                        "SETTLED",
-                        None,
-                        PlateFinish::Optimal,
-                        None,
-                        false,
-                        false,
-                        96.0,
-                    );
-                    let (_, _) = forged_plate(
-                        ui,
-                        water,
-                        "plate-locked",
-                        "LOCKED",
-                        None,
-                        PlateFinish::Bronze,
-                        None,
-                        true,
-                        false,
-                        98.0,
-                    );
-                });
-
-                ui.add_space(8.0);
-                let _ = ui.horizontal_wrapped(|ui| {
-                    let _ = ui.label(chrome::muted("LATCHING PLATES:"));
-                    for (idx, (name, fin)) in [
-                        ("GRID SNAP", PlateFinish::Bronze),
-                        ("CAUTION HOLD", PlateFinish::Caution),
-                        ("SOLVER LOCK", PlateFinish::Optimal),
-                    ]
-                    .into_iter()
-                    .enumerate()
-                    {
-                        let (_, hit) = forged_plate(
-                            ui,
-                            water,
-                            ("latch-plate", idx),
-                            name,
-                            None,
-                            fin,
-                            Some(self.latched_modes[idx]),
-                            false,
-                            false,
-                            126.0,
-                        );
-                        if hit {
-                            self.latched_modes[idx] = !self.latched_modes[idx];
-                        }
-                    }
-                    ui.add_space(10.0);
-                    let (_, fire_strike) = forged_plate(
-                        ui,
-                        water,
-                        "trigger-strike",
-                        "TEST STRIKE -> FORGE",
-                        None,
-                        PlateFinish::Bronze,
-                        None,
-                        false,
-                        false,
-                        164.0,
-                    );
-                    if fire_strike {
-                        self.strike_pulse = true;
-                    }
-                });
-            },
-        );
-
-        ui.add_space(12.0);
-
-        ui.columns(2, |cols| {
-            swatch_bay(
-                &mut cols[0],
-                "02 · INTERLOCKED GANG SWITCHES (MECHANICAL RADIO BANKS)",
-                "pressing one bronze key kicks the previously seated key back up with opposing dipole ripples",
-                |ui| {
-                    let _ = gang_switch_bar(
-                        ui,
-                        water,
-                        "gang-mode",
-                        &["SURVEY", "FORGE", "INSPECT", "EXPORT"],
-                        &mut self.gang_mode,
-                        false,
-                    );
-                    ui.add_space(10.0);
-                    let _ = gang_switch_bar(
-                        ui,
-                        water,
-                        "gang-filter",
-                        &["ALL", "ACTIVE", "FAVORED", "LOCKED", "STALE"],
-                        &mut self.gang_filter,
-                        true,
-                    );
-                },
+        let _ = ui.horizontal_wrapped(|ui| {
+            let (_, _) = forged_plate(
+                ui,
+                water,
+                "plate-momentary",
+                "FORGE",
+                Some("F9"),
+                PlateFinish::Bronze,
+                None,
+                locked,
+                strike_now,
+                108.0,
             );
-
-            swatch_bay(
-                &mut cols[1],
-                "03 · CAST STEPPED KEYCAPS VS FLAT LEGENDS",
-                "low-profile concave bronze caps — distinct in elevation from pressable Monoglyphs",
-                |ui| {
-                    let _ = ui.horizontal_wrapped(|ui| {
-                        let _ = ui.label(chrome::muted("LEGACY FLAT:"));
-                        let _ = chrome::Keycap::new("Ctrl+S").show(ui);
-                        let _ = chrome::Keycap::new("Alt+F").show(ui);
-                        let _ = chrome::Keycap::new("Esc").show(ui);
-                    });
-                    ui.add_space(8.0);
-                    let _ = ui.horizontal_wrapped(|ui| {
-                        let _ = ui.label(chrome::muted("FORGED CAST:"));
-                        let _ = forged_keycap(ui, "Ctrl+S", 0.0);
-                        let _ = forged_keycap(ui, "Alt+F", 0.0);
-                        let _ = forged_keycap(ui, "Shift+Tab", 0.0);
-                        let _ = forged_keycap(ui, "Esc", 0.0);
-                    });
-                    ui.add_space(8.0);
-                    let dt = frame_dt(ui.ctx());
-                    ui.input(|i| {
-                        for ev in &i.events {
-                            if let egui::Event::Key {
-                                key,
-                                pressed: true,
-                                modifiers,
-                                ..
-                            } = ev
-                            {
-                                let mut s = String::new();
-                                if modifiers.ctrl {
-                                    s.push_str("Ctrl+");
-                                }
-                                if modifiers.alt {
-                                    s.push_str("Alt+");
-                                }
-                                if modifiers.shift {
-                                    s.push_str("Shift+");
-                                }
-                                s.push_str(key.name());
-                                self.captured_key = s;
-                                self.capture_press = 1.0;
-                            }
-                        }
-                    });
-                    if self.capture_press > 0.0 {
-                        self.capture_press = (self.capture_press - dt * 5.5).max(0.0);
-                        ui.ctx().request_repaint();
-                    }
-                    let _ = ui.horizontal(|ui| {
-                        let _ = ui.label(chrome::muted("LIVE KEY WELL (PRESS ANY KEY):"));
-                        let cap_resp = forged_keycap(ui, &self.captured_key, self.capture_press);
-                        if self.capture_press > 0.92 {
-                            water.click(cap_resp.rect);
-                        }
-                    });
-                },
+            let (_, danger_hit) = forged_plate(
+                ui,
+                water,
+                "plate-danger",
+                "PURGE",
+                Some("Del"),
+                PlateFinish::Danger,
+                None,
+                locked,
+                false,
+                114.0,
+            );
+            if danger_hit {
+                water.thwack(ui.max_rect(), 1.4);
+            }
+            let (_, _) = forged_plate(
+                ui,
+                water,
+                "plate-love",
+                "FAVORITE",
+                Some("H"),
+                PlateFinish::Love,
+                None,
+                locked,
+                false,
+                120.0,
+            );
+            let (_, _) = forged_plate(
+                ui,
+                water,
+                "plate-optimal",
+                "SETTLED",
+                None,
+                PlateFinish::Optimal,
+                None,
+                locked,
+                false,
+                96.0,
+            );
+            let (_, _) = forged_plate(
+                ui,
+                water,
+                "plate-locked",
+                "LOCKED",
+                None,
+                PlateFinish::Bronze,
+                None,
+                true,
+                false,
+                98.0,
             );
         });
 
-        ui.add_space(12.0);
-
-        ui.columns(2, |cols| {
-            swatch_bay(
-                &mut cols[0],
-                "04 · HINGED HATCH SECTION & 3D LOCKOUT GRILLE",
-                "rotating bronze barrel hinge & real 3D wire grille vs legacy flat Section",
-                |ui| {
-                    let _ = ui.horizontal(|ui| {
-                        let c1 = Checkbox::new(&mut self.section_locked, "Lock 3D Hatch")
-                            .label_side(LabelSide::Right)
-                            .size(MechanismSize::Small)
-                            .show(ui);
-                        water.checkbox(&c1);
-                        ui.add_space(12.0);
-                        let c2 = Checkbox::new(&mut self.legacy_section_locked, "Lock Legacy")
-                            .label_side(LabelSide::Right)
-                            .size(MechanismSize::Small)
-                            .show(ui);
-                        water.checkbox(&c2);
-                    });
-                    ui.add_space(8.0);
-                    forged_section(
-                        ui,
-                        water,
-                        "forged-hatch-demo",
-                        "FORGED HINGED HATCH",
-                        &mut self.section_open,
-                        self.section_locked,
-                        |ui| {
-                            let _ = ui.label(chrome::muted(
-                                "The barrel hinge pivots 90° and emits a directional FoldWake.",
-                            ));
-                        },
-                    );
-                    ui.add_space(6.0);
-                    let mut locked_sample = false;
-                    forged_section(
-                        ui,
-                        water,
-                        "forged-hatch-locked-sample",
-                        "FORGED HATCH · 3D GRILLE",
-                        &mut locked_sample,
-                        true,
-                        |_| {},
-                    );
-                    ui.add_space(8.0);
-                    let mut legacy = Section::new("LEGACY FLAT SECTION").default_open(false);
-                    if self.legacy_section_locked {
-                        legacy = legacy.locked_out(
-                            "Compare legacy 2D line-stroke grille vs 3D forged grille above",
-                        );
-                    }
-                    let sec_resp = legacy.show(ui, "legacy-sec-demo", |ui| {
-                        let _ = ui.label(chrome::muted("Flat egui Frame + 2D stroke grille."));
-                    });
-                    water.fold(sec_resp.wake);
-                },
-            );
-
-            swatch_bay(
-                &mut cols[1],
-                "05 · UNIVERSAL LOCKOUT PARITY (MONOGLYPH & RAIL)",
-                "extending Checkbox's welded-wire cage & locking pin law across every mechanism",
-                |ui| {
-                    let _ = ui.horizontal(|ui| {
-                        let c1 = Checkbox::new(&mut self.mono_locked, "Cage Monoglyph")
-                            .label_side(LabelSide::Right)
-                            .size(MechanismSize::Small)
-                            .show(ui);
-                        water.checkbox(&c1);
-                        ui.add_space(10.0);
-                        let c2 = Checkbox::new(&mut self.rail_locked, "Pin Rail")
-                            .label_side(LabelSide::Right)
-                            .size(MechanismSize::Small)
-                            .show(ui);
-                        water.checkbox(&c2);
-                    });
-                    ui.add_space(10.0);
-
-                    let _ = ui.horizontal(|ui| {
-                        let base_cb = ui
-                            .add_enabled_ui(false, |ui| {
-                                Checkbox::without_text(&mut self.legacy_check)
-                                    .size(MechanismSize::Large)
-                                    .show(ui)
-                            })
-                            .inner;
-                        water.checkbox(&base_cb);
-                        ui.add_space(12.0);
-
-                        let m_resp = ui
-                            .add_enabled_ui(!self.mono_locked, |ui| {
-                                Monoglyph::symbol(Symbol::Lock)
-                                    .size(MechanismSize::Large)
-                                    .show_latched(ui, &mut self.mono_latched)
-                            })
-                            .inner;
-                        water.monoglyph(&m_resp);
-                        if self.mono_locked {
-                            let r = m_resp.rect;
-                            let mut gb = ForgeBatch::new(r.center());
-                            // The Monoglyph allocates its lockout envelope, so
-                            // the feet stand at the edge of its own rect.
-                            let half = [r.width() * 0.5 - MOUNT, r.height() * 0.5 - MOUNT];
-                            let grille = Grille::over(Edge::about(half), |x, y| {
-                                if x.abs() <= half[0] && y.abs() <= half[1] {
-                                    HATCH
-                                } else {
-                                    0.0
-                                }
-                            })
-                            .wrought(0.0);
-                            grille.shade(&mut gb, RIM);
-                            grille.fit(&mut gb);
-                            gb.paint(ui.painter());
-                            let tap =
-                                ui.interact(r, ui.make_persistent_id("cage-tap"), Sense::click());
-                            if tap.clicked() {
-                                refusal_ping(water, r);
-                            }
-                        }
-                        ui.add_space(14.0);
-
-                        let rail_resp = ui
-                            .add_enabled_ui(!self.rail_locked, |ui| {
-                                Rail::new(&mut self.rail_val, 0.0..=1.0)
-                                    .width(190.0)
-                                    .show(ui)
-                            })
-                            .inner;
-                        water.rail(&rail_resp);
-                        if self.rail_locked {
-                            let r = rail_resp.rect;
-                            let mut pb = ForgeBatch::new(r.center());
-                            let pin_bar = cylinder_segment(
-                                Vec3::new(-r.width() * 0.44, 0.0, 5.2),
-                                Vec3::new(r.width() * 0.44, 0.0, 5.2),
-                                1.6,
-                                1.6,
-                                8,
-                            );
-                            let collar_l =
-                                cylinder_z(-r.width() * 0.42, 0.0, 1.5, 6.2, 4.2, 3.6, 10);
-                            let collar_r =
-                                cylinder_z(r.width() * 0.42, 0.0, 1.5, 6.2, 4.2, 3.6, 10);
-                            pb.shadow(&pin_bar, 1.5, 195);
-                            pb.forge(&collar_l, Material::BluedSteel(1.1));
-                            pb.forge(&collar_r, Material::BluedSteel(1.1));
-                            pb.forge(&pin_bar, Material::Bronze(1.08));
-                            pb.paint(ui.painter());
-                            let tap =
-                                ui.interact(r, ui.make_persistent_id("pin-tap"), Sense::click());
-                            if tap.clicked() {
-                                refusal_ping(water, r);
-                            }
-                        }
-                    });
-                },
-            );
-        });
-
-        ui.add_space(12.0);
-
-        swatch_bay(
-            ui,
-            "06 · TYPEWRITER APERTURE (FORGED TEXTEDIT) & ARCHITECTURAL TRIM",
-            "sunken bronze platen casing with live sliding carriage pip · milled brass rule · knurled bulkhead splitter · corner brackets",
-            |ui| {
-                let dt = frame_dt(ui.ctx());
-                let (shud_dx, shud_active) = self.typewriter_shudder.offset(dt);
-                let aperture_w = ui.available_width().min(620.0);
-                let (outer_rect, _) =
-                    ui.allocate_exact_size(vec2(aperture_w, 40.0), Sense::hover());
-                let draw_rect = outer_rect.translate(vec2(shud_dx, 0.0));
-
-                let hw = draw_rect.width() * 0.5;
-                let hh = draw_rect.height() * 0.5;
-                let mut ab = ForgeBatch::new(draw_rect.center());
-                Liner::lining([hw, hh]).faced(&mut ab, [hw - 5.0, hh - 5.0], finish::CAST);
-
-                let fill_frac =
-                    ((self.typewriter_text.chars().count() as f32) / 48.0).clamp(0.0, 1.0);
-                self.carriage_x.target = fill_frac;
-                let car_moving = self.carriage_x.step(dt, 38.0, 0.78);
-                let pip_x =
-                    -(hw - 16.0) + (2.0 * (hw - 16.0)) * self.carriage_x.pos.clamp(0.0, 1.0);
-                let carriage = beveled_slab(pip_x, -(hh - 2.6), 6.5, 2.4, 2.6, 4.4, 0.8);
-                ab.shadow(&carriage, 2.6, 175);
-                ab.forge(&carriage, Material::Bronze(1.18));
-                ab.paint(ui.painter());
-
-                if car_moving || shud_active {
-                    ui.ctx().request_repaint();
-                }
-
-                let inner_rect = draw_rect.shrink2(vec2(10.0, 7.0));
-                let before = self.typewriter_text.clone();
-                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner_rect));
-                let edit = child.add_sized(
-                    inner_rect.size(),
-                    egui::TextEdit::singleline(&mut self.typewriter_text)
-                        .frame(egui::Frame::NONE)
-                        .font(TypeRole::Body.monospace(child.style())),
-                );
-                if let Some(wake) = chrome::text_wake(ui, &edit, &before, &self.typewriter_text) {
-                    water.text(wake);
-                }
-                if edit.has_focus()
-                    && self.typewriter_text.is_empty()
-                    && ui.input(|i| i.key_pressed(Key::Backspace))
-                {
-                    self.typewriter_shudder.trigger();
-                    refusal_ping(water, draw_rect);
-                }
-
-                ui.add_space(6.0);
-                let _ = ui.horizontal(|ui| {
-                    let (_, hit) = forged_plate(
-                        ui,
-                        water,
-                        "margin-refusal",
-                        "SIMULATE MARGIN STOP REFUSAL",
-                        None,
-                        PlateFinish::Caution,
-                        None,
-                        false,
-                        false,
-                        220.0,
-                    );
-                    if hit {
-                        self.typewriter_shudder.trigger();
-                        refusal_ping(water, draw_rect);
-                    }
-                    ui.add_space(10.0);
-                    let c = Checkbox::new(&mut self.show_tag, "Show Forged Inspection Tag")
-                        .label_side(LabelSide::Right)
-                        .size(MechanismSize::Small)
-                        .show(ui);
-                    water.checkbox(&c);
-                });
-
-                ui.add_space(10.0);
-                brass_rule(ui);
-                ui.add_space(10.0);
-
-                let stage_w = ui.available_width();
-                let stage_h = 116.0;
-                let (stage_rect, _) =
-                    ui.allocate_exact_size(vec2(stage_w, stage_h), Sense::hover());
-                let split_x = stage_rect.left() + stage_w * self.split_ratio;
-                let seam_rect = Rect::from_center_size(
-                    pos2(split_x, stage_rect.center().y),
-                    vec2(14.0, stage_h),
-                );
-                let seam_resp = ui.interact(
-                    seam_rect,
-                    ui.make_persistent_id("bulkhead-seam"),
-                    Sense::drag(),
-                );
-                if seam_resp.dragged() {
-                    let delta = seam_resp.drag_delta().x;
-                    self.split_ratio =
-                        ((split_x + delta - stage_rect.left()) / stage_w).clamp(0.24, 0.76);
-                    if delta.abs() > 0.2 {
-                        water.poke(seam_rect, Poke::slide(1.6, delta * 3.0));
-                    }
-                }
-
-                let left_pane =
-                    Rect::from_min_max(stage_rect.min, pos2(split_x - 8.0, stage_rect.max.y));
-                let right_pane =
-                    Rect::from_min_max(pos2(split_x + 8.0, stage_rect.min.y), stage_rect.max);
-
-                let _ = ui.painter().rect_filled(left_pane, 2.0, chrome::PAGE);
-                let _ = ui.painter().rect_stroke(
-                    left_pane,
-                    2.0,
-                    Stroke::new(1.0, chrome::EDGE),
-                    egui::StrokeKind::Inside,
-                );
-                let _ = ui.painter().rect_filled(right_pane, 2.0, chrome::PAGE);
-                let _ = ui.painter().rect_stroke(
-                    right_pane,
-                    2.0,
-                    Stroke::new(1.0, chrome::EDGE),
-                    egui::StrokeKind::Inside,
-                );
-
-                paint_corner_brackets(ui.painter(), right_pane, 22.0, 4.5, true);
-                let close = CornerClose::new().size(MechanismSize::Small).show(
+        ui.add_space(8.0);
+        let _ = ui.horizontal_wrapped(|ui| {
+            let _ = ui.label(chrome::muted("LATCHING PLATES:"));
+            for (idx, (name, fin)) in [
+                ("GRID SNAP", PlateFinish::Bronze),
+                ("CAUTION HOLD", PlateFinish::Caution),
+                ("SOLVER LOCK", PlateFinish::Optimal),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let (_, hit) = forged_plate(
                     ui,
-                    right_pane,
-                    "bracket-close",
+                    water,
+                    ("latch-plate", idx),
+                    name,
+                    None,
+                    fin,
+                    Some(self.latched_modes[idx]),
+                    locked,
+                    false,
+                    126.0,
                 );
-                water.corner_close(&close);
-                if close.clicked() {
-                    self.corner_close_count = self.corner_close_count.saturating_add(1);
+                if hit {
+                    self.latched_modes[idx] = !self.latched_modes[idx];
                 }
+            }
+            ui.add_space(10.0);
+            let (_, fire_strike) = forged_plate(
+                ui,
+                water,
+                "trigger-strike",
+                "TEST STRIKE -> FORGE",
+                None,
+                PlateFinish::Bronze,
+                None,
+                locked,
+                false,
+                164.0,
+            );
+            if fire_strike {
+                self.strike_pulse = true;
+            }
+        });
+    }
 
-                let mut sb = ForgeBatch::new(seam_rect.center());
-                let spine = beveled_slab(0.0, 0.0, 4.2, stage_h * 0.48, 0.0, 2.6, 1.2);
-                sb.shadow(&spine, -0.5, 175);
-                sb.forge(
-                    &spine,
-                    Material::Bronze(if seam_resp.hovered() || seam_resp.dragged() {
-                        1.18
-                    } else {
-                        0.96
-                    }),
-                );
-                let mut knurl = Model::default();
-                for k in -4..=4 {
-                    let y = (k as f32) * 5.2;
-                    knurl.append(beveled_slab(0.0, y, 2.8, 1.0, 2.5, 3.6, 0.4));
-                }
-                sb.forge(&knurl, Material::BluedSteel(1.1));
-                sb.paint(ui.painter());
+    pub fn gang_switches(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let _ = gang_switch_bar(
+            ui,
+            water,
+            "gang-mode",
+            &["SURVEY", "FORGE", "INSPECT", "EXPORT"],
+            &mut self.gang_mode,
+            false,
+        );
+        ui.add_space(10.0);
+        let _ = gang_switch_bar(
+            ui,
+            water,
+            "gang-filter",
+            &["ALL", "ACTIVE", "FAVORED", "LOCKED", "STALE"],
+            &mut self.gang_filter,
+            true,
+        );
+    }
 
-                paint_engraved_text(
-                    ui.painter(),
-                    left_pane.center(),
-                    "DRAG KNURLED BULKHEAD ->",
-                    TypeRole::Label.monospace(ui.style()),
-                    chrome::MUTED,
-                    ink::KEYLINE,
-                );
-                paint_engraved_text(
-                    ui.painter(),
-                    right_pane.center() + vec2(0.0, -24.0),
-                    format!(
-                        "CORNER-BRACKETED PANE · CLOSES: {}",
-                        self.corner_close_count
-                    ),
-                    TypeRole::Label.monospace(ui.style()),
-                    chrome::TEXT,
-                    ink::KEYLINE,
-                );
-                if self.show_tag {
-                    let _ = paint_inspection_tag(
-                        ui.painter(),
-                        right_pane.center() + vec2(0.0, 18.0),
-                        "INSPECTION TAG · TOOLTIP SWATCH",
-                        "chamfered bronze rim · riveted slate",
-                        ui.style(),
-                    );
+    pub fn keycaps(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let _ = ui.horizontal_wrapped(|ui| {
+            let _ = forged_keycap(ui, "Ctrl+S", 0.0);
+            let _ = forged_keycap(ui, "Alt+F", 0.0);
+            let _ = forged_keycap(ui, "Shift+Tab", 0.0);
+            let _ = forged_keycap(ui, "Esc", 0.0);
+        });
+        ui.add_space(8.0);
+        let dt = frame_dt(ui.ctx());
+        ui.input(|i| {
+            for ev in &i.events {
+                if let egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = ev
+                {
+                    let mut s = String::new();
+                    if modifiers.ctrl {
+                        s.push_str("Ctrl+");
+                    }
+                    if modifiers.alt {
+                        s.push_str("Alt+");
+                    }
+                    if modifiers.shift {
+                        s.push_str("Shift+");
+                    }
+                    s.push_str(key.name());
+                    self.captured_key = s;
+                    self.capture_press = 1.0;
                 }
+            }
+        });
+        if self.capture_press > 0.0 {
+            self.capture_press = (self.capture_press - dt * 5.5).max(0.0);
+            ui.ctx().request_repaint();
+        }
+        let _ = ui.horizontal(|ui| {
+            let _ = ui.label(chrome::muted("LIVE KEY WELL (PRESS ANY KEY):"));
+            let cap_resp = forged_keycap(ui, &self.captured_key, self.capture_press);
+            if self.capture_press > 0.92 {
+                water.click(cap_resp.rect);
+            }
+        });
+    }
+
+    /// A hatch that opens, under its Lockout Grille when `locked`, over one
+    /// that never opens.
+    pub fn hatch(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
+        forged_section(
+            ui,
+            water,
+            "forged-hatch-demo",
+            "FORGED HINGED HATCH",
+            &mut self.section_open,
+            locked,
+            |ui| {
+                let _ = ui.label(chrome::muted(
+                    "The barrel hinge pivots 90° and emits a directional FoldWake.",
+                ));
             },
         );
+        ui.add_space(6.0);
+        let mut locked_sample = false;
+        forged_section(
+            ui,
+            water,
+            "forged-hatch-locked-sample",
+            "FORGED HATCH · 3D GRILLE",
+            &mut locked_sample,
+            true,
+            |_| {},
+        );
+    }
+
+    /// The checkbox's own grille beside the same law carried to a monoglyph
+    /// and a rail, both barred when `locked`.
+    pub fn lockout(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
+        let _ = ui.horizontal(|ui| {
+            let base_cb = ui
+                .add_enabled_ui(false, |ui| {
+                    Checkbox::without_text(&mut self.legacy_check)
+                        .size(MechanismSize::Large)
+                        .show(ui)
+                })
+                .inner;
+            water.checkbox(&base_cb);
+            ui.add_space(12.0);
+
+            let m_resp = ui
+                .add_enabled_ui(!locked, |ui| {
+                    Monoglyph::symbol(Symbol::Lock)
+                        .size(MechanismSize::Large)
+                        .show_latched(ui, &mut self.mono_latched)
+                })
+                .inner;
+            water.monoglyph(&m_resp);
+            if locked {
+                let r = m_resp.rect;
+                let mut gb = ForgeBatch::new(r.center());
+                // The Monoglyph allocates its lockout envelope, so
+                // the feet stand at the edge of its own rect.
+                let half = [r.width() * 0.5 - MOUNT, r.height() * 0.5 - MOUNT];
+                let grille = Grille::over(Edge::about(half), |x, y| {
+                    if x.abs() <= half[0] && y.abs() <= half[1] {
+                        HATCH
+                    } else {
+                        0.0
+                    }
+                })
+                .wrought(0.0);
+                grille.shade(&mut gb, RIM);
+                grille.fit(&mut gb);
+                gb.paint(ui.painter());
+                let tap = ui.interact(r, ui.make_persistent_id("cage-tap"), Sense::click());
+                if tap.clicked() {
+                    refusal_ping(water, r);
+                }
+            }
+            ui.add_space(14.0);
+
+            let rail_resp = ui
+                .add_enabled_ui(!locked, |ui| {
+                    Rail::new(&mut self.rail_val, 0.0..=1.0)
+                        .width(190.0)
+                        .show(ui)
+                })
+                .inner;
+            water.rail(&rail_resp);
+            if locked {
+                let r = rail_resp.rect;
+                let mut pb = ForgeBatch::new(r.center());
+                let pin_bar = cylinder_segment(
+                    Vec3::new(-r.width() * 0.44, 0.0, 5.2),
+                    Vec3::new(r.width() * 0.44, 0.0, 5.2),
+                    1.6,
+                    1.6,
+                    8,
+                );
+                let collar_l = cylinder_z(-r.width() * 0.42, 0.0, 1.5, 6.2, 4.2, 3.6, 10);
+                let collar_r = cylinder_z(r.width() * 0.42, 0.0, 1.5, 6.2, 4.2, 3.6, 10);
+                pb.shadow(&pin_bar, 1.5, 195);
+                pb.forge(&collar_l, Material::BluedSteel(1.1));
+                pb.forge(&collar_r, Material::BluedSteel(1.1));
+                pb.forge(&pin_bar, Material::Bronze(1.08));
+                pb.paint(ui.painter());
+                let tap = ui.interact(r, ui.make_persistent_id("pin-tap"), Sense::click());
+                if tap.clicked() {
+                    refusal_ping(water, r);
+                }
+            }
+        });
+    }
+
+    pub fn typewriter(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let dt = frame_dt(ui.ctx());
+        let (shud_dx, shud_active) = self.typewriter_shudder.offset(dt);
+        let aperture_w = ui.available_width().min(620.0);
+        let (outer_rect, _) = ui.allocate_exact_size(vec2(aperture_w, 40.0), Sense::hover());
+        let draw_rect = outer_rect.translate(vec2(shud_dx, 0.0));
+
+        let hw = draw_rect.width() * 0.5;
+        let hh = draw_rect.height() * 0.5;
+        let mut ab = ForgeBatch::new(draw_rect.center());
+        Liner::lining([hw, hh]).faced(&mut ab, [hw - 5.0, hh - 5.0], finish::CAST);
+
+        let fill_frac = ((self.typewriter_text.chars().count() as f32) / 48.0).clamp(0.0, 1.0);
+        self.carriage_x.target = fill_frac;
+        let car_moving = self.carriage_x.step(dt, 38.0, 0.78);
+        let pip_x = -(hw - 16.0) + (2.0 * (hw - 16.0)) * self.carriage_x.pos.clamp(0.0, 1.0);
+        let carriage = beveled_slab(pip_x, -(hh - 2.6), 6.5, 2.4, 2.6, 4.4, 0.8);
+        ab.shadow(&carriage, 2.6, 175);
+        ab.forge(&carriage, Material::Bronze(1.18));
+        ab.paint(ui.painter());
+
+        if car_moving || shud_active {
+            ui.ctx().request_repaint();
+        }
+
+        let inner_rect = draw_rect.shrink2(vec2(10.0, 7.0));
+        let before = self.typewriter_text.clone();
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner_rect));
+        let edit = child.add_sized(
+            inner_rect.size(),
+            egui::TextEdit::singleline(&mut self.typewriter_text)
+                .frame(egui::Frame::NONE)
+                .font(TypeRole::Body.monospace(child.style())),
+        );
+        if let Some(wake) = chrome::text_wake(ui, &edit, &before, &self.typewriter_text) {
+            water.text(wake);
+        }
+        if edit.has_focus()
+            && self.typewriter_text.is_empty()
+            && ui.input(|i| i.key_pressed(Key::Backspace))
+        {
+            self.typewriter_shudder.trigger();
+            refusal_ping(water, draw_rect);
+        }
+
+        ui.add_space(6.0);
+        let _ = ui.horizontal(|ui| {
+            let (_, hit) = forged_plate(
+                ui,
+                water,
+                "margin-refusal",
+                "SIMULATE MARGIN STOP REFUSAL",
+                None,
+                PlateFinish::Caution,
+                None,
+                false,
+                false,
+                220.0,
+            );
+            if hit {
+                self.typewriter_shudder.trigger();
+                refusal_ping(water, draw_rect);
+            }
+        });
+    }
+
+    pub fn bulkhead(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let c = Checkbox::new(&mut self.show_tag, "Show Forged Inspection Tag")
+            .label_side(LabelSide::Right)
+            .size(MechanismSize::Small)
+            .show(ui);
+        water.checkbox(&c);
+        ui.add_space(10.0);
+        brass_rule(ui);
+        ui.add_space(10.0);
+
+        let stage_w = ui.available_width();
+        let stage_h = 116.0;
+        let (stage_rect, _) = ui.allocate_exact_size(vec2(stage_w, stage_h), Sense::hover());
+        let split_x = stage_rect.left() + stage_w * self.split_ratio;
+        let seam_rect =
+            Rect::from_center_size(pos2(split_x, stage_rect.center().y), vec2(14.0, stage_h));
+        let seam_resp = ui.interact(
+            seam_rect,
+            ui.make_persistent_id("bulkhead-seam"),
+            Sense::drag(),
+        );
+        if seam_resp.dragged() {
+            let delta = seam_resp.drag_delta().x;
+            self.split_ratio = ((split_x + delta - stage_rect.left()) / stage_w).clamp(0.24, 0.76);
+            if delta.abs() > 0.2 {
+                water.poke(seam_rect, Poke::slide(1.6, delta * 3.0));
+            }
+        }
+
+        let left_pane = Rect::from_min_max(stage_rect.min, pos2(split_x - 8.0, stage_rect.max.y));
+        let right_pane = Rect::from_min_max(pos2(split_x + 8.0, stage_rect.min.y), stage_rect.max);
+
+        let _ = ui.painter().rect_filled(left_pane, 2.0, chrome::PAGE);
+        let _ = ui.painter().rect_stroke(
+            left_pane,
+            2.0,
+            Stroke::new(1.0, chrome::EDGE),
+            egui::StrokeKind::Inside,
+        );
+        let _ = ui.painter().rect_filled(right_pane, 2.0, chrome::PAGE);
+        let _ = ui.painter().rect_stroke(
+            right_pane,
+            2.0,
+            Stroke::new(1.0, chrome::EDGE),
+            egui::StrokeKind::Inside,
+        );
+
+        paint_corner_brackets(ui.painter(), right_pane, 22.0, 4.5, true);
+        let close =
+            CornerClose::new()
+                .size(MechanismSize::Small)
+                .show(ui, right_pane, "bracket-close");
+        water.corner_close(&close);
+        if close.clicked() {
+            self.corner_close_count = self.corner_close_count.saturating_add(1);
+        }
+
+        let mut sb = ForgeBatch::new(seam_rect.center());
+        let spine = beveled_slab(0.0, 0.0, 4.2, stage_h * 0.48, 0.0, 2.6, 1.2);
+        sb.shadow(&spine, -0.5, 175);
+        sb.forge(
+            &spine,
+            Material::Bronze(if seam_resp.hovered() || seam_resp.dragged() {
+                1.18
+            } else {
+                0.96
+            }),
+        );
+        let mut knurl = Model::default();
+        for k in -4..=4 {
+            let y = (k as f32) * 5.2;
+            knurl.append(beveled_slab(0.0, y, 2.8, 1.0, 2.5, 3.6, 0.4));
+        }
+        sb.forge(&knurl, Material::BluedSteel(1.1));
+        sb.paint(ui.painter());
+
+        paint_engraved_text(
+            ui.painter(),
+            left_pane.center(),
+            "DRAG KNURLED BULKHEAD ->",
+            TypeRole::Label.monospace(ui.style()),
+            chrome::MUTED,
+            ink::KEYLINE,
+        );
+        paint_engraved_text(
+            ui.painter(),
+            right_pane.center() + vec2(0.0, -24.0),
+            format!(
+                "CORNER-BRACKETED PANE · CLOSES: {}",
+                self.corner_close_count
+            ),
+            TypeRole::Label.monospace(ui.style()),
+            chrome::TEXT,
+            ink::KEYLINE,
+        );
+        if self.show_tag {
+            let _ = paint_inspection_tag(
+                ui.painter(),
+                right_pane.center() + vec2(0.0, 18.0),
+                "INSPECTION TAG · TOOLTIP SWATCH",
+                "chamfered bronze rim · riveted slate",
+                ui.style(),
+            );
+        }
     }
 }

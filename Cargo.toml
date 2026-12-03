@@ -57,7 +57,7 @@ name = "material_study_gallery"
 required-features = ["water"]
 
 [[example]]
-name = "swatch_atelier"
+name = "atelier"
 required-features = ["water", "foundry-atelier"]
 
 [[example]]

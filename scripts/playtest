@@ -1,8 +1,11 @@
 #!/bin/sh
 set -eu
 
-gallery=${1:?usage: scripts/playtest GALLERY OUTPUT_DIR}
-out=${2:?usage: scripts/playtest GALLERY OUTPUT_DIR}
+# The atelier is driven at one address of its ledger, `domain/page` or
+# `domain/page#exhibit`, as `atelier --ledger` lists them.
+gallery=${1:?usage: scripts/playtest GALLERY OUTPUT_DIR [ADDRESS]}
+out=${2:?usage: scripts/playtest GALLERY OUTPUT_DIR [ADDRESS]}
+address=${3:-}
 example=$gallery
 case "$gallery" in
     slider_gallery) ;;
@@ -12,7 +15,7 @@ case "$gallery" in
     drag_handle_gallery) ;;
     number_input_gallery) ;;
     material_study_gallery) ;;
-    swatch_atelier) ;;
+    atelier) ;;
     longinus_cursor_gallery) ;;
     widget_gallery) ;;
     # The portfolio still: the menagerie in a 1440x920 frame, at a scale whose
@@ -32,7 +35,7 @@ else
 fi
 app="$target/debug/examples/$example"
 if [ "${BRASS_PLAYTEST_SKIP_BUILD:-0}" -ne 1 ]; then
-    if [ "$gallery" = swatch_atelier ]; then
+    if [ "$gallery" = atelier ]; then
         cargo build --features foundry-atelier --example "$example"
     else
         cargo build --example "$example"
@@ -42,7 +45,7 @@ elif [ ! -x "$app" ]; then
     exit 1
 fi
 
-setsid "$app" >"$out/app.log" 2>&1 &
+setsid "$app" ${address:+"$address"} >"$out/app.log" 2>&1 &
 leader=$!
 cleanup() {
     kill -- "-$leader" 2>/dev/null || true
@@ -207,34 +210,24 @@ case "$gallery" in
         import -window "$window" "$out/hard-stop.png"
         xdotool mouseup 4
         ;;
-    swatch_atelier)
-        # Switch through the benches after the first by their number keys.
-        for pair in "2:plates-keys" "3:switchgear" "4:instruments" "5:materials" "6:foundry-optics" "7:type" "8:water-cursors"; do
-            key=${pair%%:*}
-            name=${pair#*:}
-            xdotool key --window "$window" "$key"
-            sleep 0.35
-            import -window "$window" "$out/$name.png"
-            if [ "$name" = foundry-optics ]; then
-                # The symbol witness lies below the register; strike it, then
-                # return the shared scroll to the top for the benches after.
-                xdotool mousemove --window "$window" 660 620
-                xdotool click --repeat 14 --delay 40 5
-                sleep 8
-                import -window "$window" "$out/foundry-optics-witness.png"
-                xdotool click --repeat 20 --delay 40 4
-                sleep 0.5
-                # The same witness in live production Monoglyphs.
-                xdotool mousemove --window "$window" 272 892
-                xdotool click 1
-                xdotool mousemove --window "$window" 660 620
-                xdotool click --repeat 9 --delay 40 5
-                sleep 1.5
-                import -window "$window" "$out/foundry-optics-production.png"
-                xdotool click --repeat 20 --delay 40 4
-                sleep 0.5
-            fi
-        done
+    atelier)
+        if [ "$address" = medium/optics ]; then
+            # The symbol witness lies below the register; strike it, then
+            # return the page's scroll to the top.
+            xdotool mousemove --window "$window" 660 620
+            xdotool click --repeat 14 --delay 40 5
+            sleep 8
+            import -window "$window" "$out/witness.png"
+            xdotool click --repeat 20 --delay 40 4
+            sleep 0.5
+            # The same witness in live production Monoglyphs.
+            xdotool mousemove --window "$window" 287 887
+            xdotool click 1
+            xdotool mousemove --window "$window" 660 620
+            xdotool click --repeat 9 --delay 40 5
+            sleep 1.5
+            import -window "$window" "$out/production.png"
+        fi
         ;;
     widget_gallery)
         # The numerical wheel owns its complete smoothed impulse. Its value and

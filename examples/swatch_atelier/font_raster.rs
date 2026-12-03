@@ -1,4 +1,5 @@
-//! Tab 8: Font Raster Atelier (preserved intact inside the unified Swatch Atelier).
+//! How application type is cut into pixels: every face under every raster
+//! law, and one pair under every witness.
 
 use std::sync::Arc;
 
@@ -435,31 +436,29 @@ impl SpecimenScale {
     }
 }
 
-pub struct FontRasterTab {
+pub struct FontRaster {
     face: usize,
     profile: usize,
     weight: Weight,
     transfer: Transfer,
-    wet: bool,
     scale: FontScale,
     scales: [SpecimenScale; FontScale::ALL.len()],
 }
 
-impl Default for FontRasterTab {
+impl Default for FontRaster {
     fn default() -> Self {
         Self {
             face: PRODUCTION_FACE_INDEX,
             profile: PRODUCTION_PROFILE_INDEX,
             weight: Weight::default(),
             transfer: PRODUCTION_TRANSFER,
-            wet: false,
             scale: FontScale::default(),
             scales: PRODUCTION_SCALES,
         }
     }
 }
 
-impl FontRasterTab {
+impl FontRaster {
     pub fn install(&self, ctx: &egui::Context) {
         install_fonts(ctx, self.weight);
     }
@@ -472,79 +471,94 @@ impl FontRasterTab {
         install_transfer(ctx, PRODUCTION_TRANSFER);
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, global_wet: &mut bool) {
-        self.wet = *global_wet;
-        install_transfer(ui.ctx(), self.transfer);
-        self.header(ui);
-        self.controls(ui);
-        *global_wet = self.wet;
-        ui.add_space(10.0);
-        self.target_selectors(ui);
-        ui.add_space(10.0);
-        self.focus_bench(ui, water);
-    }
-    fn header(&self, ui: &mut egui::Ui) {
-        let _title = ui.label(TypeRole::Title.text("FONT RASTER ATELIER"));
-        let _purpose = ui.label(TypeRole::Body.text(
-            "Native egui glyph atlas → production tessellator → WGPU. Judge at actual size.",
-        ));
-        let _conditions = ui.label(TypeRole::Label.text(format!(
-            "{} PIXELS PER POINT · {} · {} · {}",
-            ui.pixels_per_point(),
-            atelier_scale_label(self.scale),
-            self.transfer.name(),
-            if self.wet { "PRODUCTION WATER" } else { "DRY" },
-        )));
-        let _optics = ui.label(TypeRole::Body.text(
-            "Dry isolates raster law. Production Water admits the live tooltip lift and composite.",
-        ));
-    }
-
-    fn controls(&mut self, ui: &mut egui::Ui) {
-        let before_weight = self.weight;
-        let before_transfer = self.transfer;
-        let _frame = egui::Frame::new()
-            .fill(chrome::SURFACE)
-            .stroke(egui::Stroke::new(1.0, chrome::EDGE_STRONG))
-            .inner_margin(10)
-            .show(ui, |ui| {
-                let _controls = ui.horizontal_wrapped(|ui| {
-                    let _weight_label = ui.label(TypeRole::Label.text("WEIGHT"));
-                    for weight in [Weight::Regular, Weight::Emphasis] {
-                        let _response = ui.selectable_value(
-                            &mut self.weight,
-                            weight,
-                            TypeRole::Label.text(weight.name()),
-                        );
-                    }
-                    let _separator = ui.separator();
-                    let _transfer_label = ui.label(TypeRole::Label.text("ATLAS TRANSFER"));
-                    for transfer in Transfer::ALL {
-                        let _response = ui.selectable_value(
-                            &mut self.transfer,
-                            transfer,
-                            TypeRole::Label.text(transfer.name()),
-                        );
-                    }
-                    let _separator = ui.separator();
-                    let _response = ui.checkbox(&mut self.wet, "PRODUCTION WATER");
-                    let _separator = ui.separator();
-                    if ui
-                        .button(TypeRole::Label.text("RESET PRODUCTION"))
-                        .clicked()
-                    {
-                        *self = Self::default();
-                    }
-                });
-            });
-        if before_weight != self.weight || before_transfer != self.transfer {
+    /// What the whole glyph atlas is cut under: one weight, one transfer and
+    /// one type scale at a time, since the atlas holds one of each.
+    pub fn register(&mut self, ui: &mut egui::Ui) {
+        let (weight, transfer, scale) = (self.weight, self.transfer, self.scale);
+        let _controls = ui.horizontal_wrapped(|ui| {
+            let _weight_label = ui.label(TypeRole::Label.text("WEIGHT"));
+            for weight in [Weight::Regular, Weight::Emphasis] {
+                let _response = ui.selectable_value(
+                    &mut self.weight,
+                    weight,
+                    TypeRole::Label.text(weight.name()),
+                );
+            }
+            let _separator = ui.separator();
+            let _transfer_label = ui.label(TypeRole::Label.text("ATLAS TRANSFER"));
+            for transfer in Transfer::ALL {
+                let _response = ui.selectable_value(
+                    &mut self.transfer,
+                    transfer,
+                    TypeRole::Label.text(transfer.name()),
+                );
+            }
+            let _separator = ui.separator();
+            let _tier_label = ui.label(TypeRole::Label.text("TYPE SCALE"));
+            for scale in FontScale::ALL {
+                let _choice = ui.selectable_value(
+                    &mut self.scale,
+                    scale,
+                    TypeRole::Label.text(atelier_scale_label(scale)),
+                );
+            }
+            let _separator = ui.separator();
+            if ui
+                .button(TypeRole::Label.text("RESET PRODUCTION"))
+                .clicked()
+            {
+                *self = Self::default();
+            }
+        });
+        let _conditions =
+            ui.label(TypeRole::Label.text(format!("{} PIXELS PER POINT", ui.pixels_per_point())));
+        if (weight, transfer) != (self.weight, self.transfer) {
             install_fonts(ui.ctx(), self.weight);
             install_transfer(ui.ctx(), self.transfer);
-            ui.ctx().request_discard("Font atelier raster law changed");
+        }
+        if (weight, transfer, scale) != (self.weight, self.transfer, self.scale) {
+            ui.ctx().request_discard("Font raster register changed");
         }
     }
 
-    fn focus_bench(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+    /// Every face under every raster law at Body size: the production pair in
+    /// the hot ink, the pair on the specimen sheet selected. A click sends a
+    /// pair to the specimen sheet.
+    pub fn matrix(&mut self, ui: &mut egui::Ui) {
+        let scale = self.scales[scale_index(self.scale)];
+        let _grid = egui::Grid::new("font-raster-matrix")
+            .spacing([14.0, 3.0])
+            .show(ui, |ui| {
+                let _corner = ui.label("");
+                for profile in PROFILES {
+                    let _law = ui.label(TypeRole::Annotation.text(profile.name));
+                }
+                ui.end_row();
+                for (row, face) in FACES.iter().enumerate() {
+                    let _face = ui.label(TypeRole::Annotation.text(face.name));
+                    for (column, profile) in PROFILES.iter().enumerate() {
+                        let production =
+                            (row, column) == (PRODUCTION_FACE_INDEX, PRODUCTION_PROFILE_INDEX);
+                        let witness = RichText::new("Il1 O0Q rn")
+                            .font(scale.font(TypeRole::Body, family(*face, *profile)))
+                            .color(if production {
+                                chrome::HOT
+                            } else {
+                                chrome::TEXT
+                            });
+                        let chosen = (self.face, self.profile) == (row, column);
+                        if ui.selectable_label(chosen, witness).clicked() {
+                            (self.face, self.profile) = (row, column);
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+    }
+
+    /// The pair the matrix sent here, at every type role and under every
+    /// witness.
+    pub fn specimen(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let face = FACES[self.face];
         let profile = PROFILES[self.profile];
         let family = family(face, profile);
@@ -576,63 +590,6 @@ impl FontRasterTab {
                 ui.add_space(4.0);
                 tooltip_witness(ui, family, *scale);
             });
-    }
-
-    fn target_selectors(&mut self, ui: &mut egui::Ui) {
-        let before_scale = self.scale;
-        let _frame = egui::Frame::new()
-            .fill(chrome::SURFACE)
-            .stroke(egui::Stroke::new(1.0, chrome::EDGE_STRONG))
-            .inner_margin(10)
-            .show(ui, |ui| {
-                let _selectors = ui.horizontal(|ui| {
-                    let _face_label = ui.label(TypeRole::Label.text("FACE"));
-                    let _face = egui::ComboBox::from_id_salt("font-raster-face")
-                        .width(230.0)
-                        .height(620.0)
-                        .selected_text(TypeRole::Body.text(FACES[self.face].name))
-                        .show_ui(ui, |ui| {
-                            for (index, face) in FACES.iter().copied().enumerate() {
-                                let _choice = ui.selectable_value(
-                                    &mut self.face,
-                                    index,
-                                    TypeRole::Body.text(face.name),
-                                );
-                            }
-                        });
-                    let _separator = ui.separator();
-                    let _profile_label = ui.label(TypeRole::Label.text("RASTER LAW"));
-                    let _profile = egui::ComboBox::from_id_salt("font-raster-profile")
-                        .width(190.0)
-                        .height(260.0)
-                        .selected_text(TypeRole::Body.text(PROFILES[self.profile].name))
-                        .show_ui(ui, |ui| {
-                            for (index, profile) in PROFILES.iter().copied().enumerate() {
-                                let _choice = ui.selectable_value(
-                                    &mut self.profile,
-                                    index,
-                                    TypeRole::Body.text(profile.name),
-                                );
-                            }
-                        });
-                    let _separator = ui.separator();
-                    let _tier_label = ui.label(TypeRole::Label.text("TYPE SCALE"));
-                    for scale in FontScale::ALL {
-                        let _choice = ui.selectable_value(
-                            &mut self.scale,
-                            scale,
-                            TypeRole::Label.text(atelier_scale_label(scale)),
-                        );
-                    }
-                });
-                let _selection = ui.label(TypeRole::Label.text(format!(
-                    "{} · {}",
-                    FACES[self.face].province, PROFILES[self.profile].province,
-                )));
-            });
-        if self.scale != before_scale {
-            ui.ctx().request_discard("Font atelier scale tier changed");
-        }
     }
 }
 

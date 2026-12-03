@@ -1,27 +1,31 @@
-//! Tab 5: Semantic Material Expansion Lab — live 3D foundry specimens across
-//! 8 candidate Poolrooms materials + live Verdigris oxidation & contrast assemblies.
+//! The material table on stock forms: every finish as a specimen, the
+//! blued-steel contrast rig, verdigris by age, and the enamels that carry
+//! meaning.
+
+use std::f32::consts::PI;
 
 use brass_foundry::{Model, Vec3};
 use brass_poolrooms::{
-    chrome::{self, Rail, TypeRole},
+    chrome::{self, TypeRole},
     egui::{self, Sense, pos2, vec2},
     water::Surface,
 };
 
+use super::apparatus::variable;
 use super::forge::{
     ForgeBatch, Liner, beveled_slab, cylinder_segment, cylinder_z, fluted_knob,
-    paint_engraved_text, sphere_dome, swatch_bay, tab_heading, torus_ring,
+    paint_engraved_text, sphere_dome, torus_ring,
 };
 use super::materials::{ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, ink};
 
-pub struct AlloysTab {
+pub struct Finishes {
     exposure: f32,
     patina_age: f32,
     jewel_glow: f32,
     spin_angle: f32,
 }
 
-impl Default for AlloysTab {
+impl Default for Finishes {
     fn default() -> Self {
         Self {
             exposure: 1.0,
@@ -32,162 +36,143 @@ impl Default for AlloysTab {
     }
 }
 
-impl AlloysTab {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        tab_heading(
+/// The exposure the table's finishes are forged at when nothing sweeps it.
+const EXPOSURE: f32 = 1.0;
+
+impl Finishes {
+    /// The two variables every sheet of the page follows.
+    pub fn register(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        variable(
             ui,
-            "ALLOYS, PATINAS & SEMANTIC COATINGS",
-            "every material shares the ONE 60° Poolrooms key light — secondary alloys earn existence only by carrying semantic meaning",
+            water,
+            "EXPOSURE",
+            &mut self.exposure,
+            0.55..=1.45,
+            EXPOSURE,
         );
+        variable(ui, water, "TURN", &mut self.spin_angle, -PI..=PI, 0.45);
+    }
 
-        swatch_bay(
-            ui,
-            "01 · LIVE FOUNDRY CALIBRATION",
-            "sweep exposure, verdigris patina age (stale/historical oxidation), jewel luminescence, and specimen rotation",
-            |ui| {
-                let _ = ui.horizontal_wrapped(|ui| {
-                    let _ = ui.label(chrome::eyebrow("EXPOSURE"));
-                    let r1 = Rail::new(&mut self.exposure, 0.55..=1.45)
-                        .width(160.0)
-                        .show(ui);
-                    water.rail(&r1);
-                    ui.add_space(16.0);
-
-                    let _ = ui.label(chrome::eyebrow("VERDIGRIS AGE"));
-                    let r2 = Rail::new(&mut self.patina_age, 0.0..=1.0)
-                        .width(170.0)
-                        .show(ui);
-                    water.rail(&r2);
-                    ui.add_space(16.0);
-
-                    let _ = ui.label(chrome::eyebrow("JEWEL GLOW"));
-                    let r3 = Rail::new(&mut self.jewel_glow, 0.0..=1.3)
-                        .width(150.0)
-                        .show(ui);
-                    water.rail(&r3);
-                    ui.add_space(16.0);
-
-                    let _ = ui.label(chrome::eyebrow("KNOB PHASE"));
-                    let r4 = Rail::new(
-                        &mut self.spin_angle,
-                        -std::f32::consts::PI..=std::f32::consts::PI,
-                    )
-                    .width(150.0)
-                    .show(ui);
-                    water.rail(&r4);
-                });
-            },
-        );
-
-        ui.add_space(12.0);
-
-        // 2. 8-MATERIAL 3D SPECIMEN MATRIX
-        swatch_bay(
-            ui,
-            "02 · EIGHT-MATERIAL SPECIMEN MATRIX (SPHERE · CYLINDER · BEVELED PLAQUE · FLUTED KNOB)",
-            "live material laws under the 60° key, seen from infinity + directional cast shadows",
-            |ui| {
-                let specs: [(&str, &str, Material); 8] = [
-                    (
-                        "BARE BRONZE",
-                        "live actuators (shipped)",
-                        Material::Bronze(self.exposure),
-                    ),
-                    (
-                        "DARKENED BRONZE",
-                        "fixed casings (shipped)",
-                        Material::Darkened(self.exposure),
-                    ),
-                    (
-                        "MIRROR POLISHED",
-                        "ceremonial / needles",
-                        Material::Polished,
-                    ),
-                    (
-                        "BLUED STEEL",
-                        "shafts, rails, rivets",
-                        Material::BluedSteel(self.exposure),
-                    ),
-                    (
-                        "VERDIGRIS PATINA",
-                        "stale / aged / historical",
-                        Material::Verdigris {
-                            age: self.patina_age,
-                            exposure: self.exposure,
-                        },
-                    ),
-                    (
-                        "WARM BONE ENAMEL",
-                        "high-contrast dial faces",
-                        Material::BoneEnamel(self.exposure),
-                    ),
-                    (
-                        "OIL-RUBBED PEWTER",
-                        "quiet secondary hardware",
-                        Material::Pewter(self.exposure),
-                    ),
-                    (
-                        "DOMED JEWEL GLASS",
-                        "annunciators & lenses",
-                        Material::JewelGlass {
-                            tint: ENAMEL_CAUTION,
-                            glow: self.jewel_glow,
-                        },
-                    ),
-                ];
-
-                let _ = egui::Grid::new("alloy-specimen-grid")
-                    .num_columns(4)
-                    .spacing(vec2(12.0, 12.0))
-                    .show(ui, |ui| {
-                        for (idx, (name, role, mat)) in specs.into_iter().enumerate() {
-                            self.show_material_card(ui, name, role, mat);
-                            if idx % 4 == 3 {
-                                ui.end_row();
-                            }
-                        }
-                    });
-            },
-        );
-
-        ui.add_space(12.0);
-
-        // 3. COMPOUND CONTRAST ASSEMBLIES
-        ui.columns(2, |cols| {
-            swatch_bay(
-                &mut cols[0],
-                "03 · WHY BLUED STEEL EARNS ITS PLACE",
-                "left: bronze actuator over blued-steel rail & rivets · right: monochrome bronze",
-                |ui| {
-                    let _ = ui.horizontal(|ui| {
-                        self.show_contrast_rig(ui, Material::BluedSteel(self.exposure), "BRONZE + BLUED STEEL");
-                        ui.add_space(18.0);
-                        self.show_contrast_rig(ui, Material::Darkened(self.exposure), "MONOCHROME BRONZE");
-                    });
+    /// Every finish of the table on the four stock forms, over the variable
+    /// each of the two parametric finishes owns.
+    pub fn specimens(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let specs: [(&str, &str, Material); 8] = [
+            (
+                "BARE BRONZE",
+                "live actuators (shipped)",
+                Material::Bronze(self.exposure),
+            ),
+            (
+                "DARKENED BRONZE",
+                "fixed casings (shipped)",
+                Material::Darkened(self.exposure),
+            ),
+            (
+                "MIRROR POLISHED",
+                "ceremonial / needles",
+                Material::Polished,
+            ),
+            (
+                "BLUED STEEL",
+                "shafts, rails, rivets",
+                Material::BluedSteel(self.exposure),
+            ),
+            (
+                "VERDIGRIS PATINA",
+                "stale / aged / historical",
+                Material::Verdigris {
+                    age: self.patina_age,
+                    exposure: self.exposure,
                 },
-            );
-
-            swatch_bay(
-                &mut cols[1],
-                "04 · FRESH VS OXIDIZED STALE PLAQUES & SEMANTIC ENAMELS",
-                "verdigris communicates aged/cached state without text clutter · four guarded engraving enamels",
-                |ui| {
-                    let _ = ui.horizontal_wrapped(|ui| {
-                        self.show_age_medallion(ui, 0.0, "FRESH · 0%");
-                        self.show_age_medallion(ui, self.patina_age * 0.5, "AGED");
-                        self.show_age_medallion(ui, self.patina_age, "STALE");
-                        ui.add_space(10.0);
-                        for (lbl, rgb, seed) in [
-                            ("DANGER", ENAMEL_DANGER, 1),
-                            ("LOVE", ENAMEL_LOVE, 2),
-                            ("CAUTION", ENAMEL_CAUTION, 3),
-                            ("OPTIMAL", ENAMEL_OPTIMAL, 4),
-                        ] {
-                            self.show_enamel_chip(ui, lbl, rgb, seed);
-                        }
-                    });
+            ),
+            (
+                "WARM BONE ENAMEL",
+                "high-contrast dial faces",
+                Material::BoneEnamel(self.exposure),
+            ),
+            (
+                "OIL-RUBBED PEWTER",
+                "quiet secondary hardware",
+                Material::Pewter(self.exposure),
+            ),
+            (
+                "DOMED JEWEL GLASS",
+                "annunciators & lenses",
+                Material::JewelGlass {
+                    tint: ENAMEL_CAUTION,
+                    glow: self.jewel_glow,
                 },
+            ),
+        ];
+
+        let _ = egui::Grid::new("alloy-specimen-grid")
+            .num_columns(4)
+            .spacing(vec2(12.0, 12.0))
+            .show(ui, |ui| {
+                for (idx, (name, role, mat)) in specs.into_iter().enumerate() {
+                    self.show_material_card(ui, name, role, mat);
+                    if idx % 4 == 3 {
+                        ui.end_row();
+                    }
+                }
+            });
+        ui.add_space(8.0);
+        variable(
+            ui,
+            water,
+            "VERDIGRIS AGE",
+            &mut self.patina_age,
+            0.0..=1.0,
+            0.62,
+        );
+        variable(
+            ui,
+            water,
+            "JEWEL GLOW",
+            &mut self.jewel_glow,
+            0.0..=1.3,
+            0.85,
+        );
+    }
+
+    pub fn blued_steel(&mut self, ui: &mut egui::Ui) {
+        let _ = ui.horizontal(|ui| {
+            self.show_contrast_rig(
+                ui,
+                Material::BluedSteel(self.exposure),
+                "BRONZE + BLUED STEEL",
             );
+            ui.add_space(18.0);
+            self.show_contrast_rig(ui, Material::Darkened(self.exposure), "MONOCHROME BRONZE");
+        });
+    }
+
+    /// Verdigris from fresh to wholly oxidised, in quarters.
+    pub fn patina(&mut self, ui: &mut egui::Ui) {
+        let _ = ui.horizontal_wrapped(|ui| {
+            for (age, caption) in [
+                (0.0, "FRESH · 0%"),
+                (0.25, "25%"),
+                (0.5, "50%"),
+                (0.75, "75%"),
+                (1.0, "STALE · 100%"),
+            ] {
+                self.show_age_medallion(ui, age, caption);
+            }
+        });
+    }
+
+    /// The four enamels that carry meaning.
+    pub fn enamels(&mut self, ui: &mut egui::Ui) {
+        let _ = ui.horizontal_wrapped(|ui| {
+            for (lbl, rgb, seed) in [
+                ("DANGER", ENAMEL_DANGER, 1),
+                ("LOVE", ENAMEL_LOVE, 2),
+                ("CAUTION", ENAMEL_CAUTION, 3),
+                ("OPTIMAL", ENAMEL_OPTIMAL, 4),
+            ] {
+                self.show_enamel_chip(ui, lbl, rgb, seed);
+            }
         });
     }
 

@@ -17,10 +17,7 @@ use self::{
     dial::{Dial, Rose},
     runner::{Bed, Engraving, Runner, Spin},
 };
-use super::{
-    forge::{swatch_bay, tab_heading},
-    switchgear::{Fitting, yoke_toggle},
-};
+use super::forge::swatch_bay;
 
 /// Water impulse of a stop struck at the hand's full pace, and the closing
 /// pace beneath which a touch is silent.
@@ -92,16 +89,6 @@ fn bay(
                 .color(chrome::HOT),
         );
     });
-}
-
-/// What a kind of selector is for, heading its column.
-fn role(ui: &mut egui::Ui, kind: &str, province: &str) {
-    let _ = ui.label(chrome::eyebrow(kind));
-    let _ = ui.scope(|ui| {
-        ui.set_max_width(ui.available_width() - 28.0);
-        let _ = ui.label(chrome::muted(province));
-    });
-    ui.add_space(8.0);
 }
 
 /// One runner on the proof sheet.
@@ -253,7 +240,7 @@ impl Twin {
     fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         bay(
             ui,
-            "10 · ONE VALUE, BOTH MECHANISMS",
+            "ONE VALUE, BOTH MECHANISMS",
             "each is a view of the same value: move either, and the other follows with its own inertia",
             false,
             |ui| {
@@ -277,17 +264,15 @@ impl Twin {
     }
 }
 
-/// The selector proof sheet: runners down one column, dials down the other,
-/// and under both one value that the two kinds share.
-pub struct SelectorsTab {
-    /// Whether the last bay of each column stands under its Lockout Grille.
-    locked: bool,
+/// The selector proof sheets: the runners, the dials, and one value that the
+/// two kinds share.
+pub struct Selectors {
     runners: [RunnerBay; 6],
     dials: [DialBay; 4],
     twin: Twin,
 }
 
-impl Default for SelectorsTab {
+impl Default for Selectors {
     fn default() -> Self {
         let spin = Spin {
             options: &SMOKING,
@@ -297,10 +282,9 @@ impl Default for SelectorsTab {
             scale: 1.0,
         };
         Self {
-            locked: false,
             runners: [
                 RunnerBay::new(
-                    "00 · RUNNER ANATOMY AT TWICE SIZE",
+                    "RUNNER ANATOMY AT TWICE SIZE",
                     "sapphire crystal in a bronze bezel, sliding by friction on two plain rails · a sheet grip off each long edge, flared, and bent round its rail into the void · a triangular detent · a tongue on each end that seats in a socket cut in its stanchion",
                     Spin {
                         options: &PHENOTYPE,
@@ -310,13 +294,13 @@ impl Default for SelectorsTab {
                     1,
                 ),
                 RunnerBay::new(
-                    "01 · BLACK BED",
+                    "BLACK BED",
                     "black recess, light ink · rails and stanchions stand in a hole cased with one strip of bent sheet, with void all round them and nothing beneath",
                     spin,
                     2,
                 ),
                 RunnerBay::new(
-                    "02 · LAMPLIT STENCIL",
+                    "LAMPLIT STENCIL",
                     "a black stencil over a lamp the runner carries beneath it",
                     Spin {
                         options: &FIELDS,
@@ -326,7 +310,7 @@ impl Default for SelectorsTab {
                     1,
                 ),
                 RunnerBay::new(
-                    "03 · SLIDE RULE",
+                    "SLIDE RULE",
                     "bone scale, soot ink, two-line engraving",
                     Spin {
                         options: &SUBSTANCES,
@@ -336,7 +320,7 @@ impl Default for SelectorsTab {
                     0,
                 ),
                 RunnerBay::new(
-                    "04 · LADDER",
+                    "LADDER",
                     "engravings too long to stand abreast stack down a vertical rail; type is never squeezed",
                     Spin {
                         options: &HORMONES,
@@ -346,7 +330,7 @@ impl Default for SelectorsTab {
                     0,
                 ),
                 RunnerBay::new(
-                    "05 · SIDING & LOCKOUT",
+                    "SIDING & LOCKOUT",
                     "no choice is a place: a hatched siding parks the runner · the grille fills the hand volume and leaves the state legible",
                     Spin {
                         options: &SEX,
@@ -359,28 +343,28 @@ impl Default for SelectorsTab {
             ],
             dials: [
                 DialBay::new(
-                    "06 · DIAL ANATOMY AT TWICE SIZE",
+                    "DIAL ANATOMY AT TWICE SIZE",
                     "a bronze knob, fluted for the fingers and crowned, dished where one rivet holds it to its axle, carrying a triangular nose · its axle through a hole no wider than itself, so nothing stands round it but the panel · its detent and its hitch out of sight beneath it · stamped plaques, each with its nearest corner drawn out to where the nose meets it",
                     &WATCH,
                     2.0,
                     1,
                 ),
                 DialBay::new(
-                    "07 · SIX STATIONS",
+                    "SIX STATIONS",
                     "the most one dial carries · plaques of any length stand level round the dial, each with its nearest corner on its notch's bearing",
                     &TIDE,
                     1.0,
                     2,
                 ),
                 DialBay::new(
-                    "08 · FIVE STATIONS",
+                    "FIVE STATIONS",
                     "an odd count stands one plaque straight above the spindle, centred on its bearing and clear of its neighbours · fewer stations keep the same pitch and the same click",
                     &REFRESH,
                     1.0,
                     0,
                 ),
                 DialBay::new(
-                    "09 · TWO STATIONS & LOCKOUT",
+                    "TWO STATIONS & LOCKOUT",
                     "the plunger's wire mesh, pillowed over the knob and the sweep of its nose · every wire's end beaten flat and screwed to the panel · the nose and the plaques stay legible through it",
                     &UNITS,
                     1.0,
@@ -398,49 +382,35 @@ impl Default for SelectorsTab {
     }
 }
 
-impl SelectorsTab {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        tab_heading(
-            ui,
-            "SELECTORS · ONE OF N",
-            "click an option, drag the mechanism, or focus it and use the arrow keys · the value changes at once and the mechanism follows with its own inertia · flip WET/DRY to change the crystal's bend and every ring-down",
-        );
-        let _ = ui.horizontal(|ui| {
-            let _ = ui.label(chrome::eyebrow("LOCKOUT GRILLES"));
-            let _ = yoke_toggle(
-                ui,
-                water,
-                "selector-lockout",
-                &mut self.locked,
-                Fitting::free(["LOCKED", "FREE"]),
-            );
-        });
-        ui.add_space(10.0);
+impl Selectors {
+    /// Every runner, two abreast; the last stands under its Lockout Grille
+    /// when `locked`.
+    pub fn runner(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
+        let last = self.runners.len() - 1;
         ui.columns(2, |columns| {
-            let [rail, rose] = columns else {
-                return;
-            };
-            role(
-                rail,
-                "RUNNER",
-                "for a choice that changes what the page shows: a tab, a mode, a subject · the frame makes the chosen engraving the loudest thing on the rail",
-            );
-            let last = self.runners.len() - 1;
             for (index, bay) in self.runners.iter_mut().enumerate() {
-                bay.show(rail, water, self.locked && index == last);
-                rail.add_space(10.0);
-            }
-            role(
-                rose,
-                "DIAL",
-                "for an ambient setting, turned seldom and read at a glance · every plaque keeps its full length and equal weight; the nose alone carries the choice",
-            );
-            let last = self.dials.len() - 1;
-            for (index, bay) in self.dials.iter_mut().enumerate() {
-                bay.show(rose, water, self.locked && index == last);
-                rose.add_space(10.0);
+                let column = &mut columns[index % 2];
+                bay.show(column, water, locked && index == last);
+                column.add_space(10.0);
             }
         });
+    }
+
+    /// Every dial, two abreast; the last stands under its Lockout Grille when
+    /// `locked`.
+    pub fn dial(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
+        let last = self.dials.len() - 1;
+        ui.columns(2, |columns| {
+            for (index, bay) in self.dials.iter_mut().enumerate() {
+                let column = &mut columns[index % 2];
+                bay.show(column, water, locked && index == last);
+                column.add_space(10.0);
+            }
+        });
+    }
+
+    /// One value on a runner and a dial at once.
+    pub fn twin(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         self.twin.show(ui, water);
     }
 }

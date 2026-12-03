@@ -27,3 +27,4 @@ brass_poolrooms: Brass Poolrooms low-level visual language and water physics; in
 ## routes
 - Designing, judging or simplifying a visible part → `docs/design-language.md`
 - Naming visible Poolrooms objects → `docs/glossary.md`; reuse its nouns exactly, never near-synonyms
+- Adding, placing or marking an Atelier exhibit → `../docs/atelier.md`; its row goes in the ledger of `examples/atelier.rs`

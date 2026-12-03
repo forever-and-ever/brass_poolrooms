@@ -1,4 +1,4 @@
-//! Tab 2: Guarded Safety Switch ("Molotov Cover"), Yoke Toggles,
+//! Guarded Safety Switch ("Molotov Cover"), Yoke Toggles,
 //! Drop-Shutter Louvered Rack, Notched Barrel Drum, and Dual-Carriage Colliding Rail.
 
 use std::f32::consts::FRAC_PI_2;
@@ -13,7 +13,7 @@ use brass_poolrooms::{
 use super::forge::{
     ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
     floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
-    sphere_dome, swatch_bay, tab_heading,
+    sphere_dome,
 };
 use super::lockout::{Edge, Grille};
 use super::materials::{
@@ -421,13 +421,12 @@ impl GuardedSwitch {
     clippy::struct_excessive_bools,
     reason = "swatch bench holds independent interactive toggles for five switchgear mechanisms"
 )]
-pub struct SwitchgearTab {
+pub struct Switchgear {
     guard_danger: GuardedSwitch,
     guard_love: GuardedSwitch,
     guard_brass: GuardedSwitch,
     toggle_a: bool,
     toggle_b: bool,
-    toggles_locked: bool,
     tri_toggle: i8, // -1, 0, +1
     tri_spring: Spring1D,
     shutter_open: bool,
@@ -442,7 +441,7 @@ pub struct SwitchgearTab {
     dual_bumper_flash: f32,
 }
 
-impl Default for SwitchgearTab {
+impl Default for Switchgear {
     fn default() -> Self {
         Self {
             guard_danger: GuardedSwitch::new(true),
@@ -454,7 +453,6 @@ impl Default for SwitchgearTab {
             guard_brass: GuardedSwitch::new(true),
             toggle_a: true,
             toggle_b: false,
-            toggles_locked: false,
             tri_toggle: 0,
             tri_spring: Spring1D::resting(0.0),
             shutter_open: true,
@@ -489,154 +487,79 @@ const DRUM_ITEMS: [&str; 6] = [
     "DAMPED",
 ];
 
-impl SwitchgearTab {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        tab_heading(
-            ui,
-            "SWITCHGEAR · SAFETY COVERS, TOGGLES, SHUTTERS & COLLIDING RAILS",
-            "charismatic mechanical rituals with true over-center bi-stability, hinged flip-guards, and sprung bumper collisions",
-        );
-
-        ui.columns(2, |cols| {
-            // 1. GUARDED SAFETY SWITCHES ("MOLOTOV COVERS")
-            swatch_bay(
-                &mut cols[0],
-                "01 · GUARDED SAFETY SWITCHES (MOLOTOV FLIP-COVERS)",
-                "click to flip the spring-loaded wire hood 90° -> strike the recessed plunger -> fires a seismic thwack",
-                |ui| {
-                    let _ = ui.horizontal(|ui| {
-                        self.guard_danger.show(
-                            ui,
-                            water,
-                            "guard-danger",
-                            "PURGE (AUTO)",
-                            Some(ENAMEL_DANGER),
-                        );
-                        ui.add_space(10.0);
-                        self.guard_love.show(
-                            ui,
-                            water,
-                            "guard-love",
-                            "SEAL (HOLD)",
-                            Some(ENAMEL_LOVE),
-                        );
-                        ui.add_space(10.0);
-                        self.guard_brass.show(
-                            ui,
-                            water,
-                            "guard-brass",
-                            "OVERRIDE",
-                            None,
-                        );
-                    });
-                },
+impl Switchgear {
+    pub fn guarded(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let _ = ui.horizontal(|ui| {
+            self.guard_danger.show(
+                ui,
+                water,
+                "guard-danger",
+                "PURGE (AUTO)",
+                Some(ENAMEL_DANGER),
             );
-
-            swatch_bay(
-                &mut cols[1],
-                "02 · YOKE TOGGLES (OVER-CENTER SNAP)",
-                "click or drag across top dead centre · a yoke across the throw, on a shaft that comes up out of the dark from a pivot fixed beneath the middle of its aperture · the standard casing, one strip of thin dark sheet bent round the faceplate, and the same sheet driven flush into the aperture · locked out under the plunger's wire mesh, every wire's end beaten flat and screwed down outside the casing",
-                |ui| {
-                    let flood = Fitting {
-                        locked: self.toggles_locked,
-                        ..Fitting::free(["FLOOD", "DRAIN"])
-                    };
-                    let _ = ui.horizontal(|ui| {
-                        let _ = yoke_toggle(
-                            ui,
-                            water,
-                            "toggle-a",
-                            &mut self.toggle_a,
-                            Fitting::free(["LIVE", "SAFE"]),
-                        );
-                        ui.add_space(14.0);
-                        let _ = yoke_toggle(ui, water, "toggle-b", &mut self.toggle_b, flood);
-                        ui.add_space(18.0);
-                        self.show_tri_toggle(ui, water);
-                    });
-                    ui.add_space(10.0);
-                    let _ = ui.horizontal(|ui| {
-                        let _ = ui.label(chrome::eyebrow("LOCKOUT GRILLES"));
-                        let _ = yoke_toggle(
-                            ui,
-                            water,
-                            "toggle-lockout",
-                            &mut self.toggles_locked,
-                            Fitting::free(["LOCKED", "FREE"]),
-                        );
-                        ui.add_space(18.0);
-                        let _ = ui.label(chrome::eyebrow("AT THRICE SIZE"));
-                        let _ = yoke_toggle(
-                            ui,
-                            water,
-                            "toggle-b-thrice",
-                            &mut self.toggle_b,
-                            Fitting {
-                                scale: 3.0,
-                                ..flood
-                            },
-                        );
-                    });
-                    ui.add_space(12.0);
-                    let _ = ui.label(chrome::muted(
-                        "Reserves high physical drama for consequential master modes — distinct from recessed Checkbox.",
-                    ));
-                },
-            );
+            ui.add_space(10.0);
+            self.guard_love
+                .show(ui, water, "guard-love", "SEAL (HOLD)", Some(ENAMEL_LOVE));
+            ui.add_space(10.0);
+            self.guard_brass
+                .show(ui, water, "guard-brass", "OVERRIDE", None);
         });
-
-        ui.add_space(12.0);
-
-        ui.columns(2, |cols| {
-            // 3. DROP-SHUTTER LOUVERED RACK (DROPDOWN REPLACEMENT)
-            swatch_bay(
-                &mut cols[0],
-                "03 · DROP-SHUTTER LOUVERED RACK (RETIRING COMBOBOX)",
-                "unhook the latched brass header to cascade engraved bronze slats downward over the pool",
-                |ui| {
-                    self.show_drop_shutter(ui, water);
-                },
-            );
-
-            // 4. NOTCHED BARREL DRUM (3-FACET CYLINDRICAL ENUM SELECTOR)
-            swatch_bay(
-                &mut cols[1],
-                "04 · NOTCHED BARREL DRUM (3-FACET CYLINDRICAL SELECTOR)",
-                "scroll or drag vertically to index through discrete curved cylindrical bronze facets",
-                |ui| {
-                    self.show_barrel_drum(ui, water);
-                },
-            );
-        });
-
-        ui.add_space(12.0);
-
-        // 5. DUAL-CARRIAGE COLLIDING RAIL (RANGE TRANSPORT)
-        swatch_bay(
-            ui,
-            "05 · DUAL-CARRIAGE COLLIDING RAIL (SPRUNG BUMPER RANGE TRANSPORT)",
-            "opposing prismatic bronze carriages with twin linkages · drag MIN into MAX to trigger physical bumper collision",
-            |ui| {
-                let _ = ui.horizontal(|ui| {
-                    let c = Checkbox::new(
-                        &mut self.dual_push_through,
-                        "Push-Through Coupling (railcars push each other instead of bouncing)",
-                    )
-                    .label_side(LabelSide::Right)
-                    .size(MechanismSize::Small)
-                    .show(ui);
-                    water.checkbox(&c);
-                });
-                ui.add_space(8.0);
-                self.show_dual_rail(ui, water);
-            },
-        );
     }
 
-    fn show_tri_toggle(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+    /// Two toggles, the second under its Lockout Grille when `locked`, and
+    /// that second again at thrice size.
+    pub fn yoke(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
+        let flood = Fitting {
+            locked,
+            ..Fitting::free(["FLOOD", "DRAIN"])
+        };
+        let _ = ui.horizontal(|ui| {
+            let _ = yoke_toggle(
+                ui,
+                water,
+                "toggle-a",
+                &mut self.toggle_a,
+                Fitting::free(["LIVE", "SAFE"]),
+            );
+            ui.add_space(14.0);
+            let _ = yoke_toggle(ui, water, "toggle-b", &mut self.toggle_b, flood);
+        });
+        ui.add_space(10.0);
+        let _ = ui.horizontal(|ui| {
+            let _ = ui.label(chrome::eyebrow("AT THRICE SIZE"));
+            let _ = yoke_toggle(
+                ui,
+                water,
+                "toggle-b-thrice",
+                &mut self.toggle_b,
+                Fitting {
+                    scale: 3.0,
+                    ..flood
+                },
+            );
+        });
+    }
+
+    pub fn dual_rail(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let _ = ui.horizontal(|ui| {
+            let c = Checkbox::new(
+                &mut self.dual_push_through,
+                "Push-Through Coupling (railcars push each other instead of bouncing)",
+            )
+            .label_side(LabelSide::Right)
+            .size(MechanismSize::Small)
+            .show(ui);
+            water.checkbox(&c);
+        });
+        ui.add_space(8.0);
+        self.show_dual_rail(ui, water);
+    }
+
+    /// A lever of three throws, under its Lockout Grille when `locked`.
+    pub fn tri_toggle(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
         let (rect, resp) = ui.allocate_exact_size(vec2(118.0, 56.0), Sense::click_and_drag());
         let mut changed = false;
-        if self.toggles_locked {
+        if locked {
             if resp.clicked() || resp.drag_started() {
                 refusal_ping(water, rect);
             }
@@ -667,7 +590,7 @@ impl SwitchgearTab {
 
         let dt = frame_dt(ui.ctx());
         self.tri_spring.target = f32::from(self.tri_toggle);
-        if (self.toggles_locked || !resp.dragged()) && self.tri_spring.step(dt, 32.0, 0.54) {
+        if (locked || !resp.dragged()) && self.tri_spring.step(dt, 32.0, 0.54) {
             ui.ctx().request_repaint();
         }
         chrome::shallow_tension(ui, &resp);
@@ -681,7 +604,7 @@ impl SwitchgearTab {
             1.2 * 0.72,
             21.0,
             [10.5, 3.4],
-            self.toggles_locked,
+            locked,
         );
         batch.paint(ui.painter());
 
@@ -706,7 +629,7 @@ impl SwitchgearTab {
         }
     }
 
-    fn show_drop_shutter(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+    pub fn drop_shutter(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let width = ui.available_width().min(340.0);
         let header_h = 32.0;
         let slat_h = 26.0;
@@ -818,7 +741,7 @@ impl SwitchgearTab {
         );
     }
 
-    fn show_barrel_drum(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+    pub fn barrel_drum(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let width = ui.available_width().min(300.0);
         let height = 96.0;
         let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click_and_drag());

@@ -1,6 +1,5 @@
-//! Tab 4: Sight-Glass Manometers, Jewelled Bullseye Annunciators (with live
-//! Radiator water pulsing for unsettled leases), Edgewise Galvanometers, and
-//! Rough-Enamel Pigment Wells.
+//! Sight glasses, annunciators, galvanometers, and the rough-enamel pigment
+//! wells.
 
 use std::f32::consts::PI;
 
@@ -14,7 +13,7 @@ use brass_poolrooms::{
 use super::{
     forge::{
         ForgeBatch, Liner, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad,
-        frame_dt, paint_engraved_text, sphere_dome, swatch_bay, tab_heading, torus_ring,
+        frame_dt, paint_engraved_text, sphere_dome, torus_ring,
     },
     materials::{
         ENAMEL_BONE, ENAMEL_CAUTION, ENAMEL_COBALT, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL,
@@ -41,7 +40,7 @@ const PIGMENTS: [(&str, [f32; 3], u32); 7] = [
     ("SOOT", ENAMEL_SOOT, 77),
 ];
 
-pub struct InstrumentsTab {
+pub struct Instruments {
     manometer_target: f32,
     manometer_level: Spring1D,
     auto_fill: bool,
@@ -55,7 +54,7 @@ pub struct InstrumentsTab {
     clock_sec: f32,
 }
 
-impl Default for InstrumentsTab {
+impl Default for Instruments {
     fn default() -> Self {
         Self {
             manometer_target: 0.64,
@@ -76,254 +75,251 @@ impl Default for InstrumentsTab {
     }
 }
 
-impl InstrumentsTab {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+impl Instruments {
+    pub fn sight_glass(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let dt = frame_dt(ui.ctx());
+        if self.auto_fill {
+            self.manometer_target += dt * 0.24;
+            if self.manometer_target >= 1.0 {
+                self.manometer_target = 0.0;
+            }
+            ui.ctx().request_repaint();
+        }
+        self.manometer_level.target = self.manometer_target;
+        if self.manometer_level.step(dt, 14.0, 0.44) {
+            ui.ctx().request_repaint();
+        }
+
+        let _ = ui.horizontal(|ui| {
+            let r = Rail::new(&mut self.manometer_target, 0.0..=1.0)
+                .width(230.0)
+                .show(ui);
+            water.rail(&r);
+            ui.add_space(10.0);
+            let (_, toggle) = forged_plate(
+                ui,
+                water,
+                "mano-cycle",
+                if self.auto_fill {
+                    "STOP SURGE"
+                } else {
+                    "AUTO SURGE"
+                },
+                None,
+                PlateFinish::Bronze,
+                Some(self.auto_fill),
+                false,
+                false,
+                116.0,
+            );
+            if toggle {
+                self.auto_fill = !self.auto_fill;
+            }
+        });
+        ui.add_space(10.0);
+        self.show_horizontal_manometer(ui);
+        ui.add_space(10.0);
+        let _ = ui.horizontal(|ui| {
+            Self::show_vertical_manometer(ui, self.manometer_level.pos, "PRESSURE", ENAMEL_CAUTION);
+            ui.add_space(18.0);
+            Self::show_vertical_manometer(
+                ui,
+                (1.0 - self.manometer_level.pos * 0.72).clamp(0.0, 1.0),
+                "RESERVE",
+                ENAMEL_OPTIMAL,
+            );
+            ui.add_space(18.0);
+            Self::show_vertical_manometer(
+                ui,
+                (self.manometer_level.pos * self.manometer_level.pos).clamp(0.0, 1.0),
+                "THERMAL",
+                ENAMEL_DANGER,
+            );
+        });
+    }
+
+    pub fn annunciator(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let dt = frame_dt(ui.ctx());
         self.clock_sec += dt;
+        // Advance lease state machine
+        if let LeasePhase::Leased {
+            elapsed_ms,
+            will_fail,
+        } = self.lease
+        {
+            let next_ms = elapsed_ms.saturating_add((dt * 1000.0) as u32);
+            if next_ms >= 2_400 {
+                self.lease = if will_fail {
+                    LeasePhase::Faulted
+                } else {
+                    LeasePhase::SettledOptimal
+                };
+            } else {
+                self.lease = LeasePhase::Leased {
+                    elapsed_ms: next_ms,
+                    will_fail,
+                };
+            }
+            ui.ctx().request_repaint();
+        }
 
-        tab_heading(
-            ui,
-            "INSTRUMENTS · SIGHT-GLASSES, ANNUNCIATORS, GALVANOMETERS, PIGMENT WELLS & FINE POSITIONERS",
-            "determinate progress, unsettled-lease radiators, second-order analog meters, semantic rough-enamel cakes, and machinist kinematics",
-        );
-
-        ui.columns(2, |cols| {
-            // 1. SIGHT-GLASS MANOMETERS
-            swatch_bay(
-                &mut cols[0],
-                "01 · SIGHT-GLASS MANOMETERS (RETIRING EGUI::PROGRESSBAR)",
-                "glass capillary tubes in machined bronze collars · damped amber liquid meniscus & floating bronze plumb",
-                |ui| {
-                    if self.auto_fill {
-                        self.manometer_target += dt * 0.24;
-                        if self.manometer_target >= 1.0 {
-                            self.manometer_target = 0.0;
-                        }
-                        ui.ctx().request_repaint();
-                    }
-                    self.manometer_level.target = self.manometer_target;
-                    if self.manometer_level.step(dt, 14.0, 0.44) {
-                        ui.ctx().request_repaint();
-                    }
-
-                    let _ = ui.horizontal(|ui| {
-                        let r = Rail::new(&mut self.manometer_target, 0.0..=1.0)
-                            .width(230.0)
-                            .show(ui);
-                        water.rail(&r);
-                        ui.add_space(10.0);
-                        let (_, toggle) = forged_plate(
-                            ui,
-                            water,
-                            "mano-cycle",
-                            if self.auto_fill { "STOP SURGE" } else { "AUTO SURGE" },
-                            None,
-                            PlateFinish::Bronze,
-                            Some(self.auto_fill),
-                            false,
-                            false,
-                            116.0,
-                        );
-                        if toggle {
-                            self.auto_fill = !self.auto_fill;
-                        }
-                    });
-                    ui.add_space(10.0);
-                    self.show_horizontal_manometer(ui);
-                    ui.add_space(10.0);
-                    let _ = ui.horizontal(|ui| {
-                        Self::show_vertical_manometer(ui, self.manometer_level.pos, "PRESSURE", ENAMEL_CAUTION);
-                        ui.add_space(18.0);
-                        Self::show_vertical_manometer(
-                            ui,
-                            (1.0 - self.manometer_level.pos * 0.72).clamp(0.0, 1.0),
-                            "RESERVE",
-                            ENAMEL_OPTIMAL,
-                        );
-                        ui.add_space(18.0);
-                        Self::show_vertical_manometer(
-                            ui,
-                            (self.manometer_level.pos * self.manometer_level.pos).clamp(0.0, 1.0),
-                            "THERMAL",
-                            ENAMEL_DANGER,
-                        );
-                    });
-                },
+        // Static reference bank of all 5 semantic lamps
+        let pulse = 0.65 + 0.35 * (self.clock_sec * 4.2).sin();
+        let _ = ui.horizontal_wrapped(|ui| {
+            Self::show_annunciator(
+                ui,
+                water,
+                "idle-lamp",
+                "IDLE",
+                [70.0, 68.0, 64.0],
+                0.05,
+                false,
             );
-
-            // 2. JEWELLED BULLSEYE ANNUNCIATORS + LIVE LEASE RADIATOR
-            swatch_bay(
-                &mut cols[1],
-                "02 · JEWELLED BULLSEYE ANNUNCIATORS & UNSETTLED LEASE",
-                "faceted domed cabochon glass in knurled bronze bezels · unsettled leases continuously radiate ripples into water",
-                |ui| {
-                    // Advance lease state machine
-                    if let LeasePhase::Leased {
-                        elapsed_ms,
-                        will_fail,
-                    } = self.lease
-                    {
-                        let next_ms = elapsed_ms.saturating_add((dt * 1000.0) as u32);
-                        if next_ms >= 2_400 {
-                            self.lease = if will_fail {
-                                LeasePhase::Faulted
-                            } else {
-                                LeasePhase::SettledOptimal
-                            };
-                        } else {
-                            self.lease = LeasePhase::Leased {
-                                elapsed_ms: next_ms,
-                                will_fail,
-                            };
-                        }
-                        ui.ctx().request_repaint();
-                    }
-
-                    // Static reference bank of all 5 semantic lamps
-                    let pulse = 0.65 + 0.35 * (self.clock_sec * 4.2).sin();
-                    let _ = ui.horizontal_wrapped(|ui| {
-                        Self::show_annunciator(ui, water, "idle-lamp", "IDLE", [70.0, 68.0, 64.0], 0.05, false);
-                        Self::show_annunciator(ui, water, "lease-lamp", "LEASED", ENAMEL_CAUTION, pulse * 1.15, true);
-                        Self::show_annunciator(ui, water, "opt-lamp", "OPTIMAL", ENAMEL_OPTIMAL, 0.92, false);
-                        Self::show_annunciator(ui, water, "caut-lamp", "CAUTION", ENAMEL_CAUTION, 0.78, false);
-                        Self::show_annunciator(ui, water, "fault-lamp", "FAULT", ENAMEL_DANGER, 1.05, false);
-                    });
-
-                    ui.add_space(12.0);
-                    let _ = ui.label(chrome::eyebrow("INTERACTIVE ASYNC LEASE LIFECYCLE"));
-                    ui.add_space(6.0);
-                    let (label, tint, glow, radiating) = match self.lease {
-                        LeasePhase::Idle => ("READY", [70.0, 68.0, 64.0], 0.06, false),
-                        LeasePhase::Leased { .. } => ("UNSETTLED · PULSING", ENAMEL_CAUTION, pulse * 1.25, true),
-                        LeasePhase::SettledOptimal => ("CONFIRMED OPTIMAL", ENAMEL_OPTIMAL, 1.0, false),
-                        LeasePhase::Faulted => ("LEASE FAULTED", ENAMEL_DANGER, 1.15, false),
-                    };
-                    let _ = ui.horizontal(|ui| {
-                        Self::show_annunciator(ui, water, "live-lease", label, tint, glow, radiating);
-                        ui.add_space(12.0);
-                        let _ = ui.vertical(|ui| {
-                            let (_, ok_go) = forged_plate(
-                                ui,
-                                water,
-                                "lease-ok",
-                                "START LEASE (SETTLE)",
-                                None,
-                                PlateFinish::Optimal,
-                                None,
-                                matches!(self.lease, LeasePhase::Leased { .. }),
-                                false,
-                                180.0,
-                            );
-                            if ok_go {
-                                self.lease = LeasePhase::Leased {
-                                    elapsed_ms: 0,
-                                    will_fail: false,
-                                };
-                            }
-                            ui.add_space(6.0);
-                            let (_, fail_go) = forged_plate(
-                                ui,
-                                water,
-                                "lease-fail",
-                                "START LEASE (FAULT)",
-                                None,
-                                PlateFinish::Danger,
-                                None,
-                                matches!(self.lease, LeasePhase::Leased { .. }),
-                                false,
-                                180.0,
-                            );
-                            if fail_go {
-                                self.lease = LeasePhase::Leased {
-                                    elapsed_ms: 0,
-                                    will_fail: true,
-                                };
-                            }
-                            ui.add_space(6.0);
-                            let (_, reset_idle) = forged_plate(
-                                ui,
-                                water,
-                                "lease-idle",
-                                "CLEAR TO IDLE",
-                                None,
-                                PlateFinish::Bronze,
-                                None,
-                                false,
-                                false,
-                                180.0,
-                            );
-                            if reset_idle {
-                                self.lease = LeasePhase::Idle;
-                            }
-                        });
-                    });
-                },
+            Self::show_annunciator(
+                ui,
+                water,
+                "lease-lamp",
+                "LEASED",
+                ENAMEL_CAUTION,
+                pulse * 1.15,
+                true,
             );
+            Self::show_annunciator(
+                ui,
+                water,
+                "opt-lamp",
+                "OPTIMAL",
+                ENAMEL_OPTIMAL,
+                0.92,
+                false,
+            );
+            Self::show_annunciator(
+                ui,
+                water,
+                "caut-lamp",
+                "CAUTION",
+                ENAMEL_CAUTION,
+                0.78,
+                false,
+            );
+            Self::show_annunciator(ui, water, "fault-lamp", "FAULT", ENAMEL_DANGER, 1.05, false);
         });
 
         ui.add_space(12.0);
+        let _ = ui.label(chrome::eyebrow("INTERACTIVE ASYNC LEASE LIFECYCLE"));
+        ui.add_space(6.0);
+        let (label, tint, glow, radiating) = match self.lease {
+            LeasePhase::Idle => ("READY", [70.0, 68.0, 64.0], 0.06, false),
+            LeasePhase::Leased { .. } => {
+                ("UNSETTLED · PULSING", ENAMEL_CAUTION, pulse * 1.25, true)
+            }
+            LeasePhase::SettledOptimal => ("CONFIRMED OPTIMAL", ENAMEL_OPTIMAL, 1.0, false),
+            LeasePhase::Faulted => ("LEASE FAULTED", ENAMEL_DANGER, 1.15, false),
+        };
+        let _ = ui.horizontal(|ui| {
+            Self::show_annunciator(ui, water, "live-lease", label, tint, glow, radiating);
+            ui.add_space(12.0);
+            let _ = ui.vertical(|ui| {
+                let (_, ok_go) = forged_plate(
+                    ui,
+                    water,
+                    "lease-ok",
+                    "START LEASE (SETTLE)",
+                    None,
+                    PlateFinish::Optimal,
+                    None,
+                    matches!(self.lease, LeasePhase::Leased { .. }),
+                    false,
+                    180.0,
+                );
+                if ok_go {
+                    self.lease = LeasePhase::Leased {
+                        elapsed_ms: 0,
+                        will_fail: false,
+                    };
+                }
+                ui.add_space(6.0);
+                let (_, fail_go) = forged_plate(
+                    ui,
+                    water,
+                    "lease-fail",
+                    "START LEASE (FAULT)",
+                    None,
+                    PlateFinish::Danger,
+                    None,
+                    matches!(self.lease, LeasePhase::Leased { .. }),
+                    false,
+                    180.0,
+                );
+                if fail_go {
+                    self.lease = LeasePhase::Leased {
+                        elapsed_ms: 0,
+                        will_fail: true,
+                    };
+                }
+                ui.add_space(6.0);
+                let (_, reset_idle) = forged_plate(
+                    ui,
+                    water,
+                    "lease-idle",
+                    "CLEAR TO IDLE",
+                    None,
+                    PlateFinish::Bronze,
+                    None,
+                    false,
+                    false,
+                    180.0,
+                );
+                if reset_idle {
+                    self.lease = LeasePhase::Idle;
+                }
+            });
+        });
+    }
 
-        ui.columns(2, |cols| {
-            // 3. EDGEWISE GALVANOMETERS
-            swatch_bay(
-                &mut cols[0],
-                "03 · EDGEWISE GALVANOMETERS (SECOND-ORDER NEEDLE DAMPING)",
-                "warm bone-enamel & dark-bronze arcs · compare lively underdamped vs critical vs heavy oil damping",
-                |ui| {
-                    let _ = ui.horizontal(|ui| {
-                        let r = Rail::new(&mut self.galvo_target, 0.0..=1.0)
-                            .width(240.0)
-                            .show(ui);
-                        water.rail(&r);
-                        ui.add_space(10.0);
-                        let (_, kick) = forged_plate(
-                            ui,
-                            water,
-                            "galvo-kick",
-                            "IMPULSE KICK",
-                            None,
-                            PlateFinish::Caution,
-                            None,
-                            false,
-                            false,
-                            120.0,
-                        );
-                        if kick {
-                            self.galvo_under.vel += 6.5;
-                            self.galvo_crit.vel += 6.5;
-                            self.galvo_over.vel += 6.5;
-                        }
-                    });
-                    self.galvo_under.target = self.galvo_target;
-                    self.galvo_crit.target = self.galvo_target;
-                    self.galvo_over.target = self.galvo_target;
-                    let m1 = self.galvo_under.step(dt, 18.0, 0.20);
-                    let m2 = self.galvo_crit.step(dt, 14.0, 0.92);
-                    let m3 = self.galvo_over.step(dt, 12.0, 2.25);
-                    if m1 || m2 || m3 {
-                        ui.ctx().request_repaint();
-                    }
-
-                    ui.add_space(8.0);
-                    let _ = ui.horizontal_wrapped(|ui| {
-                        Self::show_galvanometer(ui, self.galvo_under.pos, "UNDERDAMPED", true);
-                        ui.add_space(8.0);
-                        Self::show_galvanometer(ui, self.galvo_crit.pos, "CRITICAL", false);
-                        ui.add_space(8.0);
-                        Self::show_galvanometer(ui, self.galvo_over.pos, "HEAVY OIL", true);
-                    });
-                },
+    pub fn galvanometer(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let dt = frame_dt(ui.ctx());
+        let _ = ui.horizontal(|ui| {
+            let r = Rail::new(&mut self.galvo_target, 0.0..=1.0)
+                .width(240.0)
+                .show(ui);
+            water.rail(&r);
+            ui.add_space(10.0);
+            let (_, kick) = forged_plate(
+                ui,
+                water,
+                "galvo-kick",
+                "IMPULSE KICK",
+                None,
+                PlateFinish::Caution,
+                None,
+                false,
+                false,
+                120.0,
             );
+            if kick {
+                self.galvo_under.vel += 6.5;
+                self.galvo_crit.vel += 6.5;
+                self.galvo_over.vel += 6.5;
+            }
+        });
+        self.galvo_under.target = self.galvo_target;
+        self.galvo_crit.target = self.galvo_target;
+        self.galvo_over.target = self.galvo_target;
+        let m1 = self.galvo_under.step(dt, 18.0, 0.20);
+        let m2 = self.galvo_crit.step(dt, 14.0, 0.92);
+        let m3 = self.galvo_over.step(dt, 12.0, 2.25);
+        if m1 || m2 || m3 {
+            ui.ctx().request_repaint();
+        }
 
-            // 4. ROUGH-ENAMEL PIGMENT WELLS
-            swatch_bay(
-                &mut cols[1],
-                "04 · ROUGH-ENAMEL PIGMENT WELLS (PALETTE / COATING SWATCHES)",
-                "recessed bronze paint pans extending Danger & Love procedural grain · click a well to coat the test plunger",
-                |ui| {
-                    self.show_pigment_wells(ui, water, dt);
-                },
-            );
+        ui.add_space(8.0);
+        let _ = ui.horizontal_wrapped(|ui| {
+            Self::show_galvanometer(ui, self.galvo_under.pos, "UNDERDAMPED", true);
+            ui.add_space(8.0);
+            Self::show_galvanometer(ui, self.galvo_crit.pos, "CRITICAL", false);
+            ui.add_space(8.0);
+            Self::show_galvanometer(ui, self.galvo_over.pos, "HEAVY OIL", true);
         });
     }
 
@@ -553,7 +549,8 @@ impl InstrumentsTab {
         );
     }
 
-    fn show_pigment_wells(&mut self, ui: &mut egui::Ui, water: &mut Surface, dt: f32) {
+    pub fn pigment_wells(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let dt = frame_dt(ui.ctx());
         let _ = ui.horizontal(|ui| {
             // Left: 7 recessed bronze paint pans
             let _ = ui.vertical(|ui| {

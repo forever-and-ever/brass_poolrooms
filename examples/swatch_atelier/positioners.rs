@@ -14,7 +14,7 @@ use brass_poolrooms::{
 use super::{
     forge::{
         ForgeBatch, Liner, Spring1D, beveled_slab, cylinder_segment, cylinder_z, fluted_knob,
-        frame_dt, paint_engraved_text, sphere_dome, swatch_bay, swirl_wake, torus_ring,
+        frame_dt, paint_engraved_text, sphere_dome, swirl_wake, torus_ring,
     },
     materials::{ENAMEL_OPTIMAL, Material, finish},
     plates::{PlateFinish, forged_plate},
@@ -45,29 +45,7 @@ impl Default for Positioners {
 }
 
 impl Positioners {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        ui.columns(2, |cols| {
-            swatch_bay(
-                &mut cols[0],
-                "05 · CONCENTRIC VERNIER BARREL & ROLLING ODOMETER",
-                "outer knurled coarse ring (+/-10) · inner scalloped fine barrel (+/-0.1) · live momentum digit drums",
-                |ui| {
-                    self.show_vernier_and_odometer(ui, water);
-                },
-            );
-
-            swatch_bay(
-                &mut cols[1],
-                "06 · MACHINIST'S XY COMPOUND STAGE (2D DOVETAIL PAD)",
-                "orthogonal dovetail rails · rotating edge micrometers · 2D bow-wave wake · double-click springs to origin",
-                |ui| {
-                    self.show_xy_stage(ui, water);
-                },
-            );
-        });
-    }
-
-    fn show_vernier_and_odometer(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+    pub fn vernier(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _ = ui.horizontal(|ui| {
             // Concentric Dual-Ring Vernier Dial
             let size = vec2(176.0, 176.0);
@@ -267,7 +245,7 @@ impl Positioners {
             .circle_filled(pos2(dot_x, rect.center().y + 12.0), 2.4, chrome::HOT);
     }
 
-    fn show_xy_stage(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+    pub fn stage(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let side = 196.0;
         let (rect, resp) =
             ui.allocate_exact_size(vec2(side + 30.0, side + 26.0), Sense::click_and_drag());

@@ -145,4 +145,4 @@ this section.
 
 The foundry still forges for a point eye 80 points above each die
 (`EYE_Z` in `foundry/src/lib.rs`). That is a debt against this section, not
-a second law. The Swatch Atelier already forges for the parallel eye.
+a second law. The Atelier's experimental exhibits already forge for the parallel eye.

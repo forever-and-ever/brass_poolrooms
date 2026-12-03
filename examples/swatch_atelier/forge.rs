@@ -1,5 +1,5 @@
 //! Shared solid-geometry builders, the anvil that forges them, spring
-//! kinematics, and architectural trim for the Poolrooms Swatch Atelier.
+//! kinematics, and architectural trim for the Atelier's experimental exhibits.
 //!
 //! Every 3D swatch here is real coherent x-y-z geometry under the single
 //! Poolrooms 60° key light `L = (0, -1/2, sqrt(3)/2)`, seen by an eye at
@@ -1156,11 +1156,4 @@ pub fn swatch_bay<R>(
             add(ui)
         })
         .inner
-}
-
-/// Top heading for an atelier tab.
-pub fn tab_heading(ui: &mut egui::Ui, title: &str, subtitle: &str) {
-    let _ = ui.label(chrome::title(title));
-    let _ = ui.label(chrome::muted(subtitle));
-    ui.add_space(10.0);
 }
