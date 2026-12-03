@@ -1,24 +1,33 @@
 use brass_poolrooms::{
     chrome::{
         self, Checkbox, CornerClose, Coupled, CouplingGap, DateReels, DateSpool, DragHandle,
-        ForgePin, GregorianDay, Keycap, LabelSide, MechanismSize, MnemonicText, Monoglyph,
-        MonoglyphFinish, NumberInput, Rail, ScrewScroll, Section, SortDetent, SortToggle, Symbol,
-        TypeRole, WheelPlane,
+        ForgePin, GregorianDay, Keycap, LabelSide, LonginusCursor, MechanismSize, MnemonicText,
+        Monoglyph, MonoglyphFinish, NumberInput, Rail, ScrewScroll, Section, SortDetent,
+        SortToggle, Symbol, TypeRole, WheelPlane,
     },
-    egui,
+    egui::{self, Color32, CustomCursorImage, Pos2},
     water::Surface,
 };
+
+/// An exhibit's title and law, as a gallery of its own heads it.
+fn heading(ui: &mut egui::Ui, title: &str, law: &str, gap: f32) {
+    let _title = ui.label(chrome::title(title));
+    let _law = ui.label(chrome::muted(law));
+    ui.add_space(gap);
+}
 
 #[derive(Default)]
 pub struct Typography;
 
 impl Typography {
+    pub const LAW: &'static str = "semantic hierarchy · hidden metrics · annotation is never prose";
+
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        let _title = ui.label(chrome::title("APPLICATION TYPE ROLES"));
-        let _law = ui.label(chrome::muted(
-            "semantic hierarchy · hidden metrics · annotation is never prose",
-        ));
-        ui.add_space(16.0);
+        heading(ui, "APPLICATION TYPE ROLES", Self::LAW, 16.0);
+        self.body(ui);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui) {
         for role in TypeRole::ALL {
             let _row = ui.horizontal(|ui| {
                 let _name = ui.add_sized(
@@ -41,13 +50,15 @@ impl Typography {
 pub struct Scrolls;
 
 impl Scrolls {
-    pub fn show(&mut self, ui: &mut egui::Ui) {
-        let _title = ui.label(chrome::title("LEAD-SCREW SCROLL TRANSPORT"));
-        let _law = ui.label(chrome::muted(
-            "30° helix · captive bronze nut · six-cove welded handwheels · fixed gauge",
-        ));
-        ui.add_space(16.0);
+    pub const LAW: &'static str =
+        "30° helix · captive bronze nut · six-cove welded handwheels · fixed gauge";
 
+    pub fn show(&mut self, ui: &mut egui::Ui) {
+        heading(ui, "LEAD-SCREW SCROLL TRANSPORT", Self::LAW, 16.0);
+        self.body(ui);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui) {
         let _pair = ui.horizontal_top(|ui| {
             scroll_column(ui, "short-ledger", "SHORT LEDGER · FAST SHAFT", 14);
             ui.add_space(20.0);
@@ -100,13 +111,15 @@ impl Default for Closures {
 }
 
 impl Closures {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _title = ui.label(chrome::title("CORNER CLOSURE"));
-        let _law = ui.label(chrome::muted(
-            "corner-bisected socket · die-sunk X · sprung swept-volume coupling",
-        ));
-        ui.add_space(18.0);
+    pub const LAW: &'static str =
+        "corner-bisected socket · die-sunk X · sprung swept-volume coupling";
 
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        heading(ui, "CORNER CLOSURE", Self::LAW, 18.0);
+        self.body(ui, water);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _gauges = ui.horizontal_top(|ui| {
             for (index, (size, open)) in MechanismSize::ALL
                 .into_iter()
@@ -172,13 +185,14 @@ impl Closures {
 pub struct Handles;
 
 impl Handles {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _title = ui.label(chrome::title("DRAG HANDLES · TWIN-TIE ASSEMBLIES"));
-        let _law = ui.label(chrome::muted(
-            "knurled friction pad · rigid bail · optional sprung bail hinge",
-        ));
-        ui.add_space(20.0);
+    pub const LAW: &'static str = "knurled friction pad · rigid bail · optional sprung bail hinge";
 
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        heading(ui, "DRAG HANDLES · TWIN-TIE ASSEMBLIES", Self::LAW, 20.0);
+        self.body(ui, water);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _friction = ui.horizontal(|ui| {
             let assembly = Coupled::horizontal_with_gap(
                 ui,
@@ -235,13 +249,15 @@ impl Handles {
 pub struct Pins;
 
 impl Pins {
-    pub fn show(&mut self, ui: &mut egui::Ui) {
-        let _title = ui.label(chrome::title("FORGE PINS"));
-        let _law = ui.label(chrome::muted(
-            "coordinate-fixed shaft · raised spherical grip · large die owns the native pin cursor",
-        ));
-        ui.add_space(16.0);
+    pub const LAW: &'static str =
+        "coordinate-fixed shaft · raised spherical grip · large die owns the native pin cursor";
 
+    pub fn show(&mut self, ui: &mut egui::Ui) {
+        heading(ui, "FORGE PINS", Self::LAW, 16.0);
+        self.body(ui);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui) {
         let _gauges = ui.horizontal(|ui| {
             for size in MechanismSize::ALL {
                 let _gauge = ui.allocate_ui_with_layout(
@@ -295,13 +311,21 @@ impl Default for Symbols {
 }
 
 impl Symbols {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _title = ui.label(chrome::title("SYMBOLOGY ARMORY"));
-        let _law = ui.label(chrome::muted(
-            "one semantic mark · one Unicode cut · one typographic die per mechanism gauge · a gap is a gauge the mark refuses",
-        ));
-        ui.add_space(16.0);
+    pub const LAW: &'static str = "one semantic mark · one Unicode cut · one typographic die per mechanism gauge · a gap is a gauge the mark refuses";
 
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        heading(ui, "SYMBOLOGY ARMORY", Self::LAW, 16.0);
+        self.body(ui, water);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        Self::catalogue(ui, water);
+        ui.add_space(8.0);
+        self.mechanics(ui, water);
+    }
+
+    /// Every symbol at every gauge that admits it.
+    pub fn catalogue(ui: &mut egui::Ui, water: &mut Surface) {
         for size in MechanismSize::ALL {
             let name = match size {
                 MechanismSize::Small => "SMALL",
@@ -331,8 +355,11 @@ impl Symbols {
             }
             ui.add_space(8.0);
         }
+    }
 
-        ui.add_space(8.0);
+    /// What a monoglyph does beyond bearing a mark: latch, lock out, and take
+    /// a finish.
+    pub fn mechanics(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _latches = ui.horizontal(|ui| {
             let _name = ui.add_sized(
                 [74.0, MechanismSize::Large.side()],
@@ -414,13 +441,14 @@ impl Default for Sorts {
 }
 
 impl Sorts {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _title = ui.label(chrome::title("SORTING DETENTS"));
-        let _law = ui.label(chrome::muted(
-            "fixed hollow casing · signed pointer pressure · turning shear",
-        ));
-        ui.add_space(16.0);
+    pub const LAW: &'static str = "fixed hollow casing · signed pointer pressure · turning shear";
 
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        heading(ui, "SORTING DETENTS", Self::LAW, 16.0);
+        self.body(ui, water);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _gauges = ui.horizontal(|ui| {
             for (size, detent) in MechanismSize::ALL.into_iter().zip(&mut self.detents) {
                 let _gauge = ui.vertical_centered(|ui| {
@@ -443,13 +471,22 @@ impl Sorts {
 pub struct Legends;
 
 impl Legends {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _title = ui.label(chrome::title("COMMAND LEGENDS"));
-        let _law = ui.label(chrome::muted(
-            "one mnemonic underline · typed shortcut legend · inherited enabled state",
-        ));
-        ui.add_space(16.0);
+    pub const LAW: &'static str =
+        "one mnemonic underline · typed shortcut legend · inherited enabled state";
 
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        heading(ui, "COMMAND LEGENDS", Self::LAW, 16.0);
+        self.body(ui, water);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        Self::legends(ui, water);
+        ui.add_space(16.0);
+        Self::sections(ui, water);
+    }
+
+    /// The legends alone, as far as the disclosures beneath them.
+    pub fn legends(ui: &mut egui::Ui, water: &mut Surface) {
         let _buttons = ui.horizontal(|ui| {
             let open = MnemonicText::new("Open archive", 'O').widget_text(ui);
             let _open = ui.add(egui::Button::new(open));
@@ -476,7 +513,10 @@ impl Legends {
             let _caption = ui.label(chrome::muted("DISABLED COMMAND"));
             let _cap = Keycap::new("Alt+R").show(ui);
         });
-        ui.add_space(16.0);
+    }
+
+    /// A section in each of its standings: active, and locked out.
+    pub fn sections(ui: &mut egui::Ui, water: &mut Surface) {
         let section = Section::new("ACTIVE PANEL")
             .default_open(true)
             .active(true)
@@ -514,13 +554,15 @@ impl Default for Numbers {
 }
 
 impl Numbers {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _title = ui.label(chrome::title("NUMERICAL THUMBWHEELS"));
-        let _law = ui.label(chrome::muted(
-            "scalloped oblate wheel · exact scalar register · torsional hard stops",
-        ));
-        ui.add_space(20.0);
+    pub const LAW: &'static str =
+        "scalloped oblate wheel · exact scalar register · torsional hard stops";
 
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        heading(ui, "NUMERICAL THUMBWHEELS", Self::LAW, 20.0);
+        self.body(ui, water);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _fine = ui.horizontal(|ui| {
             let response = NumberInput::new(&mut self.fine, -2.0..=2.0, 0.005, 3)
                 .wheel_plane(WheelPlane::YZ)
@@ -618,13 +660,15 @@ impl Default for Sliders {
 }
 
 impl Sliders {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _title = ui.label(chrome::title("POOLROOMS SLIDER"));
-        let _law = ui.label(chrome::muted(
-            "drag, click or wheel · offset slider-crank · swept-volume water coupling",
-        ));
-        ui.add_space(24.0);
+    pub const LAW: &'static str =
+        "drag, click or wheel · offset slider-crank · swept-volume water coupling";
 
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        heading(ui, "POOLROOMS SLIDER", Self::LAW, 24.0);
+        self.body(ui, water);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _label = ui.horizontal(|ui| {
             let _name = ui.label(chrome::eyebrow("UNRESTRICTED TRAVEL · SIX STATIONS"));
             let _value = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -688,13 +732,15 @@ impl Default for Checkboxes {
 }
 
 impl Checkboxes {
-    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _title = ui.label(chrome::title("LATCHING PLUNGERS"));
-        let _law = ui.label(chrome::muted(
-            "three forged gauges · fixed Lockout Grille stock · stiff spring · swept-volume coupling",
-        ));
-        ui.add_space(23.0);
+    pub const LAW: &'static str =
+        "three forged gauges · fixed Lockout Grille stock · stiff spring · swept-volume coupling";
 
+    pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        heading(ui, "LATCHING PLUNGERS", Self::LAW, 23.0);
+        self.body(ui, water);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _live = ui.label(chrome::eyebrow("LIVE MECHANISMS"));
         ui.add_space(5.0);
         let live_z = ui.horizontal(|ui| {
@@ -786,12 +832,15 @@ impl Default for Dates {
 }
 
 impl Dates {
+    pub const LAW: &'static str =
+        "rigid reel banks · explicit width · optionality belongs to the application";
+
     pub fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, id: impl egui::AsIdSalt) {
-        let _title = ui.label(chrome::title("DATE TRANSPORT"));
-        let _law = ui.label(chrome::muted(
-            "rigid reel banks · explicit width · optionality belongs to the application",
-        ));
-        ui.add_space(22.0);
+        heading(ui, "DATE TRANSPORT", Self::LAW, 22.0);
+        self.body(ui, water, id);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface, id: impl egui::AsIdSalt) {
         let spool = DateSpool::new(&mut self.values[0], 2005..=2027)
             .label("FULL DATE · EXPLICIT 360 pt")
             .width(360.0)
@@ -853,6 +902,90 @@ impl Dates {
                 .width(reels.minimum_width())
                 .show(ui, (&id, "optional"));
             water.date_spool(&spool);
+        });
+    }
+}
+
+/// The cursors forged for the operating system to draw.
+#[derive(Default)]
+pub struct Cursors;
+
+impl Cursors {
+    pub const LAW: &'static str =
+        "shared bronze law · native foundry projections · exact physical hotspots";
+
+    pub fn show(&mut self, ui: &mut egui::Ui) {
+        heading(ui, "NATIVE CURSOR FORGE", Self::LAW, 28.0);
+        self.body(ui);
+    }
+
+    pub fn body(&mut self, ui: &mut egui::Ui) {
+        let _cursors = ui.horizontal(|ui| {
+            cursor_field(ui, "LONGINUS · FORK", LonginusCursor::image());
+            ui.add_space(18.0);
+            cursor_field(ui, "LARGE FORGE PIN", ForgePin::cursor_image());
+        });
+        ui.add_space(16.0);
+        let _instruction = ui.label(chrome::eyebrow(
+            "ENTER A BLACK FIELD TO ARM ITS NATIVE CURSOR",
+        ));
+    }
+}
+
+fn cursor_field(ui: &mut egui::Ui, label: &str, cursor: CustomCursorImage) {
+    let _field = ui.vertical(|ui| {
+        let _label = ui.label(chrome::eyebrow(label));
+        ui.add_space(6.0);
+        let frame = egui::Frame::new()
+            .fill(chrome::CONTROL)
+            .stroke(egui::Stroke::new(1.0_f32, chrome::EDGE_STRONG))
+            .inner_margin(20)
+            .show(ui, |ui| {
+                let (rect, response) =
+                    ui.allocate_exact_size(egui::Vec2::splat(320.0), egui::Sense::hover());
+                let scale = rect.width() / f32::from(cursor.size[0]);
+                for (index, pixel) in cursor.rgba.as_chunks::<4>().0.iter().enumerate() {
+                    if pixel[3] == 0 {
+                        continue;
+                    }
+                    let x = (index % usize::from(cursor.size[0])) as f32;
+                    let y = (index / usize::from(cursor.size[0])) as f32;
+                    let min = Pos2::new(rect.left() + x * scale, rect.top() + y * scale);
+                    let color =
+                        Color32::from_rgba_unmultiplied(pixel[0], pixel[1], pixel[2], pixel[3]);
+                    let _pixel = ui.painter().rect_filled(
+                        egui::Rect::from_min_size(min, egui::Vec2::splat(scale)),
+                        0.0,
+                        color,
+                    );
+                }
+                if response.hovered() {
+                    ui.ctx().set_cursor_image(Some(cursor));
+                }
+            });
+        let _response = frame.response.on_hover_text("native cursor proving ground");
+    });
+}
+
+/// The plate: the flat push button, as the installed style makes it.
+#[derive(Default)]
+pub struct Plates;
+
+impl Plates {
+    pub const LAW: &'static str = "a flat push button whose face carries text · its pressed pose is the active pose · a strike presses it from outside its own sensing";
+
+    pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
+        let _plates = ui.horizontal(|ui| {
+            let strike = ui.button("Strike the next");
+            chrome::tension(ui, &strike);
+            let id = ui.make_persistent_id("plate-struck");
+            let deploy = chrome::struck_plate(ui, id, strike.clicked(), |ui| ui.button("Deploy"));
+            chrome::tension(ui, &deploy);
+            for plate in [&strike, &deploy] {
+                if plate.clicked() {
+                    water.click(plate.rect);
+                }
+            }
         });
     }
 }

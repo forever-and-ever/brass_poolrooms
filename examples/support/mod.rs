@@ -1,4 +1,7 @@
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::{
+    cell::RefCell,
+    sync::{Arc, Mutex, MutexGuard},
+};
 
 use anyhow::{Context as _, Result};
 #[cfg(target_arch = "wasm32")]
@@ -21,13 +24,61 @@ use winit::{
     window::{Window, WindowAttributes, WindowId},
 };
 
-pub trait Exhibit {
+pub trait Gallery {
     const TITLE: &'static str;
     const SIZE: [f64; 2];
 
     fn install(&self, _ctx: &egui::Context) {}
 
     fn ui(&mut self, ui: &mut egui::Ui, water: &mut Surface);
+}
+
+thread_local! {
+    /// The address this gallery was last sent to and has not yet taken.
+    static SUMMONS: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// The address the Atelier's shell last sent this gallery to, once: on the
+/// web the fragment of its own location, natively its first argument. A
+/// gallery never sent anywhere finds its own way.
+#[allow(
+    dead_code,
+    reason = "only a gallery that holds more than one page answers a summons"
+)]
+pub fn summons() -> Option<String> {
+    SUMMONS.take()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn heed_summons(_ctx: &egui::Context) {
+    SUMMONS.set(std::env::args().nth(1));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn heed_summons(ctx: &egui::Context) {
+    use wasm_bindgen::{JsCast as _, closure::Closure};
+
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let location = window.location();
+    let read = move || {
+        location
+            .hash()
+            .ok()
+            .map(|hash| hash.trim_start_matches('#').to_owned())
+            .filter(|address| !address.is_empty())
+    };
+    SUMMONS.set(read());
+    let ctx = ctx.clone();
+    let heard = Closure::<dyn FnMut()>::new(move || {
+        SUMMONS.set(read());
+        ctx.request_repaint();
+    });
+    let _listening =
+        window.add_event_listener_with_callback("hashchange", heard.as_ref().unchecked_ref());
+    // The listener lives as long as the page that holds it.
+    heard.forget();
 }
 
 enum Spark {
@@ -38,12 +89,13 @@ enum Spark {
 
 type Alarm = Arc<Mutex<Option<Instant>>>;
 
-pub fn run(app: impl Exhibit + 'static) -> Result<()> {
+pub fn run(app: impl Gallery + 'static) -> Result<()> {
     #[cfg(target_arch = "wasm32")]
     console_error_panic_hook::set_once();
     let ctx = egui::Context::default();
     chrome::install(&ctx);
     app.install(&ctx);
+    heed_summons(&ctx);
     let event_loop = EventLoop::<Spark>::with_user_event()
         .build()
         .context("build gallery event loop")?;
@@ -114,7 +166,7 @@ struct Boiler<A> {
     proven: bool,
 }
 
-impl<A: Exhibit> Boiler<A> {
+impl<A: Gallery> Boiler<A> {
     fn paint(&mut self, event_loop: &ActiveEventLoop) {
         let Some(rig) = self.rig.as_mut() else {
             return;
@@ -182,7 +234,7 @@ fn tooltip_rects(ctx: &egui::Context) -> Vec<egui::Rect> {
     })
 }
 
-impl<A: Exhibit> ApplicationHandler<Spark> for Boiler<A> {
+impl<A: Gallery> ApplicationHandler<Spark> for Boiler<A> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -326,7 +378,7 @@ struct Cradle {
 }
 
 impl Cradle {
-    fn new<A: Exhibit>(event_loop: &ActiveEventLoop, ctx: &egui::Context) -> Result<Self> {
+    fn new<A: Gallery>(event_loop: &ActiveEventLoop, ctx: &egui::Context) -> Result<Self> {
         let attributes = WindowAttributes::default().with_title(A::TITLE);
         #[cfg(not(target_arch = "wasm32"))]
         let attributes = {

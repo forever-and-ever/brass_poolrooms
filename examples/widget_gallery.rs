@@ -12,7 +12,7 @@ use exhibits::{
     Checkboxes, Closures, Dates, Handles, Legends, Numbers, Pins, Scrolls, Sliders, Sorts, Symbols,
     Typography,
 };
-use support::Exhibit;
+use support::Gallery;
 
 #[derive(Default)]
 struct Menagerie {
@@ -30,7 +30,7 @@ struct Menagerie {
     dates: Dates,
 }
 
-impl Exhibit for Menagerie {
+impl Gallery for Menagerie {
     const TITLE: &'static str = "Poolrooms · crafted-widget menagerie";
     const SIZE: [f64; 2] = [820.0, 920.0];
 

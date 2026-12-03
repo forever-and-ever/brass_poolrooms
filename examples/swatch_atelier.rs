@@ -25,7 +25,7 @@ use brass_poolrooms::{
     egui::{self, Key, vec2},
     water::{Surface, Wetness},
 };
-use support::Exhibit;
+use support::Gallery;
 use swatch_atelier::{
     alloys::AlloysTab,
     font_raster::FontRasterTab,
@@ -96,7 +96,7 @@ impl Default for SwatchAtelier {
     }
 }
 
-impl Exhibit for SwatchAtelier {
+impl Gallery for SwatchAtelier {
     const TITLE: &'static str = "Poolrooms · Swatch Atelier";
     const SIZE: [f64; 2] = [1_340.0, 960.0];
 

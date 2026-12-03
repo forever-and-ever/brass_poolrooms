@@ -9,9 +9,9 @@ mod support;
 use anyhow::Result;
 use brass_poolrooms::{chrome, egui, water::Surface};
 use exhibits::Dates;
-use support::Exhibit;
+use support::Gallery;
 
-impl Exhibit for Dates {
+impl Gallery for Dates {
     const TITLE: &'static str = "Poolrooms · date-spool gallery";
     const SIZE: [f64; 2] = [760.0, 600.0];
 

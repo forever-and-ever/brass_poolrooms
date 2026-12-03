@@ -9,9 +9,9 @@ mod support;
 use anyhow::Result;
 use brass_poolrooms::{chrome, egui, water::Surface};
 use exhibits::Numbers;
-use support::Exhibit;
+use support::Gallery;
 
-impl Exhibit for Numbers {
+impl Gallery for Numbers {
     const TITLE: &'static str = "Poolrooms · numerical-thumbwheel gallery";
     const SIZE: [f64; 2] = [680.0, 350.0];
 

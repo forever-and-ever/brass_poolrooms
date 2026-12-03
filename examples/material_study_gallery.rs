@@ -13,7 +13,7 @@ use brass_poolrooms::{
     egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2},
     water::{Surface, Wetness},
 };
-use support::Exhibit;
+use support::Gallery;
 
 type BakedVertex = ForgedVertex;
 type BakedMesh = ForgedMesh;
@@ -33,7 +33,7 @@ mod atlas {
 #[derive(Default)]
 struct MaterialStudy;
 
-impl Exhibit for MaterialStudy {
+impl Gallery for MaterialStudy {
     const TITLE: &'static str = "Poolrooms · dark-bronze material forge";
     const SIZE: [f64; 2] = [1_120.0, 760.0];
 

@@ -9,9 +9,9 @@ mod support;
 use anyhow::Result;
 use brass_poolrooms::{chrome, egui, water::Surface};
 use exhibits::Handles;
-use support::Exhibit;
+use support::Gallery;
 
-impl Exhibit for Handles {
+impl Gallery for Handles {
     const TITLE: &'static str = "Poolrooms · drag-handle gallery";
     const SIZE: [f64; 2] = [760.0, 420.0];
 

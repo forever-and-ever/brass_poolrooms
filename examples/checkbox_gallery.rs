@@ -9,9 +9,9 @@ mod support;
 use anyhow::Result;
 use brass_poolrooms::{chrome, egui, water::Surface};
 use exhibits::Checkboxes;
-use support::Exhibit;
+use support::Gallery;
 
-impl Exhibit for Checkboxes {
+impl Gallery for Checkboxes {
     const TITLE: &'static str = "Poolrooms · checkbox gallery";
     const SIZE: [f64; 2] = [620.0, 390.0];
 

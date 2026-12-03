@@ -9,9 +9,9 @@ mod support;
 use anyhow::Result;
 use brass_poolrooms::{chrome, egui, water::Surface};
 use exhibits::Sliders;
-use support::Exhibit;
+use support::Gallery;
 
-impl Exhibit for Sliders {
+impl Gallery for Sliders {
     const TITLE: &'static str = "Poolrooms · slider gallery";
     const SIZE: [f64; 2] = [720.0, 390.0];
 

@@ -9,9 +9,9 @@ mod support;
 use anyhow::Result;
 use brass_poolrooms::{chrome, egui, water::Surface};
 use exhibits::Closures;
-use support::Exhibit;
+use support::Gallery;
 
-impl Exhibit for Closures {
+impl Gallery for Closures {
     const TITLE: &'static str = "Poolrooms · corner-close gallery";
     const SIZE: [f64; 2] = [760.0, 350.0];
 
