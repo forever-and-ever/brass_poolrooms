@@ -448,7 +448,12 @@ impl Works<'_> {
         let travel = (high - low) * 0.5;
         let frame = gauge.outline()[1];
         let reach = gauge.flank() + DETENT[1];
-        let Wrought { mesh, screws } = Grille::over(Edge::about(gauge.casing().hole()), |x, y| {
+        let Wrought {
+            mesh,
+            welds,
+            fasteners,
+            stud,
+        } = Grille::over(Edge::about(gauge.casing().hole()), |x, y| {
             if x.abs() <= travel && y.abs() <= frame {
                 CROWN
             } else if x.abs() <= travel + POST && y.abs() <= reach {
@@ -461,7 +466,8 @@ impl Works<'_> {
         let middle = f32::midpoint(low, high);
         cast.shadow(middle, &mesh, 0.0, lockout::SHADE);
         top.forge(middle, &mesh, finish::MACHINED);
-        top.forge(middle, &screws, finish::DARK);
+        top.forge(middle, &welds, finish::DARK);
+        top.forge(middle, &fasteners, stud);
     }
 }
 

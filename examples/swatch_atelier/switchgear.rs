@@ -11,11 +11,11 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z, dish,
-    floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
+    ForgeBatch, Liner, PROUD, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
+    dish, floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
     sphere_dome,
 };
-use super::lockout::{self, Edge, Grille};
+use super::lockout::{self, Edge, Grille, Mount};
 use super::materials::{
     ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
 };
@@ -28,11 +28,12 @@ const PIVOT: f32 = 4.0;
 const FATHOM: f32 = 3.0;
 const SHAFT: f32 = 1.7;
 const PLAY: f32 = 0.5;
-/// The rivets a toggle's faceplate is held by: the radius and the depth of
-/// the dish each draws the plate down into, and the radius and the height of
-/// its head.
-const DISH: [f32; 2] = [2.8, 0.6];
-const HEAD: [f32; 2] = [1.5, 0.9];
+/// The rivets in the corners of a toggle's faceplate: how far in from each
+/// edge one stands, the radius and the depth of the dish it draws the plate
+/// down into, and the radius and the height of its flat head.
+const INSET: f32 = 2.3;
+const DISH: [f32; 2] = [2.0, 0.5];
+const HEAD: [f32; 2] = [1.1, 0.7];
 /// A legend's plaque: how far off the corner of the casing's hole its point
 /// ends, how far off the side of the hole its rectangle begins, and the room
 /// kept round the whole toggle.
@@ -42,67 +43,86 @@ const MARGIN: f32 = lockout::MOUNT + 0.5;
 // No foot of a Lockout Grille reaches a plaque's rectangle.
 const _: () = assert!(lockout::MOUNT < BERTH);
 
-/// A toggle as it was installed. A hole is cut in the panel and cased; a
-/// faceplate of half-size `plate` is let into the casing, level with the
-/// panel; and a lining is driven into the aperture through the faceplate, so
-/// the lever cannot strike the faceplate's edge. Two rivets hold the
-/// faceplate to the bracket the lever pivots in, one either side of the
-/// aperture on the pivot's own line, and each was set hard enough to draw
-/// the plate down into a dish round its head. The lever stands `angle` from
-/// straight toward the eye, positive down-screen: a shaft of length `reach`
-/// from a pivot fixed beneath the middle of the aperture, which is as long
-/// as the shaft sweeps where it passes the faceplate when thrown `sweep`
-/// either way. The shaft comes up out of the dark, for no light reaches its
-/// pivot, and carries a yoke of half-length and radius `yoke` across its
-/// throw. `locked`, it stands under a Lockout Grille.
-fn yoke_lever(
-    batch: &mut ForgeBatch,
+/// A lever's proportions: the half-size of its faceplate, the angle it is
+/// thrown either way from straight toward the eye, the length of its shaft
+/// from the pivot, and the half-length and the radius of the yoke across its
+/// throw.
+#[derive(Clone, Copy)]
+struct Lever {
     plate: [f32; 2],
-    angle: f32,
     sweep: f32,
     reach: f32,
     yoke: [f32; 2],
-    locked: bool,
-) {
+}
+
+impl Lever {
+    const TWO_THROW: Self = Self {
+        plate: [12.5, 15.5],
+        sweep: 1.18 * 0.68,
+        reach: 18.0,
+        yoke: [9.0, 3.0],
+    };
+    const THREE_THROW: Self = Self {
+        plate: [15.0, 21.0],
+        sweep: 1.2 * 0.72,
+        reach: 21.0,
+        yoke: [10.5, 3.4],
+    };
+}
+
+/// A toggle as it was installed. A hole is cut in the panel and cased; a
+/// faceplate is let into the casing, level with the panel; and a lining is
+/// driven into the aperture through the faceplate, so the lever cannot
+/// strike the faceplate's edge. A rivet in each corner holds the faceplate
+/// to the frame behind it. Its head is flat and darkened, and it was set
+/// hard enough to draw the plate down into a dish round it. The lever
+/// stands `angle` from straight toward the eye, positive down-screen: a shaft
+/// from a pivot fixed beneath the middle of the aperture, which is as long
+/// as the shaft sweeps where it passes the faceplate. The shaft comes up out
+/// of the dark, for no light reaches its pivot, and carries a yoke across
+/// its throw. Under `lockout` it stands beneath a Lockout Grille mounted that
+/// way.
+fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, lockout: Option<Mount>) {
+    let Lever {
+        plate,
+        sweep,
+        reach,
+        yoke,
+    } = lever;
     let casing = Liner::berthing(plate);
     let throat = [
         SHAFT + PLAY,
         PIVOT * sweep.tan() + SHAFT / sweep.cos() + PLAY,
     ];
     casing.faced(batch, throat, finish::CAST);
-    // The rivets are bare, like every fastener in a dark part.
-    let abeam = f32::midpoint(Liner::driven(throat).hole()[0], plate[0]);
-    for side in [-1.0, 1.0] {
+    for [across, down] in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]] {
+        let [x, y] = [across * (plate[0] - INSET), down * (plate[1] - INSET)];
+        batch.forge(&dish(x, y, [DISH[0], HEAD[0]], DISH[1]), finish::CAST);
         batch.forge(
-            &dish(side * abeam, 0.0, [DISH[0], HEAD[0]], DISH[1]),
-            finish::CAST,
-        );
-        batch.forge(
-            &sphere_dome(
-                side * abeam,
-                0.0,
+            &cylinder_z(
+                x,
+                y,
                 -DISH[1],
+                HEAD[1] - DISH[1],
                 HEAD[0],
-                HEAD[0],
-                HEAD[1],
-                4,
+                HEAD[0] - 0.25,
                 12,
-                true,
             ),
-            finish::MACHINED,
+            finish::DARK,
         );
     }
     // The grille's mesh clears the lever wherever in its throw the lever was
     // left.
-    let grille = locked.then(|| {
-        Grille::over(Edge::about(casing.hole()), |x, y| {
-            if x.abs() <= yoke[0] && y.abs() <= reach * sweep.sin() + yoke[1] {
-                (reach * reach - y * y).max(0.0).sqrt() - PIVOT + yoke[1]
-            } else {
-                0.0
-            }
-        })
-        .wrought(0.0)
+    let relief = |x: f32, y: f32| {
+        if x.abs() <= yoke[0] && y.abs() <= reach * sweep.sin() + yoke[1] {
+            (reach * reach - y * y).max(0.0).sqrt() - PIVOT + yoke[1]
+        } else {
+            0.0
+        }
+    };
+    let grille = lockout.map(|mount| match mount {
+        Mount::Panel => Grille::over(Edge::about(casing.hole()), relief).wrought(0.0),
+        Mount::Casing => Grille::over(Edge::upon(casing.sheet()), relief).riveted(PROUD),
     });
     if let Some(grille) = &grille {
         grille.shade(batch, 0.0);
@@ -226,8 +246,8 @@ pub fn yoke_toggle(
         .data_mut(|d| d.get_temp(egui_id))
         .unwrap_or_else(|| Spring1D::resting(if *on { -1.0 } else { 1.0 }));
 
-    let plate = [12.5, 15.5];
-    let (rect, response, pivot) = berth_lever(ui, plate, &legends, scale);
+    let lever = Lever::TWO_THROW;
+    let (rect, response, pivot) = berth_lever(ui, lever.plate, &legends, scale);
     let mut changed = false;
 
     if locked {
@@ -265,15 +285,36 @@ pub fn yoke_toggle(
     let mut batch = ForgeBatch::with_scale(pivot, scale);
     yoke_lever(
         &mut batch,
-        plate,
-        tilt.pos.clamp(-1.18, 1.18) * 0.68,
-        1.18 * 0.68,
-        18.0,
-        [9.0, 3.0],
-        locked,
+        lever,
+        (tilt.pos * 0.68).clamp(-lever.sweep, lever.sweep),
+        locked.then_some(Mount::Panel),
     );
     batch.paint(ui.painter());
     changed
+}
+
+/// One toggle at thrice size under a Lockout Grille mounted each way: the
+/// standard, on the panel, and on the casing, for comparison.
+pub fn mount_study(ui: &mut egui::Ui) {
+    const SCALE: f32 = 3.0;
+    let lever = Lever::TWO_THROW;
+    let hole = Liner::berthing(lever.plate).hole();
+    let room = vec2(hole[0] + MARGIN, hole[1] + MARGIN) * (2.0 * SCALE);
+    let _ = ui.horizontal(|ui| {
+        for (mount, name) in [
+            (Mount::Panel, "FEET SCREWED TO THE PANEL"),
+            (Mount::Casing, "ENDS RIVETED TO THE CASING"),
+        ] {
+            let _ = ui.vertical(|ui| {
+                let _ = ui.label(chrome::eyebrow(name));
+                let (rect, _) = ui.allocate_exact_size(room, Sense::hover());
+                let mut batch = ForgeBatch::with_scale(rect.center(), SCALE);
+                yoke_lever(&mut batch, lever, lever.sweep, Some(mount));
+                batch.paint(ui.painter());
+            });
+            ui.add_space(18.0);
+        }
+    });
 }
 
 #[derive(Clone, Copy)]
@@ -640,8 +681,8 @@ impl Switchgear {
 
     /// A lever of three throws, under its Lockout Grille when `locked`.
     pub fn tri_toggle(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
-        let plate = [15.0, 21.0];
-        let (rect, resp, pivot) = berth_lever(ui, plate, &["HIGH", "CENTER", "LOW"], 1.0);
+        let lever = Lever::THREE_THROW;
+        let (rect, resp, pivot) = berth_lever(ui, lever.plate, &["HIGH", "CENTER", "LOW"], 1.0);
         let mut changed = false;
         if locked {
             if resp.clicked() || resp.drag_started() {
@@ -682,12 +723,9 @@ impl Switchgear {
         let mut batch = ForgeBatch::new(pivot);
         yoke_lever(
             &mut batch,
-            plate,
-            self.tri_spring.pos.clamp(-1.2, 1.2) * 0.72,
-            1.2 * 0.72,
-            21.0,
-            [10.5, 3.4],
-            locked,
+            lever,
+            (self.tri_spring.pos * 0.72).clamp(-lever.sweep, lever.sweep),
+            locked.then_some(Mount::Panel),
         );
         batch.paint(ui.painter());
     }

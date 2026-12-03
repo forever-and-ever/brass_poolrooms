@@ -171,7 +171,7 @@ ledger! {
         "checkbox" [chrome::Checkbox] Column FREE, Checkboxes::LAW
             => |stock, ui, water, locked| barred(ui, locked, |ui| stock.checkboxes.body(ui, water));
         "yoke-toggle" [] Half FREE,
-            "click or drag across top dead centre · a yoke across the throw, on a shaft that comes up out of the dark from a pivot fixed beneath the middle of its aperture · the standard casing, and the same sheet driven flush into the aperture · two dished rivets hold the faceplate · each throw is named on a stamped plaque, pointed at its corner of the casing"
+            "click or drag across top dead centre · a yoke across the throw, on a shaft that comes up out of the dark from a pivot fixed beneath the middle of its aperture · the standard casing, and the same sheet driven flush into the aperture · a dished rivet holds each corner of the faceplate · each throw is named on a stamped plaque, pointed at its corner of the casing"
             => |stock, ui, water, locked| stock.switchgear.yoke(ui, water, locked);
     }
     "elements/selectors" {
@@ -246,7 +246,7 @@ ledger! {
             "a section whose cover turns on a barrel hinge, over one that never opens"
             => |stock, ui, water, locked| stock.plates.hatch(ui, water, locked);
         "lockout-grille" [] Half LOCKED,
-            "the checkbox's grille, and the same law carried to a monoglyph and a rail"
+            "the checkbox's grille, and the same law carried to a monoglyph and a rail · beneath, a toggle under the grille mounted both ways: its feet screwed to the panel, which is the standard, and its ends riveted to the casing"
             => |stock, ui, water, locked| stock.plates.lockout(ui, water, locked);
         "bulkhead" [] Whole None,
             "a knurled splitter between two panes · corner brackets and an inspection tag on the right-hand pane · a milled rule above"

@@ -2,27 +2,29 @@
 //! the hand volume, generated from the outline its wires come down on and the
 //! relief it must clear. Its mesh is the plunger's, as
 //! `build/foundry_atlas.rs` forges it, carried to other footprints: the same
-//! wire and weld stock at the same pitch, woven the same way. It is mounted
-//! one way everywhere. No frame runs round it: every wire comes down outside
-//! the mechanism's casing, where its end is beaten flat and screwed to the
-//! panel.
+//! wire stock at the same pitch, woven the same way, with a nugget of weld
+//! wherever two wires cross. It is mounted one way everywhere. No frame runs
+//! round it: every wire comes down outside the mechanism's casing, where its
+//! end is beaten flat and screwed to the panel. A second mounting, riveted to
+//! the casing's own sheet, is kept for comparison.
 
 use std::f32::consts::TAU;
 
 use brass_foundry::{Model, Vec3, Vertex};
 
 use super::{
-    forge::{ForgeBatch, plate, sphere_dome},
-    materials::finish,
+    forge::{ForgeBatch, GAUGE, plate, sphere_dome},
+    materials::{Material, finish},
 };
 
-/// The plunger grille's stock: the radii of its wire and its weld beads, how
-/// far each of the two wire layers lies off the pillow they are woven on,
-/// the pitch between wires, the nearest a wire stands to the edge, and the
-/// height of the pillow's hem above the surface the wires come down on.
+/// The grille's stock: the radius of its wire, the radius and the half-height
+/// of the nugget welded where two wires cross, how far each of the two wire
+/// layers lies off the pillow they are woven on, the pitch between wires, the
+/// nearest a wire stands to the edge, and the height of the pillow's hem
+/// above the surface the wires come down on.
 const WIRE: f32 = 0.645;
-const WELD: f32 = 0.72;
 const LAYER: f32 = 0.66;
+const WELD: [f32; 2] = [1.4, LAYER + WIRE + 0.55];
 const PITCH: f32 = 7.0;
 const MARGIN: f32 = 6.3;
 const HEM: f32 = 0.72;
@@ -47,6 +49,11 @@ pub const FOOT: f32 = NECK + 2.0 * SPADE;
 /// How far beyond its casing's hole a mechanism's envelope reaches, so that
 /// the feet of a Lockout Grille stand inside it whether or not one is fitted.
 pub const MOUNT: f32 = STAND + FOOT;
+
+/// A wire's end on a casing: half the width it is beaten out to, and the
+/// radius and the height of the head of the rivet through it.
+const TAB: f32 = 1.0;
+const RIVET: [f32; 2] = [0.7, 0.45];
 
 /// Darkness of the shadow a grille's mesh throws on what it covers.
 pub const SHADE: u8 = 46;
@@ -82,6 +89,12 @@ impl Edge {
         Self::square(hole.map(|half| half + STAND))
     }
 
+    /// The mounting on a casing whose sheet has an outer face of half-size
+    /// `sheet`: every wire comes down on that face.
+    pub const fn upon(sheet: [f32; 2]) -> Self {
+        Self::square(sheet)
+    }
+
     fn corner(self) -> f32 {
         self.half[0].min(self.half[1])
     }
@@ -110,6 +123,17 @@ fn stations(half: f32) -> Vec<f32> {
     (0..count)
         .map(|wire| (wire as f32 - (count as f32 - 1.0) * 0.5) * PITCH)
         .collect()
+}
+
+/// Where the ends of a grille's wires are made fast.
+#[derive(Clone, Copy)]
+pub enum Mount {
+    /// On the panel outside the casing, each beaten into a spade and screwed
+    /// down: the standard.
+    Panel,
+    /// On the casing, each beaten flat, turned down the outside of its sheet
+    /// and riveted through it.
+    Casing,
 }
 
 /// A Lockout Grille: the pillow its mesh is woven on, which falls from a
@@ -178,13 +202,32 @@ impl Grille {
     }
 
     /// The grille wrought for a surface at height `seat`: two layers of wire,
-    /// a weld bead at every crossing, and a screwed foot at each end of
+    /// a nugget of weld at every crossing, and a screwed foot at each end of
     /// every wire.
     pub fn wrought(&self, seat: f32) -> Wrought {
+        self.woven(seat, foot, finish::DARK)
+    }
+
+    /// The grille wrought for a casing whose lip stands at height `lip`: its
+    /// wires lie on the lip, and each end is riveted to the casing's sheet.
+    /// The rivets are bare, like every fastener in a dark part.
+    pub fn riveted(&self, lip: f32) -> Wrought {
+        self.woven(lip + WIRE - HEM, hasp, finish::MACHINED)
+    }
+
+    /// The mesh over a surface at height `seat`, each end of every wire made
+    /// fast by `fast` with a fastener of `stud`.
+    fn woven(
+        &self,
+        seat: f32,
+        fast: impl Fn([f32; 2], [f32; 2]) -> [Model; 2],
+        stud: Material,
+    ) -> Wrought {
         /// Longest stretch of wire drawn straight.
         const SPAN: f32 = 2.0;
         let stations = self.edge.half.map(stations);
-        let [mut mesh, mut screws] = [Model::default(), Model::default()];
+        let [mut mesh, mut welds, mut fasteners] =
+            [Model::default(), Model::default(), Model::default()];
         for (axis, layer) in [(0, LAYER), (1, -LAYER)] {
             for &station in &stations[axis] {
                 let chord = self.edge.chord(axis, station);
@@ -209,9 +252,9 @@ impl Grille {
                 };
                 mesh.append(wire(&course, Vec3::new(abeam[0], abeam[1], 0.0), WIRE));
                 for end in [-1.0, 1.0] {
-                    let [spade, screw] = foot(plan(end * chord), along.map(|part| part * end));
-                    mesh.append(spade);
-                    screws.append(screw);
+                    let [flat, fastener] = fast(plan(end * chord), along.map(|part| part * end));
+                    mesh.append(flat);
+                    fasteners.append(fastener);
                 }
             }
         }
@@ -219,8 +262,8 @@ impl Grille {
             for &y in &stations[1] {
                 if self.edge.reach(x, y) < 1.0 {
                     let bead = self.pillow(x, y).0;
-                    mesh.append(sphere_dome(
-                        bead.x, bead.y, bead.z, WELD, WELD, WELD, 4, 8, true,
+                    welds.append(sphere_dome(
+                        bead.x, bead.y, bead.z, WELD[0], WELD[0], WELD[1], 5, 10, false,
                     ));
                 }
             }
@@ -228,16 +271,22 @@ impl Grille {
         let seated = |model: Model| model.transformed(|point| point + UP * seat, |normal| normal);
         Wrought {
             mesh: seated(mesh),
-            screws: seated(screws),
+            welds: seated(welds),
+            fasteners: seated(fasteners),
+            stud,
         }
     }
 }
 
-/// A grille wrought for its surface: the mesh with its feet as one die, and
-/// the screws through the feet as another.
+/// A grille wrought for its surface: the mesh with its wires' ends as one
+/// die, the nuggets welded at its crossings as another, the fasteners
+/// through its wires' ends as a third, and what the fasteners are made of.
+/// A weld is left as it cooled, dark against the bare wire.
 pub struct Wrought {
     pub mesh: Model,
-    pub screws: Model,
+    pub welds: Model,
+    pub fasteners: Model,
+    pub stud: Material,
 }
 
 impl Wrought {
@@ -249,7 +298,8 @@ impl Wrought {
     /// Forge it over whatever the batch already holds.
     pub fn fit(&self, batch: &mut ForgeBatch) {
         batch.forge(&self.mesh, finish::MACHINED);
-        batch.forge(&self.screws, finish::DARK);
+        batch.forge(&self.welds, finish::DARK);
+        batch.forge(&self.fasteners, self.stud);
     }
 }
 
@@ -275,6 +325,39 @@ fn foot(at: [f32; 2], out: [f32; 2]) -> [Model; 2] {
     [
         plate(&outline, [x, y], [0.0, BEATEN], 0.5 * BEATEN),
         sphere_dome(x, y, BEATEN, SCREW, SCREW, 0.5 * SCREW, 3, 8, true),
+    ]
+}
+
+/// The end of a wire that comes down on the outer face of a casing's sheet
+/// at `at`, running `out`: beaten flat and turned down that face, and the head
+/// of the rivet through both, which shows on the sheet's inner face.
+fn hasp(at: [f32; 2], out: [f32; 2]) -> [Model; 2] {
+    let place = |along: f32, abeam: f32| {
+        [
+            at[0] + out[0] * along - out[1] * abeam,
+            at[1] + out[1] * along + out[0] * abeam,
+        ]
+    };
+    let tab = [
+        place(0.0, -TAB),
+        place(BEATEN, -TAB),
+        place(BEATEN, TAB),
+        place(0.0, TAB),
+    ];
+    let [x, y] = place(-GAUGE, 0.0);
+    // The head's axis lies level and points into the casing.
+    let turn = |point: Vec3| {
+        Vec3::new(
+            -out[1] * point.x - out[0] * point.z,
+            out[0] * point.x - out[1] * point.z,
+            point.y,
+        )
+    };
+    let head = sphere_dome(0.0, 0.0, 0.0, RIVET[0], RIVET[0], RIVET[1], 3, 8, true)
+        .transformed(|point| turn(point) + Vec3::new(x, y, -RIVET[0]), turn);
+    [
+        plate(&tab, place(0.5 * BEATEN, 0.0), [-1.0, WIRE], 0.15),
+        head,
     ]
 }
 

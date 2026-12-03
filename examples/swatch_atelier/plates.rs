@@ -836,7 +836,8 @@ impl Plates {
     }
 
     /// The checkbox's own grille beside the same law carried to a monoglyph
-    /// and a rail, both barred when `locked`.
+    /// and a rail, both barred when `locked`; and beneath them a toggle under
+    /// a grille mounted each way.
     pub fn lockout(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
         let _ = ui.horizontal(|ui| {
             let base_cb = ui
@@ -912,6 +913,8 @@ impl Plates {
                 }
             }
         });
+        ui.add_space(12.0);
+        super::switchgear::mount_study(ui);
     }
 
     pub fn typewriter(&mut self, ui: &mut egui::Ui, water: &mut Surface) {

@@ -68,10 +68,10 @@ one.
 1. A rectangular hole is cut in the panel.
 2. The hole is lined with one strip of thin sheet, darker than any plate it
    lines, bent round three corners and closed at the fourth.
-3. A faceplate is let into the lined hole, level with the panel. Two rivets
-   hold it to the bracket the lever pivots in, one either side of the
-   aperture, on the pivot's own line. Each was set hard, and drew the plate
-   down into a dish round its head.
+3. A faceplate is let into the lined hole, level with the panel. A rivet in
+   each corner holds it to the frame behind. The rivets are flat-headed and
+   darkened, and each was set hard, and drew the plate down into a dish
+   round its head.
 4. The aperture in the faceplate, where the lever comes through, is cut
    square, and a lining of the same sheet is driven into it, so the lever
    cannot strike the faceplate.
@@ -87,7 +87,8 @@ one.
 From the front that leaves the lips of two liners, each with three round
 bends and one open seam; a gap either side of the casing, and none round the
 lining, which bears on the faceplate; the square corners of each cut hole
-showing behind the round bends; a faceplate bare but for two dished rivets;
+showing behind the round bends; a faceplate bare but for a dished rivet in
+each corner;
 a shaft that comes up out of the dark from one place, wherever it is thrown;
 a yoke and its shadow; and two plaques pointing at the corners the lever is
 thrown toward. It leaves no collar and no bezel, and no fastener but the
@@ -97,6 +98,25 @@ which way it is thrown.
 Read this for the method. A dial is not installed this way and must not grow
 liners: its axle passes through a hole no wider than itself, so nothing shows
 round its knob but the panel.
+
+## The shop's economy
+
+The fitter does not design a casing for each mechanism. He has one sheet,
+and bends it round whatever hole is in front of him. He has one mesh, one
+rivet, one strip for plaques. A panel reads as one shop's work because it
+is.
+
+That economy is also the code. A part the shop makes one way is one
+primitive in the source, and every mechanism that needs it calls it:
+`Liner`, `Grille`, `Plaque`. A mechanism that draws its own casing has, in
+the shop, cast its own frame. Both are the same defect, and one question
+finds both, at the bench and in review: is this a new part, or a part
+already made, bent differently?
+
+So the method has two strokes. Skeuomorphism gives each control its own
+richness; then the shop's thrift takes that back down to a few stock parts.
+What survives is honest twice over: nothing is drawn that was not made, and
+nothing is written twice that is made once.
 
 ## Two states: the Checkbox and the toggle
 
@@ -153,7 +173,10 @@ is a debt against this section.
 ## Lockout
 
 Every mechanism is locked out the same way: under the plunger's Lockout
-Grille, a fine welded wire mesh pillowed over the hand volume. A grille is
+Grille, a fine welded wire mesh pillowed over the hand volume. Where two
+wires cross they are welded, and the nugget is left as it cooled, dark on
+the bare wire: two layers that merely pass each other are a drawing of a
+mesh. A grille is
 generated from two things, the outline its wires come down on and the relief
 it must clear, with the wire and weld stock and the pitch held fixed. A
 mechanism supplies those two things. It does not get a lockout of its own
@@ -162,7 +185,10 @@ design.
 It is mounted one way. It has no frame: every wire of the mesh comes down
 just outside the mechanism's casing, where its end is beaten flat into a
 spade and screwed to the panel. A mechanism's envelope always leaves room for
-those feet, so fitting a grille moves nothing. Production chrome still runs a
+those feet, so fitting a grille moves nothing. A second mounting, with each
+wire's end turned down and riveted to the casing's own sheet, needs no room
+on the panel; the Atelier keeps it beside the standard for comparison
+(`lockout::Mount`). Production chrome still runs a
 frame round its grille (`build/foundry_atlas.rs`); that is a debt against
 this section.
 

@@ -449,8 +449,8 @@ pub fn dish(cx: f32, cy: f32, [rim, floor]: [f32; 2], depth: f32) -> Model {
 /// Gauge of a liner's sheet, how far its lip stands proud of what it lines,
 /// the gap whatever abuts it leaves, the inside radius of its bends, and the
 /// width of its open seam.
-const GAUGE: f32 = 0.6;
-const PROUD: f32 = 0.5;
+pub const GAUGE: f32 = 0.6;
+pub const PROUD: f32 = 0.5;
 const ABUT: f32 = 0.8;
 const BEND: f32 = 0.7;
 const SEAM: f32 = 0.6;
@@ -504,6 +504,11 @@ impl Liner {
     /// Half-size of the part let into a casing.
     pub fn berth(self) -> [f32; 2] {
         self.clear.map(|half| half - ABUT)
+    }
+
+    /// Half-size of the sheet's outer face.
+    pub fn sheet(self) -> [f32; 2] {
+        self.clear.map(|half| half + GAUGE)
     }
 
     /// Half-size of the hole cut to take it.
