@@ -7,13 +7,13 @@ use brass_foundry::{Model, Vec3};
 use brass_poolrooms::{
     chrome::{self, Rail, TypeRole},
     egui::{self, Color32, Sense, Stroke, pos2, vec2},
-    water::{Poke, Radiator, Surface},
+    water::{Poke, Surface},
 };
 
 use super::{
     forge::{
         ForgeBatch, Liner, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad,
-        frame_dt, paint_engraved_text, sphere_dome, torus_ring,
+        frame_dt, paint_engraved_text, sphere_dome,
     },
     materials::{
         ENAMEL_BONE, ENAMEL_CAUTION, ENAMEL_COBALT, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL,
@@ -21,14 +21,6 @@ use super::{
     },
     plates::{PlateFinish, forged_plate},
 };
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum LeasePhase {
-    Idle,
-    Leased { elapsed_ms: u32, will_fail: bool },
-    SettledOptimal,
-    Faulted,
-}
 
 const PIGMENTS: [(&str, [f32; 3], u32); 7] = [
     ("DANGER", ENAMEL_DANGER, 11),
@@ -41,242 +33,28 @@ const PIGMENTS: [(&str, [f32; 3], u32); 7] = [
 ];
 
 pub struct Instruments {
-    manometer_target: f32,
-    manometer_level: Spring1D,
-    auto_fill: bool,
-    lease: LeasePhase,
     galvo_target: f32,
     galvo_under: Spring1D,
     galvo_crit: Spring1D,
     galvo_over: Spring1D,
     selected_pigment: usize,
     test_plunger: Spring1D,
-    clock_sec: f32,
 }
 
 impl Default for Instruments {
     fn default() -> Self {
         Self {
-            manometer_target: 0.64,
-            manometer_level: Spring1D::resting(0.64),
-            auto_fill: false,
-            lease: LeasePhase::Leased {
-                elapsed_ms: 0,
-                will_fail: false,
-            },
             galvo_target: 0.68,
             galvo_under: Spring1D::resting(0.68),
             galvo_crit: Spring1D::resting(0.68),
             galvo_over: Spring1D::resting(0.68),
             selected_pigment: 3,
             test_plunger: Spring1D::resting(1.0),
-            clock_sec: 0.0,
         }
     }
 }
 
 impl Instruments {
-    pub fn sight_glass(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let dt = frame_dt(ui.ctx());
-        if self.auto_fill {
-            self.manometer_target += dt * 0.24;
-            if self.manometer_target >= 1.0 {
-                self.manometer_target = 0.0;
-            }
-            ui.ctx().request_repaint();
-        }
-        self.manometer_level.target = self.manometer_target;
-        if self.manometer_level.step(dt, 14.0, 0.44) {
-            ui.ctx().request_repaint();
-        }
-
-        let _ = ui.horizontal(|ui| {
-            let r = Rail::new(&mut self.manometer_target, 0.0..=1.0)
-                .width(230.0)
-                .show(ui);
-            water.rail(&r);
-            ui.add_space(10.0);
-            let (_, toggle) = forged_plate(
-                ui,
-                water,
-                "mano-cycle",
-                if self.auto_fill {
-                    "STOP SURGE"
-                } else {
-                    "AUTO SURGE"
-                },
-                None,
-                PlateFinish::Bronze,
-                Some(self.auto_fill),
-                false,
-                false,
-                116.0,
-            );
-            if toggle {
-                self.auto_fill = !self.auto_fill;
-            }
-        });
-        ui.add_space(10.0);
-        self.show_horizontal_manometer(ui);
-        ui.add_space(10.0);
-        let _ = ui.horizontal(|ui| {
-            Self::show_vertical_manometer(ui, self.manometer_level.pos, "PRESSURE", ENAMEL_CAUTION);
-            ui.add_space(18.0);
-            Self::show_vertical_manometer(
-                ui,
-                (1.0 - self.manometer_level.pos * 0.72).clamp(0.0, 1.0),
-                "RESERVE",
-                ENAMEL_OPTIMAL,
-            );
-            ui.add_space(18.0);
-            Self::show_vertical_manometer(
-                ui,
-                (self.manometer_level.pos * self.manometer_level.pos).clamp(0.0, 1.0),
-                "THERMAL",
-                ENAMEL_DANGER,
-            );
-        });
-    }
-
-    pub fn annunciator(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let dt = frame_dt(ui.ctx());
-        self.clock_sec += dt;
-        // Advance lease state machine
-        if let LeasePhase::Leased {
-            elapsed_ms,
-            will_fail,
-        } = self.lease
-        {
-            let next_ms = elapsed_ms.saturating_add((dt * 1000.0) as u32);
-            if next_ms >= 2_400 {
-                self.lease = if will_fail {
-                    LeasePhase::Faulted
-                } else {
-                    LeasePhase::SettledOptimal
-                };
-            } else {
-                self.lease = LeasePhase::Leased {
-                    elapsed_ms: next_ms,
-                    will_fail,
-                };
-            }
-            ui.ctx().request_repaint();
-        }
-
-        // Static reference bank of all 5 semantic lamps
-        let pulse = 0.65 + 0.35 * (self.clock_sec * 4.2).sin();
-        let _ = ui.horizontal_wrapped(|ui| {
-            Self::show_annunciator(
-                ui,
-                water,
-                "idle-lamp",
-                "IDLE",
-                [70.0, 68.0, 64.0],
-                0.05,
-                false,
-            );
-            Self::show_annunciator(
-                ui,
-                water,
-                "lease-lamp",
-                "LEASED",
-                ENAMEL_CAUTION,
-                pulse * 1.15,
-                true,
-            );
-            Self::show_annunciator(
-                ui,
-                water,
-                "opt-lamp",
-                "OPTIMAL",
-                ENAMEL_OPTIMAL,
-                0.92,
-                false,
-            );
-            Self::show_annunciator(
-                ui,
-                water,
-                "caut-lamp",
-                "CAUTION",
-                ENAMEL_CAUTION,
-                0.78,
-                false,
-            );
-            Self::show_annunciator(ui, water, "fault-lamp", "FAULT", ENAMEL_DANGER, 1.05, false);
-        });
-
-        ui.add_space(12.0);
-        let _ = ui.label(chrome::eyebrow("INTERACTIVE ASYNC LEASE LIFECYCLE"));
-        ui.add_space(6.0);
-        let (label, tint, glow, radiating) = match self.lease {
-            LeasePhase::Idle => ("READY", [70.0, 68.0, 64.0], 0.06, false),
-            LeasePhase::Leased { .. } => {
-                ("UNSETTLED · PULSING", ENAMEL_CAUTION, pulse * 1.25, true)
-            }
-            LeasePhase::SettledOptimal => ("CONFIRMED OPTIMAL", ENAMEL_OPTIMAL, 1.0, false),
-            LeasePhase::Faulted => ("LEASE FAULTED", ENAMEL_DANGER, 1.15, false),
-        };
-        let _ = ui.horizontal(|ui| {
-            Self::show_annunciator(ui, water, "live-lease", label, tint, glow, radiating);
-            ui.add_space(12.0);
-            let _ = ui.vertical(|ui| {
-                let (_, ok_go) = forged_plate(
-                    ui,
-                    water,
-                    "lease-ok",
-                    "START LEASE (SETTLE)",
-                    None,
-                    PlateFinish::Optimal,
-                    None,
-                    matches!(self.lease, LeasePhase::Leased { .. }),
-                    false,
-                    180.0,
-                );
-                if ok_go {
-                    self.lease = LeasePhase::Leased {
-                        elapsed_ms: 0,
-                        will_fail: false,
-                    };
-                }
-                ui.add_space(6.0);
-                let (_, fail_go) = forged_plate(
-                    ui,
-                    water,
-                    "lease-fail",
-                    "START LEASE (FAULT)",
-                    None,
-                    PlateFinish::Danger,
-                    None,
-                    matches!(self.lease, LeasePhase::Leased { .. }),
-                    false,
-                    180.0,
-                );
-                if fail_go {
-                    self.lease = LeasePhase::Leased {
-                        elapsed_ms: 0,
-                        will_fail: true,
-                    };
-                }
-                ui.add_space(6.0);
-                let (_, reset_idle) = forged_plate(
-                    ui,
-                    water,
-                    "lease-idle",
-                    "CLEAR TO IDLE",
-                    None,
-                    PlateFinish::Bronze,
-                    None,
-                    false,
-                    false,
-                    180.0,
-                );
-                if reset_idle {
-                    self.lease = LeasePhase::Idle;
-                }
-            });
-        });
-    }
-
     pub fn galvanometer(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let dt = frame_dt(ui.ctx());
         let _ = ui.horizontal(|ui| {
@@ -321,154 +99,6 @@ impl Instruments {
             ui.add_space(8.0);
             Self::show_galvanometer(ui, self.galvo_over.pos, "HEAVY OIL", true);
         });
-    }
-
-    fn show_horizontal_manometer(&self, ui: &mut egui::Ui) {
-        let width = ui.available_width().min(480.0);
-        let height = 34.0;
-        let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-        let hw = width * 0.5;
-        let hh = height * 0.5;
-        let frac = self.manometer_level.pos.clamp(0.0, 1.0);
-
-        let mut batch = ForgeBatch::new(rect.center());
-        Liner::lining([hw, hh]).faced(&mut batch, [hw - 14.0, 7.5], finish::CAST);
-
-        // Liquid amber column inside the recessed capillary
-        let inner_w = (hw - 16.0) * 2.0;
-        let fill_w = (inner_w * frac).max(2.0);
-        let left_x = -(hw - 16.0);
-        let col = beveled_slab(left_x + fill_w * 0.5, 0.0, fill_w * 0.5, 5.4, 0.4, 2.2, 0.8);
-        batch.forge(
-            &col,
-            Material::JewelGlass {
-                tint: ENAMEL_CAUTION,
-                glow: 0.72,
-            },
-        );
-
-        // Weighted turned bronze meniscus float at the fluid front
-        let float_x = left_x + fill_w;
-        let plumb = cylinder_segment(
-            Vec3::new(float_x, -5.8, 2.2),
-            Vec3::new(float_x, 5.8, 2.2),
-            2.4,
-            2.4,
-            10,
-        );
-        batch.shadow(&plumb, 0.4, 185);
-        batch.forge(&plumb, Material::Polished);
-
-        // Bronze clamp collars & graduation notches
-        for t in [0.0_f32, 0.25, 0.5, 0.75, 1.0] {
-            let tx = left_x + inner_w * t;
-            let tick = beveled_slab(tx, -(hh - 3.6), 0.7, 2.4, 2.8, 3.5, 0.2);
-            batch.forge(&tick, Material::Bronze(1.12));
-        }
-        batch.paint(ui.painter());
-
-        paint_engraved_text(
-            ui.painter(),
-            pos2(rect.right() - 28.0, rect.center().y),
-            format!("{:>3.0}%", frac * 100.0),
-            TypeRole::Annotation.monospace(ui.style()),
-            chrome::HOT,
-            ink::KEYLINE,
-        );
-    }
-
-    fn show_vertical_manometer(ui: &mut egui::Ui, frac: f32, label: &str, tint: [f32; 3]) {
-        let (rect, _) = ui.allocate_exact_size(vec2(64.0, 122.0), Sense::hover());
-        let tube_center = pos2(rect.center().x, rect.top() + 50.0);
-        let thw = 13.0;
-        let thh = 46.0;
-        let frac = frac.clamp(0.0, 1.0);
-
-        let mut batch = ForgeBatch::new(tube_center);
-        Liner::lining([thw, thh]).faced(&mut batch, [6.5, thh - 8.0], finish::CAST);
-
-        let inner_h = (thh - 10.0) * 2.0;
-        let fill_h = (inner_h * frac).max(2.0);
-        let bot_y = thh - 10.0;
-        let liquid = beveled_slab(0.0, bot_y - fill_h * 0.5, 5.0, fill_h * 0.5, 0.4, 2.2, 0.8);
-        batch.forge(&liquid, Material::JewelGlass { tint, glow: 0.78 });
-
-        let float_y = bot_y - fill_h;
-        let plumb = cylinder_segment(
-            Vec3::new(-5.4, float_y, 2.2),
-            Vec3::new(5.4, float_y, 2.2),
-            2.0,
-            2.0,
-            8,
-        );
-        batch.forge(&plumb, Material::Bronze(1.2));
-
-        // Top & bottom machined bronze clamp collars
-        for y in [-(thh - 4.0), thh - 4.0] {
-            let collar = beveled_slab(0.0, y, thw + 2.0, 3.5, 1.5, 4.2, 0.9);
-            batch.shadow(&collar, 1.5, 175);
-            batch.forge(&collar, Material::Bronze(1.02));
-        }
-        batch.paint(ui.painter());
-
-        paint_engraved_text(
-            ui.painter(),
-            pos2(rect.center().x, rect.bottom() - 16.0),
-            label,
-            TypeRole::Annotation.monospace(ui.style()),
-            chrome::MUTED,
-            ink::KEYLINE,
-        );
-        paint_engraved_text(
-            ui.painter(),
-            pos2(rect.center().x, rect.bottom() - 4.0),
-            format!("{:>3.0}%", frac * 100.0),
-            TypeRole::Annotation.monospace(ui.style()),
-            chrome::TEXT,
-            ink::KEYLINE,
-        );
-    }
-
-    fn show_annunciator(
-        ui: &mut egui::Ui,
-        water: &mut Surface,
-        id: &str,
-        label: &str,
-        tint: [f32; 3],
-        glow: f32,
-        radiating: bool,
-    ) {
-        let width = ((label.len() as f32) * 7.2 + 16.0).max(78.0);
-        let (rect, resp) = ui.allocate_exact_size(vec2(width, 74.0), Sense::hover());
-        let center = pos2(rect.center().x, rect.top() + 28.0);
-        if radiating {
-            water.radiate(Radiator::point(("annunciator", id), center, 0.55, 1.6));
-            ui.ctx().request_repaint();
-        }
-        chrome::shallow_tension(ui, &resp);
-
-        let mut batch = ForgeBatch::new(center);
-        let flange = cylinder_z(0.0, 0.0, 0.0, 2.2, 22.0, 19.5, 24);
-        let bezel = torus_ring(0.0, 0.0, 3.0, 15.8, 2.8, 24, 8);
-        let cabochon = sphere_dome(0.0, 0.0, 2.2, 13.6, 13.6, 8.6, 8, 20, true);
-        batch.shadow(&flange, -0.5, 180);
-        batch.forge(&flange, Material::Darkened(1.06));
-        batch.forge(&bezel, Material::Bronze(1.08));
-        batch.forge(&cabochon, Material::JewelGlass { tint, glow });
-        batch.paint(ui.painter());
-
-        paint_engraved_text(
-            ui.painter(),
-            pos2(rect.center().x, rect.bottom() - 10.0),
-            label,
-            TypeRole::Annotation.monospace(ui.style()),
-            if glow > 0.35 {
-                chrome::HOT
-            } else {
-                chrome::MUTED
-            },
-            ink::KEYLINE,
-        );
     }
 
     fn show_galvanometer(ui: &mut egui::Ui, value: f32, title: &str, bone_face: bool) {

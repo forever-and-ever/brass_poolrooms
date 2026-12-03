@@ -13,7 +13,7 @@ use brass_poolrooms::{
 use super::forge::{
     ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, brass_rule, cylinder_segment,
     cylinder_z, floor_quad, frame_dt, paint_corner_brackets, paint_engraved_text,
-    paint_inspection_tag, refusal_ping, sphere_dome,
+    paint_inspection_tag, refusal_ping,
 };
 use super::lockout::{Edge, Grille, MOUNT, Mount};
 use super::materials::{
@@ -458,119 +458,6 @@ fn forged_keycap(ui: &mut egui::Ui, label: &str, depressed: f32) -> Response {
     response
 }
 
-/// Forged 3D Hinged Hatch Section with rotating bronze barrel hinge + 3D forged Lockout Grille.
-fn forged_section(
-    ui: &mut egui::Ui,
-    water: &mut Surface,
-    id: impl egui::AsIdSalt,
-    title: &str,
-    open: &mut bool,
-    locked_out: bool,
-    body: impl FnOnce(&mut egui::Ui),
-) {
-    let egui_id = ui.make_persistent_id(id);
-    let mut hinge: Spring1D = ui
-        .ctx()
-        .data_mut(|d| d.get_temp(egui_id))
-        .unwrap_or_else(|| Spring1D::resting(if *open && !locked_out { 1.0 } else { 0.0 }));
-    let mut shudder: RefusalShudder = ui
-        .ctx()
-        .data_mut(|d| d.get_temp(egui_id.with("shudder")))
-        .unwrap_or_default();
-
-    if locked_out && *open {
-        *open = false;
-    }
-
-    let width = ui.available_width().max(180.0);
-    let header_h = 30.0;
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(width, header_h + 2.0 * MOUNT), Sense::click());
-    if response.clicked() {
-        if locked_out {
-            shudder.trigger();
-            refusal_ping(water, rect);
-        } else {
-            *open = !*open;
-            water.poke(rect, Poke::slide(1.8, if *open { 16.0 } else { -16.0 }));
-        }
-    }
-
-    let dt = frame_dt(ui.ctx());
-    hinge.target = if *open && !locked_out { 1.0 } else { 0.0 };
-    let moving = hinge.step(dt, 28.0, 0.72);
-    let (dx, shud) = shudder.offset(dt);
-    if moving || shud {
-        ui.ctx().request_repaint();
-    }
-    ui.ctx().data_mut(|d| {
-        let _ = d.insert_temp(egui_id, hinge);
-        let _ = d.insert_temp(egui_id.with("shudder"), shudder);
-    });
-    if !locked_out {
-        chrome::shallow_tension(ui, &response);
-    }
-
-    let angle = hinge.pos.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2;
-    let hw = width * 0.5 - MOUNT;
-    let hh = header_h * 0.5;
-    let center = rect.center() + vec2(dx, 0.0);
-
-    let mut batch = ForgeBatch::new(center);
-    let bar = beveled_slab(0.0, 0.0, hw, hh, 0.0, 2.2, 1.0);
-    batch.shadow(&bar, -0.5, 160);
-    batch.forge(
-        &bar,
-        Material::Darkened(if response.hovered() && !locked_out {
-            1.15
-        } else {
-            1.0
-        }),
-    );
-
-    let hx = -hw + 16.0;
-    let pin = cylinder_z(hx, 0.0, 1.8, 4.4, 4.4, 3.8, 12);
-    let cap_rivet = sphere_dome(hx, 0.0, 4.4, 2.0, 2.0, 1.2, 4, 8, true);
-    let tip = Vec3::new(hx + angle.cos() * 8.5, angle.sin() * 8.5, 3.4);
-    let flap = cylinder_segment(Vec3::new(hx, 0.0, 3.4), tip, 2.0, 1.1, 8);
-    batch.shadow(&pin, 2.2, 175);
-    batch.shadow(&flap, 2.2, 175);
-    batch.forge(&pin, Material::BluedSteel(1.1));
-    batch.forge(&flap, Material::Bronze(1.15));
-    batch.forge(&cap_rivet, Material::Bronze(1.2));
-
-    if locked_out {
-        let grille = Grille::over(Edge::about([hw, hh]), |x, y| {
-            if x.abs() <= hw && y.abs() <= hh {
-                HATCH
-            } else {
-                0.0
-            }
-        })
-        .wrought(0.0);
-        grille.shade(&mut batch, RIM);
-        grille.fit(&mut batch);
-    }
-    batch.paint(ui.painter());
-
-    paint_engraved_text(
-        ui.painter(),
-        pos2(center.x - hw + 34.0 + (title.len() as f32) * 3.8, center.y),
-        title,
-        TypeRole::Label.monospace(ui.style()),
-        if *open { chrome::HOT } else { chrome::TEXT },
-        ink::KEYLINE,
-    );
-
-    if *open && !locked_out {
-        let _ = egui::Frame::new()
-            .fill(chrome::PAGE)
-            .stroke(Stroke::new(1.0, chrome::EDGE))
-            .inner_margin(egui::Margin::same(10))
-            .show(ui, body);
-    }
-}
-
 #[expect(
     clippy::struct_excessive_bools,
     reason = "one holder of independent interactive state for seven unrelated exhibits"
@@ -580,7 +467,6 @@ pub struct Plates {
     strike_pulse: bool,
     gang_mode: usize,
     gang_filter: usize,
-    section_open: bool,
     rail_val: f32,
     mono_latched: bool,
     typewriter_text: String,
@@ -601,7 +487,6 @@ impl Default for Plates {
             strike_pulse: false,
             gang_mode: 1,
             gang_filter: 0,
-            section_open: true,
             rail_val: 0.58,
             mono_latched: true,
             typewriter_text: "Poolrooms Typewriter · 60° bronze light".to_owned(),
@@ -803,35 +688,6 @@ impl Plates {
                 water.click(cap_resp.rect);
             }
         });
-    }
-
-    /// A hatch that opens, under its Lockout Grille when `locked`, over one
-    /// that never opens.
-    pub fn hatch(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
-        forged_section(
-            ui,
-            water,
-            "forged-hatch-demo",
-            "FORGED HINGED HATCH",
-            &mut self.section_open,
-            locked,
-            |ui| {
-                let _ = ui.label(chrome::muted(
-                    "The barrel hinge pivots 90° and emits a directional FoldWake.",
-                ));
-            },
-        );
-        ui.add_space(6.0);
-        let mut locked_sample = false;
-        forged_section(
-            ui,
-            water,
-            "forged-hatch-locked-sample",
-            "FORGED HATCH · 3D GRILLE",
-            &mut locked_sample,
-            true,
-            |_| {},
-        );
     }
 
     /// The checkbox's own grille beside the same law carried to a monoglyph

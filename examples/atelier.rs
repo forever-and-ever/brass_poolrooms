@@ -24,7 +24,6 @@ mod swatch_atelier {
     pub mod materials;
     pub mod plaque;
     pub mod plates;
-    pub mod positioners;
     pub mod selectors;
     pub mod switchgear;
     pub mod water_cursors;
@@ -54,7 +53,6 @@ use swatch_atelier::{
     liners,
     lockout::Mount,
     plates::Plates,
-    positioners::Positioners,
     selectors::Selectors,
     switchgear::{Fitting, Switchgear, yoke_toggle},
     water_cursors::WaterCursors,
@@ -200,9 +198,6 @@ ledger! {
         "drop-shutter" [] Half None,
             "unhook the latched header to cascade engraved slats down over the pool"
             => |stock, ui, water, _| stock.switchgear.drop_shutter(ui, water);
-        "barrel-drum" [] Half None,
-            "scroll or drag vertically to index through curved facets"
-            => |stock, ui, water, _| stock.switchgear.barrel_drum(ui, water);
     }
     "elements/numbers" {
         "number-input" [chrome::NumberInput] Column FREE, Numbers::LAW
@@ -221,15 +216,6 @@ ledger! {
         "glass-wheel" [] Half FREE,
             "the wheel alone: its crystal fills the casing, and nothing stands beside it for the hand · drag the figures or scroll"
             => |stock, ui, water, locked| stock.wheels.glass(ui, water, locked);
-        "vernier-barrel" [] Half None,
-            "outer knurled coarse ring (±10) · inner scalloped fine barrel (±0.1) · digit drums that carry momentum"
-            => |stock, ui, water, _| stock.positioners.vernier(ui, water);
-        "compound-stage" [] Half None,
-            "two numbers at once on orthogonal dovetail rails · edge micrometers turn with the travel · double-click springs to origin"
-            => |stock, ui, water, _| stock.positioners.stage(ui, water);
-        "dual-carriage-rail" [] Whole None,
-            "a range held between two carriages · drag one into the other to strike the sprung bumper"
-            => |stock, ui, water, _| stock.switchgear.dual_rail(ui, water);
     }
     "elements/dates" {
         "date-spool" [chrome::DateSpool] Column FREE, Dates::LAW
@@ -241,12 +227,6 @@ ledger! {
             => |stock, ui, water, _| stock.plates.typewriter(ui, water);
     }
     "elements/indicators" {
-        "sight-glass" [] Half None,
-            "determinate progress · glass capillaries in bronze collars, a damped meniscus and a floating plumb"
-            => |stock, ui, water, _| stock.instruments.sight_glass(ui, water);
-        "annunciator" [] Half None,
-            "a state lamp: domed glass in a knurled bezel · an unsettled lease radiates into the water until it settles or faults"
-            => |stock, ui, water, _| stock.instruments.annunciator(ui, water);
         "galvanometer" [] Half None,
             "an edgewise meter under three dampings: lively, critical, heavy oil"
             => |stock, ui, water, _| stock.instruments.galvanometer(ui, water);
@@ -259,9 +239,6 @@ ledger! {
             => |stock, ui, _, _| stock.scrolls.body(ui);
         "drag-handle" [chrome::DragHandle] Column None, Handles::LAW
             => |stock, ui, water, _| stock.handles.body(ui, water);
-        "hatch-section" [] Half FREE,
-            "a section whose cover turns on a barrel hinge, over one that never opens"
-            => |stock, ui, water, locked| stock.plates.hatch(ui, water, locked);
         "lockout-grille" [] Half LOCKED,
             "the checkbox's grille, and the same law carried to a monoglyph and a rail · beneath, a toggle under the grille mounted both ways: its feet screwed to the panel, which is the standard, and its ends riveted to the casing · the SCREWED / RIVETED lever at the head of a page sets which of the two every cased mechanism on it takes when locked · the dial has no casing, and keeps its feet"
             => |stock, ui, water, locked| stock.plates.lockout(ui, water, locked);
@@ -368,7 +345,6 @@ struct Stock {
     plates: Plates,
     switchgear: Switchgear,
     instruments: Instruments,
-    positioners: Positioners,
     wheels: FigureWheels,
     finishes: Finishes,
     optics: FoundryOpticsAtelier,

@@ -163,16 +163,12 @@ infinity and takes its finishes and inks by name from one table
   beaten flat and screwed down outside the casing.
 - **Plates & Keys**: forged 3D bronze plates (momentary, latching, semantic
   enamels, strikes, inline key-wells, 3D lockout grilles), interlocked gang
-  switches, cast stepped keycaps, hinged hatch sections, universal lockout
+  switches, cast stepped keycaps, universal lockout
   parity, a typewriter text aperture, and architectural hardware.
 - **Switchgear**: guarded Molotov flip-cover safety switches, over-center
-  yoke toggles let into lined holes, each throw named on a stamped plaque pointed at its corner of the casing, cascading drop-shutter racks, notched barrel drums, and
-  dual-carriage colliding rails.
-- **Instruments**: sight-glass manometers, jewelled bullseye annunciators with
-  live unsettled-lease water radiators, damped edgewise galvanometers,
-  rough-enamel pigment wells, and the fine positioners: a concentric vernier
-  barrel over a rolling mechanical odometer, and a 2D machinist XY compound
-  stage.
+  yoke toggles let into lined holes, each throw named on a stamped plaque pointed at its corner of the casing, and cascading drop-shutter racks.
+- **Instruments**: damped edgewise galvanometers and rough-enamel pigment
+  wells.
 - **Materials**: eight-material 3D foundry specimens (Bronze, Darkened,
   Polished, Blued Steel, Verdigris Patina, Warm Bone Enamel, Oil-Rubbed Pewter,
   Domed Jewel Glass) and semantic contrast rigs.

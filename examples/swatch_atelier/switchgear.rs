@@ -5,20 +5,17 @@ use std::f32::consts::FRAC_PI_2;
 
 use brass_foundry::{Model, Vec3};
 use brass_poolrooms::{
-    chrome::{self, Checkbox, LabelSide, MechanismSize, TypeRole},
-    egui::{self, Color32, Rect, Sense, pos2, vec2},
+    chrome::{self, TypeRole},
+    egui::{self, Rect, Sense, pos2, vec2},
     water::{Poke, Surface},
 };
 
 use super::forge::{
     ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z, dish,
     floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
-    sphere_dome,
 };
 use super::lockout::{self, Mount};
-use super::materials::{
-    ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
-};
+use super::materials::{ENAMEL_DANGER, ENAMEL_LOVE, Material, finish, ink};
 use super::plaque::{self, Plaque};
 
 /// Depth of a toggle lever's pivot beneath its faceplate, the depth beneath
@@ -538,10 +535,6 @@ impl GuardedSwitch {
     }
 }
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "swatch bench holds independent interactive toggles for five switchgear mechanisms"
-)]
 pub struct Switchgear {
     guard_danger: GuardedSwitch,
     guard_love: GuardedSwitch,
@@ -553,13 +546,6 @@ pub struct Switchgear {
     shutter_open: bool,
     shutter_spring: Spring1D,
     shutter_selected: usize,
-    drum_index: usize,
-    drum_pos: Spring1D,
-    dual_min: f32,
-    dual_max: f32,
-    dual_push_through: bool,
-    dual_bump_shudder: RefusalShudder,
-    dual_bumper_flash: f32,
 }
 
 impl Default for Switchgear {
@@ -579,13 +565,6 @@ impl Default for Switchgear {
             shutter_open: true,
             shutter_spring: Spring1D::resting(1.0),
             shutter_selected: 1,
-            drum_index: 2,
-            drum_pos: Spring1D::resting(2.0),
-            dual_min: 0.28,
-            dual_max: 0.68,
-            dual_push_through: false,
-            dual_bump_shudder: RefusalShudder::default(),
-            dual_bumper_flash: 0.0,
         }
     }
 }
@@ -597,15 +576,6 @@ const SHUTTER_ITEMS: [&str; 6] = [
     "04 · CAUSTIC BASIN",
     "05 · VERNIER CHAMBER",
     "06 · DEEP RESERVE",
-];
-
-const DRUM_ITEMS: [&str; 6] = [
-    "LINEAR",
-    "LOGARITHMIC",
-    "EXPONENTIAL",
-    "STEPPED",
-    "HARMONIC",
-    "DAMPED",
 ];
 
 impl Switchgear {
@@ -659,21 +629,6 @@ impl Switchgear {
                 },
             );
         });
-    }
-
-    pub fn dual_rail(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _ = ui.horizontal(|ui| {
-            let c = Checkbox::new(
-                &mut self.dual_push_through,
-                "Push-Through Coupling (railcars push each other instead of bouncing)",
-            )
-            .label_side(LabelSide::Right)
-            .size(MechanismSize::Small)
-            .show(ui);
-            water.checkbox(&c);
-        });
-        ui.add_space(8.0);
-        self.show_dual_rail(ui, water);
     }
 
     /// A lever of three throws, under its Lockout Grille when `locked`.
@@ -837,270 +792,5 @@ impl Switchgear {
             ink::STAMP,
             ink::STAMP_LIP,
         );
-    }
-
-    pub fn barrel_drum(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let width = ui.available_width().min(300.0);
-        let height = 96.0;
-        let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click_and_drag());
-
-        let count = DRUM_ITEMS.len() as i32;
-        let mut stepped = 0_i32;
-        if resp.hovered() {
-            let scroll_y = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll_y.abs() > 4.0 {
-                stepped = if scroll_y > 0.0 { -1 } else { 1 };
-            }
-        }
-        if resp.dragged() {
-            let dy = resp.drag_delta().y;
-            self.drum_pos.pos -= dy * 0.035;
-            self.drum_pos.vel = 0.0;
-            let nearest = self.drum_pos.pos.round() as i32;
-            let wrapped = nearest.rem_euclid(count) as usize;
-            if wrapped != self.drum_index {
-                self.drum_index = wrapped;
-                water.poke(rect, Poke::drag(1.4, -dy * 1.5));
-            }
-        }
-        if resp.clicked() {
-            stepped = 1;
-        }
-        if stepped != 0 {
-            self.drum_index = (self.drum_index as i32 + stepped).rem_euclid(count) as usize;
-            self.drum_pos.target += stepped as f32;
-            water.poke(rect, Poke::drag(1.6, (stepped as f32) * 14.0));
-        } else if !resp.dragged() {
-            self.drum_pos.target = self.drum_pos.pos.round();
-        }
-
-        let dt = frame_dt(ui.ctx());
-        if !resp.dragged() && self.drum_pos.step(dt, 28.0, 0.62) {
-            ui.ctx().request_repaint();
-        }
-        chrome::shallow_tension(ui, &resp);
-
-        let hw = width * 0.5;
-        let hh = height * 0.5;
-        let mut batch = ForgeBatch::new(rect.center());
-        Liner::lining([hw, hh]).faced(&mut batch, [hw - 18.0, hh - 8.0], finish::CAST);
-
-        // 3D cylindrical drum body running horizontally between twin brass end-caps
-        let drum_hw = hw - 22.0;
-        let drum_r = hh - 11.0;
-        let segs = 18;
-        let mut drum = Model::default();
-        for s in 0..segs {
-            let a0 = -FRAC_PI_2 + std::f32::consts::PI * (s as f32) / (segs as f32);
-            let a1 = -FRAC_PI_2 + std::f32::consts::PI * ((s + 1) as f32) / (segs as f32);
-            let (s0, c0) = a0.sin_cos();
-            let (s1, c1) = a1.sin_cos();
-            let n0 = Vec3::new(0.0, s0, c0).normalized();
-            let n1 = Vec3::new(0.0, s1, c1).normalized();
-            let p0l = Vec3::new(-drum_hw, drum_r * s0, 1.0 + drum_r * 0.36 * c0);
-            let p0r = Vec3::new(drum_hw, drum_r * s0, 1.0 + drum_r * 0.36 * c0);
-            let p1r = Vec3::new(drum_hw, drum_r * s1, 1.0 + drum_r * 0.36 * c1);
-            let p1l = Vec3::new(-drum_hw, drum_r * s1, 1.0 + drum_r * 0.36 * c1);
-            drum.quad([
-                brass_foundry::Vertex::new(p0l, n0),
-                brass_foundry::Vertex::new(p0r, n0),
-                brass_foundry::Vertex::new(p1r, n1),
-                brass_foundry::Vertex::new(p1l, n1),
-            ]);
-        }
-        batch.forge(&drum, Material::Bronze(0.94));
-
-        // Reading-head brass index pointers at left & right cheek walls
-        let ptr_l = beveled_slab(-(hw - 12.0), 0.0, 6.0, 2.2, 3.2, 5.2, 0.7);
-        let ptr_r = beveled_slab(hw - 12.0, 0.0, 6.0, 2.2, 3.2, 5.2, 0.7);
-        batch.shadow(&ptr_l, 3.2, 180);
-        batch.shadow(&ptr_r, 3.2, 180);
-        batch.forge(&ptr_l, Material::Polished);
-        batch.forge(&ptr_r, Material::Polished);
-        batch.paint(ui.painter());
-
-        // Project 3 visible curved facets onto the drum face
-        let base_idx = self.drum_pos.pos.floor() as i32;
-        let frac = self.drum_pos.pos - (base_idx as f32);
-        for offset in -1..=2 {
-            let rel = (offset as f32) - frac;
-            let theta = rel * 0.68;
-            if theta.abs() > 1.25 {
-                continue;
-            }
-            let y_off = theta.sin() * (drum_r * 0.85);
-            let clarity = theta.cos().max(0.0);
-            let idx = (base_idx + offset).rem_euclid(count) as usize;
-            let ink = if rel.abs() < 0.35 {
-                chrome::HOT
-            } else {
-                Color32::from_rgba_unmultiplied(
-                    210,
-                    198,
-                    174,
-                    (clarity * 210.0).clamp(40.0, 220.0) as u8,
-                )
-            };
-            paint_engraved_text(
-                ui.painter(),
-                rect.center() + vec2(0.0, y_off),
-                DRUM_ITEMS[idx],
-                TypeRole::Label.monospace(ui.style()),
-                ink,
-                Color32::from_rgba_unmultiplied(8, 7, 6, (clarity * 230.0) as u8),
-            );
-        }
-    }
-
-    fn show_dual_rail(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let width = ui.available_width().min(760.0);
-        let height = 56.0;
-        let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-
-        let dt = frame_dt(ui.ctx());
-        let (shud_dx, shud_active) = self.dual_bump_shudder.offset(dt);
-        if self.dual_bumper_flash > 0.0 {
-            self.dual_bumper_flash = (self.dual_bumper_flash - dt * 4.0).max(0.0);
-            ui.ctx().request_repaint();
-        }
-        if shud_active {
-            ui.ctx().request_repaint();
-        }
-
-        let track_left = rect.left() + 34.0;
-        let track_right = rect.right() - 34.0;
-        let track_span = (track_right - track_left).max(80.0);
-        let min_gap = 36.0 / track_span;
-
-        let x_min = track_left + self.dual_min * track_span;
-        let x_max = track_left + self.dual_max * track_span;
-        let r_min = Rect::from_center_size(pos2(x_min, rect.center().y), vec2(26.0, 36.0));
-        let r_max = Rect::from_center_size(pos2(x_max, rect.center().y), vec2(26.0, 36.0));
-
-        let resp_min = ui.interact(r_min, ui.make_persistent_id("dual-min"), Sense::drag());
-        let resp_max = ui.interact(r_max, ui.make_persistent_id("dual-max"), Sense::drag());
-
-        if resp_min.dragged() {
-            let delta = resp_min.drag_delta().x;
-            let candidate = ((x_min + delta - track_left) / track_span).clamp(0.0, 1.0 - min_gap);
-            if candidate > self.dual_max - min_gap {
-                if self.dual_push_through {
-                    self.dual_max = (candidate + min_gap).min(1.0);
-                    self.dual_min = self.dual_max - min_gap;
-                } else {
-                    self.dual_min = (self.dual_max - min_gap).max(0.0);
-                    if delta > 0.6 {
-                        self.dual_bump_shudder.trigger();
-                        self.dual_bumper_flash = 1.0;
-                        refusal_ping(water, r_min.union(r_max));
-                    }
-                }
-            } else {
-                self.dual_min = candidate;
-            }
-            if delta.abs() > 0.25 {
-                water.poke(r_min, Poke::slide(1.4, delta * 2.5));
-            }
-        }
-        if resp_max.dragged() {
-            let delta = resp_max.drag_delta().x;
-            let candidate = ((x_max + delta - track_left) / track_span).clamp(min_gap, 1.0);
-            if candidate < self.dual_min + min_gap {
-                if self.dual_push_through {
-                    self.dual_min = (candidate - min_gap).max(0.0);
-                    self.dual_max = self.dual_min + min_gap;
-                } else {
-                    self.dual_max = (self.dual_min + min_gap).min(1.0);
-                    if delta < -0.6 {
-                        self.dual_bump_shudder.trigger();
-                        self.dual_bumper_flash = 1.0;
-                        refusal_ping(water, r_min.union(r_max));
-                    }
-                }
-            } else {
-                self.dual_max = candidate;
-            }
-            if delta.abs() > 0.25 {
-                water.poke(r_max, Poke::slide(1.4, delta * 2.5));
-            }
-        }
-
-        chrome::tension(ui, &resp_min);
-        chrome::tension(ui, &resp_max);
-
-        let hw = width * 0.5;
-        let hh = 21.0;
-        let mut batch = ForgeBatch::new(rect.center() + vec2(shud_dx, 0.0));
-        Liner::lining([hw, hh]).faced(&mut batch, [hw - 18.0, 7.5], finish::CAST);
-
-        // Twin blued-steel guide rods inside the slot
-        let rod_hw = hw - 20.0;
-        let rod_top = cylinder_segment(
-            Vec3::new(-rod_hw, -3.5, 1.2),
-            Vec3::new(rod_hw, -3.5, 1.2),
-            1.1,
-            1.1,
-            8,
-        );
-        let rod_bot = cylinder_segment(
-            Vec3::new(-rod_hw, 3.5, 1.2),
-            Vec3::new(rod_hw, 3.5, 1.2),
-            1.1,
-            1.1,
-            8,
-        );
-        batch.forge(&rod_top, Material::BluedSteel(1.1));
-        batch.forge(&rod_bot, Material::BluedSteel(1.1));
-
-        // Highlighted active span bar between MIN and MAX carriages
-        let lx_min = x_min - rect.center().x;
-        let lx_max = x_max - rect.center().x;
-        let span_mid = f32::midpoint(lx_min, lx_max);
-        let span_hw = ((lx_max - lx_min) * 0.5).max(1.0);
-        let span_bar = beveled_slab(span_mid, 0.0, span_hw, 2.6, 1.2, 2.2, 0.5);
-        batch.forge(
-            &span_bar,
-            Material::RoughEnamel {
-                albedo: if self.dual_bumper_flash > 0.1 {
-                    ENAMEL_DANGER
-                } else {
-                    ENAMEL_OPTIMAL
-                },
-                seed: 12,
-            },
-        );
-
-        // Opposing prismatic bronze carriages with brass collision bumper studs on facing sides
-        for (cx, is_min, hovered) in [
-            (lx_min, true, resp_min.hovered() || resp_min.dragged()),
-            (lx_max, false, resp_max.hovered() || resp_max.dragged()),
-        ] {
-            let body = beveled_slab(cx, 0.0, 11.5, 15.0, 1.5, 6.0, 1.8);
-            let grip = beveled_slab(cx, 0.0, 4.0, 11.0, 6.0, 7.2, 0.8);
-            let bumper_x = cx + if is_min { 12.2 } else { -12.2 };
-            let bumper = sphere_dome(bumper_x, 0.0, 3.6, 2.2, 3.8, 2.4, 4, 8, false);
-            batch.shadow(&body, 1.0, 195);
-            batch.forge(&body, Material::Bronze(if hovered { 1.18 } else { 1.02 }));
-            batch.forge(&grip, Material::Darkened(1.1));
-            batch.forge(
-                &bumper,
-                if self.dual_bumper_flash > 0.1 {
-                    Material::RoughEnamel {
-                        albedo: ENAMEL_CAUTION,
-                        seed: 9,
-                    }
-                } else {
-                    Material::BluedSteel(1.2)
-                },
-            );
-        }
-        batch.paint(ui.painter());
-
-        let _ = ui.label(chrome::muted(format!(
-            "SPAN: {:>5.1}% .. {:>5.1}%  (width {:>4.1}%)",
-            self.dual_min * 100.0,
-            self.dual_max * 100.0,
-            (self.dual_max - self.dual_min) * 100.0,
-        )));
     }
 }
