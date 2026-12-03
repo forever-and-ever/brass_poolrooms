@@ -3,8 +3,8 @@
 //! A drive station follows a bounded-acceleration course to the chosen
 //! detent and hauls the carriage through a sprung hitch. The carriage
 //! therefore owns real inertia: it lags the drive under way, overruns it on
-//! arrival, and rings down inside the detent notch against bearing rub and
-//! water. Lengths are design points along the rail, time is seconds, and the
+//! arrival, and comes to rest inside the detent's well the way that kind of
+//! detent lets it. Lengths are design points along the rail, time is seconds, and the
 //! carriage has unit mass, so every force below is an acceleration. A dial
 //! is the same rail bent round its spindle: its nose is the carriage, and its
 //! arc is counted in the same points.
@@ -14,13 +14,6 @@ use std::f32::consts::{PI, TAU};
 /// Acceleration and cruising pace of the drive.
 const SURGE: f32 = 9_000.0;
 pub const PACE: f32 = 1_100.0;
-/// Angular frequency and damping ratio of the sprung hitch.
-const HITCH: f32 = TAU * 10.0;
-const HITCH_LOSS: f32 = 0.10;
-/// Half-width of one detent notch, and the angular frequency of the ball
-/// seated at its floor.
-pub const NOTCH: f32 = 6.0;
-const DETENT: f32 = TAU * 6.0;
 /// Angular frequency of a hand hauling the carriage; critically damped.
 const HAND: f32 = TAU * 14.0;
 /// Viscous shear on the bearings, dry and submerged, and the form drag of
@@ -42,12 +35,53 @@ const ROCK_PLAY: f32 = 0.055;
 /// Integration rate.
 const RATE: f32 = 960.0;
 
-// An undamped hitch overruns its parked drive by at most twice the lag it
-// carried under acceleration. Held below the notch's half-width, no arrival
-// can lift the ball out of the notch it was sent to: momentum never chooses.
-const _: () = assert!(2.0 * SURGE / (HITCH * HITCH) < NOTCH);
+/// How one kind of mechanism hauls its carriage to a station and holds it
+/// there.
+#[derive(Clone, Copy)]
+pub struct Detent {
+    /// Angular frequency and damping ratio of the sprung hitch.
+    pub hitch: [f32; 2],
+    /// Half-width of the well at each station.
+    pub notch: f32,
+    /// Angular frequency and damping ratio of a carriage seated at the
+    /// well's floor.
+    pub seat: [f32; 2],
+    /// Width of the lip raised round the well, and its height as a share of
+    /// the well's depth.
+    pub lip: [f32; 2],
+}
 
-/// How one kind of stop resists the carriage.
+impl Detent {
+    /// A sprung ball in a wide notch. It is soft, and nothing damps it but
+    /// bearing rub and water, so the carriage rings down in it.
+    pub const BALL: Self = Self {
+        hitch: [TAU * 10.0, 0.10],
+        notch: 6.0,
+        seat: [TAU * 6.0, 0.0],
+        lip: [0.0; 2],
+    };
+    /// A sprung tooth over a punch mark: a narrow crater with the metal the
+    /// punch displaced raised in a lip round it. The tooth climbs the lip,
+    /// drops in, and rubs to rest against the crater's flanks: it clicks.
+    pub const PUNCH: Self = Self {
+        hitch: [TAU * 16.0, 0.15],
+        notch: 2.4,
+        seat: [TAU * 18.0, 0.2],
+        lip: [1.0, 0.15],
+    };
+
+    /// An undamped hitch overruns its parked drive by at most twice the lag
+    /// it carried under acceleration. Held below the well's half-width, no
+    /// arrival can lift the carriage out of the well it was sent to:
+    /// momentum never chooses.
+    const fn holds(self) -> bool {
+        2.0 * SURGE / (self.hitch[0] * self.hitch[0]) < self.notch
+    }
+}
+
+const _: () = assert!(Detent::BALL.holds() && Detent::PUNCH.holds());
+
+/// How one kind of stop resists the carriage./// How one kind of stop resists the carriage.
 #[derive(Clone, Copy)]
 pub struct Stop {
     /// Linear rate of the return spring.
@@ -84,6 +118,7 @@ pub struct Track<'a> {
     pub stations: &'a [f32],
     /// Carriage places at which it first touches the low and the high stop.
     pub reach: [f32; 2],
+    pub detent: Detent,
     pub stop: Stop,
     pub wet: bool,
 }
@@ -105,11 +140,24 @@ impl Track<'_> {
             .map_or(0.0, |station| place - station)
     }
 
-    /// Centring force of the sprung ball on the notch's cosine flanks.
-    fn detent(&self, place: f32) -> f32 {
+    /// What the detent does to a carriage at `place` moving at `pace`. Inside
+    /// a well its cosine flanks centre the carriage and rub it; on a lip the
+    /// carriage is turned down whichever slope it stands on.
+    fn hold(&self, place: f32, pace: f32) -> f32 {
+        let Detent {
+            notch,
+            seat: [rate, loss],
+            lip: [brim, height],
+            ..
+        } = self.detent;
         let stray = self.stray(place);
-        if stray.abs() < NOTCH {
-            -DETENT * DETENT * (NOTCH / PI) * (PI * stray / NOTCH).sin()
+        let out = stray.abs() - notch;
+        let flank = rate * rate * (notch / PI);
+        if out < 0.0 {
+            -flank * (PI * stray / notch).sin() - 2.0 * loss * rate * pace
+        } else if out < brim {
+            let crest = height * 2.0 * flank * (notch / PI);
+            -stray.signum() * crest * (PI / brim) * (TAU * out / brim).sin()
         } else {
             0.0
         }
@@ -161,9 +209,10 @@ impl Carriage {
         let h = dt / steps;
         let start = self.place;
         let shear = if track.wet { SHEAR_WET } else { SHEAR_DRY };
+        let [hitch, hitch_loss] = track.detent.hitch;
         let mut motion = Motion::default();
         for _ in 0..steps as u32 {
-            let mut force = track.detent(self.place) - shear * self.pace;
+            let mut force = track.hold(self.place, self.pace) - shear * self.pace;
             if track.wet {
                 force -= FORM_DRAG * self.pace * self.pace.abs();
             }
@@ -181,8 +230,8 @@ impl Carriage {
                 } else {
                     self.drive += self.drive_pace * h;
                 }
-                force += HITCH * HITCH * (self.drive - self.place)
-                    + 2.0 * HITCH_LOSS * HITCH * (self.drive_pace - self.pace);
+                force += hitch * hitch * (self.drive - self.place)
+                    + 2.0 * hitch_loss * hitch * (self.drive_pace - self.pace);
             }
             for (side, outward) in [(0, -1.0), (1, 1.0)] {
                 let depth = outward * (self.place - track.reach[side]);

@@ -145,12 +145,13 @@ infinity and takes its finishes and inks by name from one table
 (`examples/swatch_atelier/materials.rs`). By source file:
 
 - **Selectors**: one-of-n selection as two mechanisms under one contract and
-  one equation of motion (a sprung hitch behind a bounded drive, a ball
-  detent, water drag, and a stop at each end): the value changes the instant
+  one equation of motion (a sprung hitch behind a bounded drive, a detent
+  of the mechanism's own kind, water drag, and a stop at each end): the value changes the instant
   the hand decides, and the mechanism follows with its own inertia. A runner,
   for a choice that changes what the page shows, is a bronze-framed sapphire
   window sliding by friction on two plain rails, held to them by a sheet grip
-  bent round each: exact Snell-law bending through the crystal's rim facets
+  bent round each, its detent clicking into a punch mark struck in the rail's
+  corner at every station: exact Snell-law bending through the crystal's rim facets
   and swept-solid wakes, across black, lamplit and bone beds, a vertical
   ladder, and a hatched "none" siding. A
   dial, for an ambient setting, is a fluted, crowned knob, riveted through
@@ -165,7 +166,7 @@ infinity and takes its finishes and inks by name from one table
   switches, cast stepped keycaps, hinged hatch sections, universal lockout
   parity, a typewriter text aperture, and architectural hardware.
 - **Switchgear**: guarded Molotov flip-cover safety switches, over-center
-  yoke toggles let into lined holes, cascading drop-shutter racks, notched barrel drums, and
+  yoke toggles let into lined holes, each throw named on a stamped plaque pointed at its corner of the casing, cascading drop-shutter racks, notched barrel drums, and
   dual-carriage colliding rails.
 - **Instruments**: sight-glass manometers, jewelled bullseye annunciators with
   live unsettled-lease water radiators, damped edgewise galvanometers,

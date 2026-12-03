@@ -285,7 +285,7 @@ impl Default for Selectors {
             runners: [
                 RunnerBay::new(
                     "RUNNER ANATOMY AT TWICE SIZE",
-                    "sapphire crystal in a bronze bezel, sliding by friction on two plain rails · a sheet grip off each long edge, flared, and bent round its rail into the void · a triangular detent · a tongue on each end that seats in a socket cut in its stanchion",
+                    "sapphire crystal in a bronze bezel, sliding by friction on two plain rails · a sheet grip off each long edge, flared, and bent round its rail into the void · a triangular detent, seated at every station in a punch mark struck in the corner of its rail · a tongue on each end that seats in a socket cut in its stanchion",
                     Spin {
                         options: &PHENOTYPE,
                         scale: 2.0,

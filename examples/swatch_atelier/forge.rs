@@ -422,6 +422,30 @@ pub fn floor_quad(hw: f32, hh: f32, z: f32) -> Model {
     model
 }
 
+/// The dish a rivet draws a face at height 0 down into as it is set: a cone
+/// falling from `rim` to the foot of the rivet's head, `floor` in radius and
+/// `depth` down.
+pub fn dish(cx: f32, cy: f32, [rim, floor]: [f32; 2], depth: f32) -> Model {
+    const SPOKES: usize = 16;
+    let wall = |radius: f32, height: f32, spoke: usize| {
+        let (sine, cosine) = (2.0 * PI * spoke as f32 / SPOKES as f32).sin_cos();
+        Vertex::new(
+            Vec3::new(cx + radius * cosine, cy + radius * sine, height),
+            Vec3::new(-cosine * depth, -sine * depth, rim - floor).normalized(),
+        )
+    };
+    let mut model = Model::default();
+    for spoke in 0..SPOKES {
+        model.quad([
+            wall(rim, 0.0, spoke),
+            wall(floor, -depth, spoke),
+            wall(floor, -depth, spoke + 1),
+            wall(rim, 0.0, spoke + 1),
+        ]);
+    }
+    model
+}
+
 /// Gauge of a liner's sheet, how far its lip stands proud of what it lines,
 /// the gap whatever abuts it leaves, the inside radius of its bends, and the
 /// width of its open seam.

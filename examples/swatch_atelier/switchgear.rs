@@ -11,14 +11,15 @@ use brass_poolrooms::{
 };
 
 use super::forge::{
-    ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z,
+    ForgeBatch, Liner, RefusalShudder, Spring1D, beveled_slab, cylinder_segment, cylinder_z, dish,
     floor_quad, frame_dt, paint_engraved_text, refusal_ping, rod, rotate_around_x_hinge,
     sphere_dome,
 };
-use super::lockout::{Edge, Grille};
+use super::lockout::{self, Edge, Grille};
 use super::materials::{
     ENAMEL_CAUTION, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL, Material, finish, ink,
 };
+use super::plaque::{self, Plaque};
 
 /// Depth of a toggle lever's pivot beneath its faceplate, the depth beneath
 /// it that no light reaches, the radius of the lever's shaft, and the play
@@ -27,17 +28,33 @@ const PIVOT: f32 = 4.0;
 const FATHOM: f32 = 3.0;
 const SHAFT: f32 = 1.7;
 const PLAY: f32 = 0.5;
+/// The rivets a toggle's faceplate is held by: the radius and the depth of
+/// the dish each draws the plate down into, and the radius and the height of
+/// its head.
+const DISH: [f32; 2] = [2.8, 0.6];
+const HEAD: [f32; 2] = [1.5, 0.9];
+/// A legend's plaque: how far off the corner of the casing's hole its point
+/// ends, how far off the side of the hole its rectangle begins, and the room
+/// kept round the whole toggle.
+const POINT: f32 = 1.0;
+const BERTH: f32 = 7.0;
+const MARGIN: f32 = lockout::MOUNT + 0.5;
+// No foot of a Lockout Grille reaches a plaque's rectangle.
+const _: () = assert!(lockout::MOUNT < BERTH);
 
 /// A toggle as it was installed. A hole is cut in the panel and cased; a
 /// faceplate of half-size `plate` is let into the casing, level with the
 /// panel; and a lining is driven into the aperture through the faceplate, so
-/// the lever cannot strike the faceplate's edge. The lever stands `angle` from straight toward
-/// the eye, positive down-screen: a shaft of length `reach` from a pivot
-/// fixed beneath the middle of the aperture, which is as long as the shaft
-/// sweeps where it passes the faceplate when thrown `sweep` either way. The
-/// shaft comes up out of the dark, for no light reaches its pivot, and
-/// carries a yoke of half-length and radius `yoke` across its throw.
-/// `locked`, it stands under a Lockout Grille.
+/// the lever cannot strike the faceplate's edge. Two rivets hold the
+/// faceplate to the bracket the lever pivots in, one either side of the
+/// aperture on the pivot's own line, and each was set hard enough to draw
+/// the plate down into a dish round its head. The lever stands `angle` from
+/// straight toward the eye, positive down-screen: a shaft of length `reach`
+/// from a pivot fixed beneath the middle of the aperture, which is as long
+/// as the shaft sweeps where it passes the faceplate when thrown `sweep`
+/// either way. The shaft comes up out of the dark, for no light reaches its
+/// pivot, and carries a yoke of half-length and radius `yoke` across its
+/// throw. `locked`, it stands under a Lockout Grille.
 fn yoke_lever(
     batch: &mut ForgeBatch,
     plate: [f32; 2],
@@ -53,6 +70,28 @@ fn yoke_lever(
         PIVOT * sweep.tan() + SHAFT / sweep.cos() + PLAY,
     ];
     casing.faced(batch, throat, finish::CAST);
+    // The rivets are bare, like every fastener in a dark part.
+    let abeam = f32::midpoint(Liner::driven(throat).hole()[0], plate[0]);
+    for side in [-1.0, 1.0] {
+        batch.forge(
+            &dish(side * abeam, 0.0, [DISH[0], HEAD[0]], DISH[1]),
+            finish::CAST,
+        );
+        batch.forge(
+            &sphere_dome(
+                side * abeam,
+                0.0,
+                -DISH[1],
+                HEAD[0],
+                HEAD[0],
+                HEAD[1],
+                4,
+                12,
+                true,
+            ),
+            finish::MACHINED,
+        );
+    }
     // The grille's mesh clears the lever wherever in its throw the lever was
     // left.
     let grille = locked.then(|| {
@@ -86,6 +125,65 @@ fn yoke_lever(
     }
 }
 
+/// Room for a lever on a faceplate of half-size `plate`, and for the plaques
+/// that name its throws: `legends`, uppermost throw first. The plaques are cut
+/// from one strip and stand in a rank down the right of the casing, together
+/// as tall as its hole and clear of where a Lockout Grille's feet come down.
+/// The uppermost and the lowest are each drawn out to a point at the corner
+/// of the hole its throw is toward. Returns the room, the hand on it, and
+/// where the pivot stands.
+fn berth_lever(
+    ui: &mut egui::Ui,
+    plate: [f32; 2],
+    legends: &[&str],
+    scale: f32,
+) -> (Rect, egui::Response, egui::Pos2) {
+    let hole = Liner::berthing(plate).hole();
+    let mut font = TypeRole::Annotation.monospace(ui.style());
+    font.size *= scale;
+    let count = legends.len() as f32;
+    let tall = (2.0 * hole[1] - (count - 1.0) * plaque::GAP) / (2.0 * count);
+    let wide = legends
+        .iter()
+        .map(|legend| {
+            let legend =
+                ui.painter()
+                    .layout_no_wrap((*legend).to_owned(), font.clone(), ink::STAMP);
+            legend.size().x * 0.5 / scale
+        })
+        .fold(0.0, f32::max)
+        + plaque::ROOM.x;
+    let room = vec2(
+        2.0 * (hole[0] + wide) + MARGIN + BERTH + 1.0,
+        2.0 * (hole[1] + MARGIN),
+    );
+    let (rect, response) = ui.allocate_exact_size(room * scale, Sense::click_and_drag());
+    let pivot = pos2(rect.left() + (hole[0] + MARGIN) * scale, rect.center().y);
+    for (index, legend) in legends.iter().enumerate() {
+        let level = Plaque::level(
+            vec2(
+                hole[0] + BERTH + wide,
+                (2.0 * tall + plaque::GAP) * (index as f32 - (count - 1.0) * 0.5),
+            ),
+            vec2(wide, tall),
+        );
+        let toward = match index {
+            0 => Some(-1.0),
+            last if last + 1 == legends.len() => Some(1.0),
+            _ => None,
+        };
+        let plaque = match toward {
+            Some(side) => level.drawn(
+                vec2(-wide, side * tall),
+                vec2(hole[0] + POINT, side * hole[1]),
+            ),
+            None => level,
+        };
+        plaque.fit(ui.painter(), pivot, scale, legend, font.clone());
+    }
+    (rect, response, pivot)
+}
+
 /// How a yoke toggle is fitted: its two legends, upper first, its
 /// magnification, and whether a Lockout Grille stands over it.
 #[derive(Clone, Copy)]
@@ -107,7 +205,9 @@ impl<'a> Fitting<'a> {
 }
 
 /// The toggle: a two-position lever thrown over centre by a click or a drag,
-/// its yoke lying across the throw. Also the atelier's WET/DRY master switch.
+/// its yoke lying across the throw, and each throw named on a plaque. The
+/// lever alone shows which way it is thrown. Also the atelier's WET/DRY
+/// master switch.
 pub fn yoke_toggle(
     ui: &mut egui::Ui,
     water: &mut Surface,
@@ -126,8 +226,8 @@ pub fn yoke_toggle(
         .data_mut(|d| d.get_temp(egui_id))
         .unwrap_or_else(|| Spring1D::resting(if *on { -1.0 } else { 1.0 }));
 
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(86.0, 44.0) * scale, Sense::click_and_drag());
+    let plate = [12.5, 15.5];
+    let (rect, response, pivot) = berth_lever(ui, plate, &legends, scale);
     let mut changed = false;
 
     if locked {
@@ -162,11 +262,10 @@ pub fn yoke_toggle(
     let _ = ui.ctx().data_mut(|d| d.insert_temp(egui_id, tilt));
     chrome::shallow_tension(ui, &response);
 
-    let pivot = pos2(rect.left() + 20.0 * scale, rect.center().y);
     let mut batch = ForgeBatch::with_scale(pivot, scale);
     yoke_lever(
         &mut batch,
-        [12.5, 15.5],
+        plate,
         tilt.pos.clamp(-1.18, 1.18) * 0.68,
         1.18 * 0.68,
         18.0,
@@ -174,22 +273,6 @@ pub fn yoke_toggle(
         locked,
     );
     batch.paint(ui.painter());
-
-    let mut font = TypeRole::Annotation.monospace(ui.style());
-    font.size *= scale;
-    for (legend, side, lit) in [(legends[0], -1.0, *on), (legends[1], 1.0, !*on)] {
-        paint_engraved_text(
-            ui.painter(),
-            pos2(
-                rect.left() + 60.0 * scale,
-                rect.center().y + side * 8.5 * scale,
-            ),
-            legend,
-            font.clone(),
-            if lit { chrome::HOT } else { chrome::MUTED },
-            ink::KEYLINE,
-        );
-    }
     changed
 }
 
@@ -557,7 +640,8 @@ impl Switchgear {
 
     /// A lever of three throws, under its Lockout Grille when `locked`.
     pub fn tri_toggle(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
-        let (rect, resp) = ui.allocate_exact_size(vec2(118.0, 56.0), Sense::click_and_drag());
+        let plate = [15.0, 21.0];
+        let (rect, resp, pivot) = berth_lever(ui, plate, &["HIGH", "CENTER", "LOW"], 1.0);
         let mut changed = false;
         if locked {
             if resp.clicked() || resp.drag_started() {
@@ -595,11 +679,10 @@ impl Switchgear {
         }
         chrome::shallow_tension(ui, &resp);
 
-        let pivot = pos2(rect.left() + 24.0, rect.center().y);
         let mut batch = ForgeBatch::new(pivot);
         yoke_lever(
             &mut batch,
-            [15.0, 21.0],
+            plate,
             self.tri_spring.pos.clamp(-1.2, 1.2) * 0.72,
             1.2 * 0.72,
             21.0,
@@ -607,26 +690,6 @@ impl Switchgear {
             locked,
         );
         batch.paint(ui.painter());
-
-        let lx = rect.left() + 78.0;
-        for (idx, (lbl, dy)) in [("HIGH", -16.0), ("CENTER", 0.0), ("LOW", 16.0)]
-            .into_iter()
-            .enumerate()
-        {
-            let target_state = (idx as i8) - 1;
-            paint_engraved_text(
-                ui.painter(),
-                pos2(lx, rect.center().y + dy),
-                lbl,
-                TypeRole::Annotation.monospace(ui.style()),
-                if self.tri_toggle == target_state {
-                    chrome::HOT
-                } else {
-                    chrome::MUTED
-                },
-                ink::KEYLINE,
-            );
-        }
     }
 
     pub fn drop_shutter(&mut self, ui: &mut egui::Ui, water: &mut Surface) {

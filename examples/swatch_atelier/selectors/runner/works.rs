@@ -80,6 +80,12 @@ impl Bench {
         self.strike(station, model, Forging::Lit(material));
     }
 
+    /// Forge a die standing at `station` down an opening in a face at height
+    /// 0. It loses the light with depth, and none reaches `fathom` down.
+    pub fn sink(&mut self, station: f32, model: &Model, material: Material, fathom: f32) {
+        self.strike(station, model, Forging::Sunk { material, fathom });
+    }
+
     /// Cast the die's key-light shadow onto the plane `receiver`.
     pub fn shadow(&mut self, station: f32, model: &Model, receiver: f32, alpha: u8) {
         self.strike(station, model, Forging::Shadow { receiver, alpha });

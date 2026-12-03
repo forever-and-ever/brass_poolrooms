@@ -17,14 +17,13 @@ use brass_poolrooms::{
 
 use super::{
     HAMMER, HAMMER_PACE, Landmark,
-    motion::{Carriage, PACE, Stop, Track},
+    motion::{Carriage, Detent, PACE, Stop, Track},
 };
 use crate::swatch_atelier::{
-    forge::{
-        ForgeBatch, frame_dt, paint_engraved_text, plate, refusal_ping, sphere_dome, swirl_wake,
-    },
+    forge::{ForgeBatch, frame_dt, plate, refusal_ping, sphere_dome, swirl_wake},
     lockout::{self, Edge, Grille},
     materials::{finish, ink},
+    plaque::{self, Plaque},
 };
 
 /// The most stations one dial carries; a longer choice belongs on a ladder.
@@ -68,18 +67,9 @@ const BREAK: [f32; 2] = [1.5, 2.0];
 const DISH: [f32; 2] = [7.0, 1.6];
 const HEAD: [f32; 2] = [2.3, 1.0];
 /// Heights above the panel: the nose's foot, which is the knob's too, and
-/// its face; the knob's crown; and a plaque.
+/// its face; and the knob's crown.
 const RISE: [f32; 2] = [0.5, 3.4];
 const CROWN: f32 = 8.0;
-const PLAQUE: f32 = 1.5;
-/// A plaque: the room it leaves round its legend, how far in from each end
-/// its rivets stand, how far along each edge its point is drawn from, the
-/// width of its chamfer, and the gap it keeps from a neighbour.
-const ROOM: Vec2 = vec2(9.8, 3.6);
-const RIVET: f32 = 3.2;
-const SPUR: f32 = 5.5;
-const BEVEL: f32 = 0.8;
-const GAP: f32 = 3.0;
 /// Fall of the lowest cast shadow.
 const SHADE: f32 = 2.0;
 /// The lean beneath which a bearing counts as square to an axis.
@@ -142,106 +132,49 @@ impl Rose {
     }
 }
 
-/// One option's plaque, in design points.
-struct Plaque {
-    /// Centre of its rectangle, from the spindle.
-    centre: Vec2,
-    half: Vec2,
-    /// Its outline about that centre: the rectangle, with the corner nearest
-    /// the spindle drawn out to a point.
-    outline: Vec<[f32; 2]>,
+/// A level plaque of half-size `half` on `bearing`. The point of its
+/// rectangle nearest the spindle stands on the bearing at `range`: a corner,
+/// or the middle of an edge when the bearing runs square to it. From there
+/// the metal is drawn out along the bearing to a point just clear of the
+/// nose's sweep, where the nose would meet it.
+fn berthed(bearing: f32, half: Vec2, range: f32) -> Plaque {
+    let (sine, cosine) = bearing.sin_cos();
+    let stand = |lean: f32| {
+        if lean.abs() < SQUARE {
+            0.0
+        } else {
+            lean.signum()
+        }
+    };
+    let out = vec2(sine, -cosine);
+    let away = vec2(stand(sine) * half.x, stand(-cosine) * half.y);
+    Plaque::level(out * range + away, half).drawn(-away, out * POINT)
 }
 
-impl Plaque {
-    /// A level plaque of half-size `half` on `bearing`. The point of its
-    /// rectangle nearest the spindle stands on the bearing at `range`: a
-    /// corner, or the middle of an edge when the bearing runs square to it.
-    /// From there the metal is drawn out along the bearing to a point just
-    /// clear of the nose's sweep, where the nose would meet it.
-    fn berthed(bearing: f32, half: Vec2, range: f32) -> Self {
-        let (sine, cosine) = bearing.sin_cos();
-        let stand = |lean: f32| {
-            if lean.abs() < SQUARE {
-                0.0
-            } else {
-                lean.signum()
-            }
-        };
-        let away = vec2(stand(sine) * half.x, stand(-cosine) * half.y);
-        let nearest = -away;
-        let tip = nearest + vec2(-sine, cosine) * (range - POINT);
-        let corners = [
-            vec2(-half.x, -half.y),
-            vec2(half.x, -half.y),
-            vec2(half.x, half.y),
-            vec2(-half.x, half.y),
-        ];
-        let drawn = |from: Vec2, toward: Vec2| from + (toward - from).normalized() * SPUR;
-        let mut outline = Vec::with_capacity(7);
-        for (index, corner) in corners.into_iter().enumerate() {
-            let [last, next] = [corners[(index + 3) % 4], corners[(index + 1) % 4]];
-            if (corner - nearest).length() < SQUARE {
-                outline.extend([drawn(corner, last), tip, drawn(corner, next)]);
-                continue;
-            }
-            outline.push(corner);
-            if ((corner + next) * 0.5 - nearest).length() < SQUARE {
-                outline.extend([drawn(nearest, corner), tip, drawn(nearest, next)]);
-            }
+/// Every plaque of a dial. Each stands off the spindle by the same range, but
+/// one straight above it is centred on its bearing, and so stands off far
+/// enough to clear whichever neighbours it overhangs.
+fn berths(bearings: &[f32], halves: &[Vec2]) -> Vec<Plaque> {
+    let mut plaques = bearings
+        .iter()
+        .zip(halves)
+        .map(|(bearing, half)| berthed(*bearing, *half, BERTH))
+        .collect::<Vec<_>>();
+    for (index, (bearing, half)) in bearings.iter().zip(halves).enumerate() {
+        if bearing.sin().abs() >= SQUARE {
+            continue;
         }
-        Self {
-            centre: vec2(sine, -cosine) * range + away,
-            half,
-            outline: outline
-                .into_iter()
-                .map(|point| [point.x, point.y])
-                .collect(),
-        }
-    }
-
-    /// Every plaque of a dial. Each stands off the spindle by the same
-    /// range, but one straight above it is centred on its bearing, and so
-    /// stands off far enough to clear whichever neighbours it overhangs.
-    fn berths(bearings: &[f32], halves: &[Vec2]) -> Vec<Self> {
-        let mut plaques = bearings
+        let own = plaques[index].rect();
+        let range = plaques
             .iter()
-            .zip(halves)
-            .map(|(bearing, half)| Self::berthed(*bearing, *half, BERTH))
-            .collect::<Vec<_>>();
-        for (index, (bearing, half)) in bearings.iter().zip(halves).enumerate() {
-            if bearing.sin().abs() >= SQUARE {
-                continue;
-            }
-            let own = plaques[index].rect();
-            let range = plaques
-                .iter()
-                .enumerate()
-                .filter(|(other, _)| *other != index)
-                .map(|(_, other)| other.rect())
-                .filter(|other| other.left() < own.right() && own.left() < other.right())
-                .fold(BERTH, |range, other| range.max(GAP - other.top()));
-            plaques[index] = Self::berthed(*bearing, *half, range);
-        }
-        plaques
+            .enumerate()
+            .filter(|(other, _)| *other != index)
+            .map(|(_, other)| other.rect())
+            .filter(|other| other.left() < own.right() && own.left() < other.right())
+            .fold(BERTH, |range, other| range.max(plaque::GAP - other.top()));
+        plaques[index] = berthed(*bearing, *half, range);
     }
-
-    fn rect(&self) -> Rect {
-        Rect::from_center_size(self.centre.to_pos2(), self.half * 2.0)
-    }
-
-    /// The rectangle grown to take in its point.
-    fn reach(&self) -> Rect {
-        let mut reach = self.rect();
-        for [x, y] in &self.outline {
-            reach.extend_with((self.centre + vec2(*x, *y)).to_pos2());
-        }
-        reach
-    }
-
-    /// The plaque as one die about its centre.
-    fn die(&self) -> Model {
-        plate(&self.outline, [0.0; 2], [0.0, PLAQUE], BEVEL)
-    }
+    plaques
 }
 
 /// A hand on the knob: the place it hauls the nose toward, and the bearing it
@@ -285,10 +218,10 @@ impl Dial {
                 let legend =
                     ui.painter()
                         .layout_no_wrap((*option).to_owned(), font.clone(), ink::STAMP);
-                legend.size() * 0.5 / scale + ROOM
+                legend.size() * 0.5 / scale + plaque::ROOM
             })
             .collect::<Vec<_>>();
-        let plaques = Plaque::berths(&bearings, &halves);
+        let plaques = berths(&bearings, &halves);
 
         // The mechanism allocates its whole painted envelope, cast shadow included.
         let mut bounds = Rect::from_center_size(Pos2::ZERO, Vec2::splat(2.0 * POINT));
@@ -326,6 +259,7 @@ impl Dial {
                 station(0) - CLEAR,
                 station(stations.len().saturating_sub(1)) + CLEAR,
             ],
+            detent: Detent::BALL,
             stop: Stop::BUFFER,
             wet: water.wetness() != Wetness::Dry,
         };
@@ -394,36 +328,7 @@ impl Dial {
         if ui.is_rect_visible(envelope) {
             let painter = ui.painter();
             for (plaque, option) in plaques.iter().zip(rose.options) {
-                let at = spindle + plaque.centre * scale;
-                let die = plaque.die();
-                let mut batch = ForgeBatch::with_scale(at, scale);
-                batch.shadow(&die, 0.0, 140);
-                batch.forge(&die, finish::MACHINED);
-                for end in [-1.0, 1.0] {
-                    batch.forge(
-                        &sphere_dome(
-                            end * (plaque.half.x - RIVET),
-                            0.0,
-                            PLAQUE,
-                            1.1,
-                            1.1,
-                            0.7,
-                            4,
-                            8,
-                            true,
-                        ),
-                        finish::DARK,
-                    );
-                }
-                batch.paint(painter);
-                paint_engraved_text(
-                    painter,
-                    at,
-                    *option,
-                    font.clone(),
-                    ink::STAMP,
-                    ink::STAMP_LIP,
-                );
+                plaque.fit(painter, spindle, scale, option, font.clone());
             }
             let mut batch = ForgeBatch::with_scale(spindle, scale);
             works.forge(&mut batch);

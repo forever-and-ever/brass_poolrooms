@@ -5,7 +5,7 @@
 
 use std::f32::consts::PI;
 
-use super::works::Bar;
+use super::{super::motion::Detent, works::Bar};
 use crate::swatch_atelier::forge::Liner;
 
 /// Footprint of one frame bar. Adjacent stations share it, so the bars land
@@ -29,6 +29,10 @@ pub const GRIP_BEND: f32 = 1.6;
 /// The detent: half its width where it leaves the frame, and how far beyond
 /// the rail its point stands.
 pub const DETENT: [f32; 2] = [2.6, 2.0];
+/// The punch mark that seats the detent at a station: its half-width where
+/// it breaks the rail's edge, which is the half-width of the well it makes;
+/// how far in across the rail's top it reaches; and its depth at the edge.
+pub const MARK: [f32; 3] = [Detent::PUNCH.notch, 2.5, 1.6];
 /// Length of the tongue on each end of the frame, the depth of the socket cut
 /// for it in a stanchion, the socket's half-width at its root and at its mouth,
 /// and the daylight between a resting end runner's tongue and its socket's

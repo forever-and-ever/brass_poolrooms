@@ -57,32 +57,70 @@ one.
 - An opening is finished. Where something moves through a plate, the opening
   is lined, so the moving part meets the liner and not the plate's raw edge.
 - What moves has room to move, and something that stops it.
+- What a moving part does has a cause that can be seen. A runner that settles
+  at a station settles in something: a punch mark struck in the corner of its
+  rail there. The equation of motion is that of the thing drawn. A tooth
+  dropping into a narrow crater clicks; a ball in a wide notch rings. Motion
+  with no visible cause is animation.
 
 ## A worked example: the toggle
 
 1. A rectangular hole is cut in the panel.
 2. The hole is lined with one strip of thin sheet, darker than any plate it
    lines, bent round three corners and closed at the fourth.
-3. A faceplate is let into the lined hole. Something behind holds it level
-   with the panel.
+3. A faceplate is let into the lined hole, level with the panel. Two rivets
+   hold it to the bracket the lever pivots in, one either side of the
+   aperture, on the pivot's own line. Each was set hard, and drew the plate
+   down into a dish round its head.
 4. The aperture in the faceplate, where the lever comes through, is cut
    square, and a lining of the same sheet is driven into it, so the lever
    cannot strike the faceplate.
 5. The lever is a shaft pivoted behind the middle of the aperture, with a
    yoke across its throw for the hand. The aperture is as long as the shaft
    sweeps where it passes the faceplate, and no longer.
+6. Each throw is named on a plaque: a length of bare strip, stamped, and
+   riveted to the panel beside the casing. The plaques are cut from one strip
+   and stand together as tall as the hole. The corner of each that lies
+   nearest the throw it names is drawn out to a point at that corner of the
+   hole.
 
 From the front that leaves the lips of two liners, each with three round
 bends and one open seam; a gap either side of the casing, and none round the
 lining, which bears on the faceplate; the square corners of each cut hole
-showing behind the round bends; a plain
-faceplate; a shaft that comes up out of the dark from one place, wherever it
-is thrown; a yoke and its shadow. It leaves no collar, no bezel and no screw
-heads, because no step put any there.
+showing behind the round bends; a faceplate bare but for two dished rivets;
+a shaft that comes up out of the dark from one place, wherever it is thrown;
+a yoke and its shadow; and two plaques pointing at the corners the lever is
+thrown toward. It leaves no collar and no bezel, and no fastener but the
+rivets, because no step put any there. Nothing lights: the lever alone shows
+which way it is thrown.
 
 Read this for the method. A dial is not installed this way and must not grow
 liners: its axle passes through a hole no wider than itself, so nothing shows
 round its knob but the panel.
+
+## Two states: the Checkbox and the toggle
+
+Both hold one bit. They are not interchangeable.
+
+- The toggle is the ordinary one. It is small and thrown with a flick, and
+  both its throws are named: WET or DRY, FLOOD or DRAIN. It is for a setting
+  changed often, changed back without thought, and cheap to get wrong.
+  Toggles stand in banks.
+- The Checkbox is a latching plunger: one heavy key, driven home, that stays
+  there. It names one thing, which is engaged or is not: BEAST MODE, DEBUG.
+  It is for a mode that changes what the whole machine does, or arms
+  something, where engaging it is an event the operator should feel.
+- The legend decides. Two names, two ways to be: a toggle. One name whose
+  engaging is an event: a Checkbox. A pair in which one name only negates the
+  other (ON and OFF) is one name; then the consequence decides.
+- A Checkbox is scarce. A panel carries one or two, apart from its banks.
+  Three in a row have spent what one meant; they are toggles.
+- A Checkbox is not made small to fit among toggles. If it must shrink to
+  fit, it was a toggle.
+- Where one throw of a toggle is the live one, it is the upper.
+- Neither is for an act that leaves no state, which is a Monoglyph's, nor for
+  a choice among three or more, which is a three-throw lever's, a runner's or
+  a dial's.
 
 ## The casing
 

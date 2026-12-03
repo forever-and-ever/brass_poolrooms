@@ -22,7 +22,7 @@ use self::{
 };
 use super::{
     HAMMER, HAMMER_PACE, Landmark,
-    motion::{Carriage, Motion, PACE, Stop, Track},
+    motion::{Carriage, Detent, Motion, PACE, Stop, Track},
 };
 use crate::swatch_atelier::{
     forge::{frame_dt, refusal_ping},
@@ -107,6 +107,7 @@ impl Runner {
         let track = Track {
             stations: &gauge.stations,
             reach: gauge.reach(),
+            detent: Detent::PUNCH,
             stop: Stop::SOCKET,
             wet,
         };

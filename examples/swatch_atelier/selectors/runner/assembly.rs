@@ -71,7 +71,7 @@ impl Works<'_> {
             at: self.bench.spot([along, across]),
             fore: across < 0.0,
         };
-        vec![
+        let mut marks = vec![
             mark("DETENT", place, -(flank + 0.6)),
             mark("BEZEL", place + outline[0] - 8.0, 1.5 - outline[1]),
             mark(
@@ -92,7 +92,13 @@ impl Works<'_> {
                 f32::midpoint(outline[1], flank),
             ),
             mark("LINER", gauge.ends[1] - 14.0, flank + VOID + 0.3),
-        ]
+        ];
+        // The runner hides the mark it is seated in; name one it is not.
+        let bare = |station: &&f32| (**station - place).abs() > outline[0];
+        if let Some(station) = gauge.stations.iter().find(bare) {
+            marks.push(mark("PUNCH MARK", *station, -(flank + 0.6)));
+        }
+        marks
     }
 
     pub fn paint(&self, painter: &Painter, inscriptions: &[Inscription], locked: bool) {
@@ -157,6 +163,12 @@ impl Works<'_> {
             let rail = gauge.rail(side);
             cast.shadow_bar(&rail, 0.0, 120);
             high.forge_bar(&rail, finish::DARK);
+        }
+        // The detent rides the upper outer corner of the fore rail, and a
+        // punch mark is struck in that corner at every station to seat it.
+        let seat = punch_mark(-gauge.flank());
+        for &station in &gauge.stations {
+            high.sink(station, &seat, finish::DARK, MARK[2] * 1.3);
         }
 
         // A stanchion is a block across both rails. A shallow socket is cut in
@@ -451,6 +463,32 @@ impl Works<'_> {
         top.forge(middle, &mesh, finish::MACHINED);
         top.forge(middle, &screws, finish::DARK);
     }
+}
+
+/// The mark a pointed punch leaves when it is driven aslant into the upper
+/// corner of a rail whose outer edge stands at `edge` across: half a cone, its
+/// point inboard on the rail's top and its mouth open in the rail's side. It
+/// is struck about the rail's top as height 0, for the light fails down it.
+fn punch_mark(edge: f32) -> Model {
+    const ARC: usize = 8;
+    let [wide, reach, deep] = MARK;
+    let apex = Vec3::new(0.0, edge - edge.signum() * reach, 0.0);
+    let mouth = |step: usize| {
+        let (sine, cosine) = (PI * step as f32 / ARC as f32).sin_cos();
+        Vec3::new(wide * cosine, edge, -deep * sine)
+    };
+    let mut model = Model::default();
+    for step in 0..ARC {
+        let [from, to] = [mouth(step), mouth(step + 1)];
+        let face = (from - apex).cross(to - apex);
+        let normal = (face * face.z.signum()).normalized();
+        model.triangle(
+            Vertex::new(apex, normal),
+            Vertex::new(from, normal),
+            Vertex::new(to, normal),
+        );
+    }
+    model
 }
 
 /// One grip: a trapezoid of sheet fixed along the frame's long edge at
