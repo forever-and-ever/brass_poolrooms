@@ -284,10 +284,10 @@ ledger! {
             => |stock, ui, _, _| stock.raster.register(ui);
         "matrix" [] Whole None,
             "every face under every raster law at Body size · the production pair stands in the hot ink · click a pair to send it to the specimen sheet"
-            => |stock, ui, _, _| stock.raster.matrix(ui);
+            => |stock, ui, _, _| apparatus::across(ui, "matrix", |ui| stock.raster.matrix(ui));
         "specimen" [] Whole None,
             "one pair at every type role, against the diagnostic lines, the four pixel phases and a live tooltip · judge at actual size, dry"
-            => |stock, ui, water, _| stock.raster.specimen(ui, water);
+            => |stock, ui, water, _| apparatus::across(ui, "specimen", |ui| stock.raster.specimen(ui, water));
     }
     "medium/water" {
         "chemistry" [water::Chemistry] Half None,
@@ -486,11 +486,13 @@ impl Bundle {
                 EXHIBITS[index].page == page && EXHIBITS[index].subject.is_some() == production
             })
         };
+        /// The narrowest page on which two half exhibits stand abreast.
+        const ABREAST: f32 = 1_100.0;
         let order: Vec<usize> = on_page(true).chain(on_page(false)).collect();
         let mut rest = order.as_slice();
         while let [index, tail @ ..] = rest {
             rest = tail;
-            if EXHIBITS[*index].span == Span::Half {
+            if EXHIBITS[*index].span == Span::Half && ui.available_width() >= ABREAST {
                 let fellow = tail
                     .first()
                     .copied()
@@ -528,7 +530,7 @@ impl Bundle {
             |ui, water| {
                 if exhibit.span == Span::Column {
                     let _ = ui.scope(|ui| {
-                        ui.set_max_width(760.0);
+                        ui.set_max_width(ui.available_width().min(760.0));
                         (exhibit.show)(stock, ui, water, locked);
                     });
                 } else {
@@ -616,7 +618,8 @@ impl Gallery for Bundle {
                     .id_salt(("atelier", self.page))
                     .auto_shrink([false; 2])
                     .show(ui, |ui| {
-                        ui.set_max_width(1_280.0);
+                        // A sheet is no wider than its page, nor than reads well.
+                        ui.set_max_width(ui.available_width().min(1_280.0));
                         self.sheet(ui, water);
                         ui.add_space(28.0);
                     });

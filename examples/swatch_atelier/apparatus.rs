@@ -65,6 +65,15 @@ pub fn variable(
     });
 }
 
+/// A sheet that cannot be made narrower. On a page too narrow for it, it
+/// scrolls across rather than spill off the page.
+pub fn across<R>(ui: &mut egui::Ui, sheet: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    egui::ScrollArea::horizontal()
+        .id_salt(sheet)
+        .show(ui, add)
+        .inner
+}
+
 /// The frame every exhibit stands in: its name, its mark, its law, and the
 /// one Lockout toggle of an exhibit that can be locked out. Returns where
 /// the frame came to stand.

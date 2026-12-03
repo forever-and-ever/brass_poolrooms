@@ -105,17 +105,19 @@ impl Finishes {
             ),
         ];
 
-        let _ = egui::Grid::new("alloy-specimen-grid")
-            .num_columns(4)
-            .spacing(vec2(12.0, 12.0))
-            .show(ui, |ui| {
-                for (idx, (name, role, mat)) in specs.into_iter().enumerate() {
+        // As many cards abreast as the page has room for.
+        const CARD: f32 = 290.0;
+        const GAP: f32 = 12.0;
+        let abreast = (((ui.available_width() + GAP) / (CARD + GAP)) as usize).max(1);
+        for row in specs.chunks(abreast) {
+            let _ = ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = GAP;
+                for &(name, role, mat) in row {
                     self.show_material_card(ui, name, role, mat);
-                    if idx % 4 == 3 {
-                        ui.end_row();
-                    }
                 }
             });
+            ui.add_space(GAP - ui.spacing().item_spacing.y);
+        }
         ui.add_space(8.0);
         variable(
             ui,
@@ -136,7 +138,7 @@ impl Finishes {
     }
 
     pub fn blued_steel(&mut self, ui: &mut egui::Ui) {
-        let _ = ui.horizontal(|ui| {
+        let _ = ui.horizontal_wrapped(|ui| {
             self.show_contrast_rig(
                 ui,
                 Material::BluedSteel(self.exposure),

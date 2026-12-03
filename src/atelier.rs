@@ -15,8 +15,8 @@ use crate::{
         MechanismSize, Monoglyph, MonoglyphFinish, Pressing, Punch, Rail, Rig, Symbol,
     },
     egui::{
-        self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2,
-        emath::Numeric,
+        self, Align, Align2, Color32, FontId, Layout, Pos2, Rect, Sense, Shape, Stroke, StrokeKind,
+        Vec2, emath::Numeric,
     },
 };
 
@@ -454,7 +454,7 @@ impl FoundryOpticsAtelier {
         );
         self.trial_axis(ui);
         ui.add_space(10.0);
-        let _loupe = ui.horizontal(|ui| {
+        let _loupe = ui.horizontal_wrapped(|ui| {
             for size in MechanismSize::ALL {
                 let pressing = self.pressing(self.symbol, size, self.look.punch, self.look.relief);
                 let berth = ("mark", self.symbol.name(), size);
@@ -477,7 +477,14 @@ impl FoundryOpticsAtelier {
         self.trial_axis(ui);
         ui.add_space(14.0);
         for (name, account, punch) in PUNCHES {
-            let _row = ui.horizontal_top(|ui| {
+            // Sunk beside proud, where the page has room for two cells.
+            let abreast = ui.available_width() >= 2.0 * Self::PUNCH_CELL;
+            let layout = if abreast {
+                Layout::left_to_right(Align::TOP)
+            } else {
+                Layout::top_down(Align::LEFT)
+            };
+            let _row = ui.with_layout(layout, |ui| {
                 for (relief_name, relief) in [ReliefLaw::ALL[0], ReliefLaw::ALL[1]] {
                     self.punch_cell(ui, name, account, punch, relief_name, relief);
                 }
@@ -485,6 +492,9 @@ impl FoundryOpticsAtelier {
             ui.add_space(8.0);
         }
     }
+
+    /// Room for one punch cell.
+    const PUNCH_CELL: f32 = 430.0;
 
     fn punch_cell(
         &mut self,
@@ -546,7 +556,7 @@ impl FoundryOpticsAtelier {
             "COMPLETE SYMBOL WITNESS",
             "Medium is the primary reading gauge. Every mark is sunk by the selected punch under the selected relief and finish. A gauge scored through is one the mark refuses, shown here only to be judged.",
         );
-        let column_count = 3;
+        let column_count = witness_columns(ui);
         let band = Symbol::ALL.len().div_ceil(column_count);
         ui.columns(column_count, |columns| {
             for (column, symbols) in columns.iter_mut().zip(Symbol::ALL.chunks(band)) {
@@ -658,14 +668,19 @@ fn axis(ui: &mut egui::Ui, label: &str, fill: impl FnOnce(&mut egui::Ui)) {
     });
 }
 
-/// One row of the register's rails, under the names of the row above.
+/// One row of the register's rails, under the names of the row above. On a
+/// page too narrow for them abreast, the rails run on beneath.
 fn rails(ui: &mut egui::Ui, fill: impl FnOnce(&mut egui::Ui)) {
-    let _rails = ui.horizontal(|ui| {
-        // A rail is taller than its name: the row is given its height
-        // before the first name is centred in it.
-        ui.set_min_height(40.0);
+    let _rails = ui.horizontal_top(|ui| {
         ui.add_space(84.0);
-        fill(ui);
+        let _run = ui.vertical(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                // A rail is taller than its name: the row is given its
+                // height before the first name is centred in it.
+                ui.set_min_height(40.0);
+                fill(ui);
+            })
+        });
     });
 }
 
@@ -680,6 +695,9 @@ fn choices<T: Copy + PartialEq>(
     }
 }
 
+/// Room for one dial: its name, its rail and its reading.
+const DIAL: f32 = 224.0;
+
 /// A rail over one quantity in steps of `step`, named before it and read
 /// out after.
 fn dial<N: Numeric + Display>(
@@ -691,15 +709,22 @@ fn dial<N: Numeric + Display>(
     unit: &str,
 ) {
     let stations = ((span.end().to_f64() - span.start().to_f64()) / step).round() as u16 + 1;
-    let _label = ui.add_sized([66.0, 18.0], egui::Label::new(chrome::eyebrow(label)));
-    let _rail = Rail::new(value, span)
-        .detents(stations)
-        .pass_wheel()
-        .width(96.0)
-        .show(ui);
-    let _reading = ui.add_sized(
-        [38.0, 18.0],
-        egui::Label::new(chrome::muted(format!("{value}{unit}"))),
+    // The name, the rail and the reading stand as one, and wrap as one.
+    let _dial = ui.allocate_ui_with_layout(
+        Vec2::new(DIAL, 40.0),
+        Layout::left_to_right(Align::Center),
+        |ui| {
+            let _label = ui.add_sized([66.0, 18.0], egui::Label::new(chrome::eyebrow(label)));
+            let _rail = Rail::new(value, span)
+                .detents(stations)
+                .pass_wheel()
+                .width(96.0)
+                .show(ui);
+            let _reading = ui.add_sized(
+                [38.0, 18.0],
+                egui::Label::new(chrome::muted(format!("{value}{unit}"))),
+            );
+        },
     );
 }
 
@@ -724,7 +749,7 @@ fn coupons(ui: &mut egui::Ui, stock: Candidate) {
         .stroke(Stroke::new(1.0_f32, chrome::EDGE))
         .inner_margin(12)
         .show(ui, |ui| {
-            let _row = ui.horizontal(|ui| {
+            let _row = ui.horizontal_wrapped(|ui| {
                 for (name, blank) in [
                     ("CROWN", Blank::Plunger(MechanismSize::Large)),
                     ("BEVEL", Blank::Plate),
@@ -791,7 +816,7 @@ fn production_witness(ui: &mut egui::Ui) {
         "COMPLETE SYMBOL WITNESS",
         "Every cell is a live production Monoglyph. Medium is the primary reading gauge. A gauge scored through is one the mark refuses: no Monoglyph can be forged there.",
     );
-    let column_count = 3;
+    let column_count = witness_columns(ui);
     let band = Symbol::ALL.len().div_ceil(column_count);
     ui.columns(column_count, |columns| {
         for (column, symbols) in columns.iter_mut().zip(Symbol::ALL.chunks(band)) {
@@ -837,6 +862,13 @@ fn admission(ui: &mut egui::Ui) {
     let _body = ui.label(chrome::muted(format!(
         "Refused at Small: {refused}. Every mark is admitted at Medium and Large. A refused die carries strokes and counters finer than a device pixel at that gauge; recut it for Small and it may be admitted."
     )));
+}
+
+/// How many columns of the symbol witness the page has room for: three at
+/// most, each a symbol's name and its three gauges.
+fn witness_columns(ui: &egui::Ui) -> usize {
+    const COLUMN: f32 = 260.0;
+    ((ui.available_width() / COLUMN) as usize).clamp(1, 3)
 }
 
 fn gauge_header(ui: &mut egui::Ui) {
