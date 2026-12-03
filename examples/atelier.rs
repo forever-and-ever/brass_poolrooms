@@ -204,7 +204,7 @@ ledger! {
         "rail" [chrome::Rail] Column FREE, Sliders::LAW
             => |stock, ui, water, locked| barred(ui, locked, |ui| stock.sliders.body(ui, water));
         "rim-wheel" [] Half FREE,
-            "a bronze wheel stamped with a figure at every quantum, turning under a crystal · pinned on its axle, a fluted rim that stands through a slot of its own · roll the rim, click its upper or lower half, or scroll · double-click the crystal to type a figure · past either end of its range the wheel is hatched, and comes up on a sprung stop"
+            "a bronze wheel stamped with a figure at every quantum, turning under a crystal · pinned on its axle, a fluted rim that stands through a slot of its own · roll the rim, click its upper or lower half, or scroll · double-click the crystal, or click it and type, to give it a figure · past either end of its range the wheel is hatched, and comes up on a sprung stop"
             => |stock, ui, water, locked| stock.wheels.rim(ui, water, locked);
         "lever-wheel" [] Half FREE,
             "the same wheel, run by the toggle's lever sprung to stand straight out · throw it up or down and hold: the harder it is thrown, the faster the wheel runs · a flick, a click or a notch of scroll takes it on one line"

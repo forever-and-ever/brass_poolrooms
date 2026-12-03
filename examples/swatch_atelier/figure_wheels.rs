@@ -5,40 +5,47 @@
 //! 1. A rectangular hole is cut in the panel and cased with a Liner.
 //! 2. A faceplate is let into the casing, level with the panel. A window is
 //!    cut through it, and beside the window whatever apertures the hand's
-//!    part needs; the same sheet is driven into each.
+//!    part needs; the same sheet is driven into each. A land of plate is
+//!    left before the window and another between it and the apertures.
 //! 3. A bronze wheel is turned from bar and a figure is stamped across its
 //!    face at every quantum of its range. Past the last figure either way
 //!    the face is flooded with soot enamel and hatched in caution enamel.
 //! 4. The wheel is hung on an axle across the frame behind the faceplate,
-//!    its crown just beneath the window. A rivet in each corner holds the
-//!    faceplate to that frame, as it holds the toggle's: flat-headed,
-//!    darkened, and set hard enough to draw the plate down into a dish
-//!    round its head.
+//!    its crown just beneath the window, a hair clear of the lining at
+//!    either cheek. Two rivets in each land hold the faceplate to that
+//!    frame. They are the toggle's: flat-headed, darkened, and set hard
+//!    enough to draw the plate down into a dish round its head.
 //! 5. A crystal is bedded in the window's lining over the wheel. The bevel
 //!    ground round it is all that shows of it: the one that faces the key
 //!    light returns it.
 //! 6. A sprung tooth behind the plate drops into a punch mark at every
 //!    line, and a sprung stop meets the wheel a hair past its last line
 //!    either way.
+//! 7. An index is stamped into the first land, level with the axle: a
+//!    three-sided punch, its point toward the window.
 //!
 //! From the front that leaves the lip of the casing and of each lining; a
-//! faceplate bare but for a dished rivet in each corner; and through the
-//! window the
-//! crown of a wheel, lit where it stands nearest and dark where it falls
-//! away, the figure at its crown square to the eye and its neighbours
-//! foreshortened above and below. Nothing lights and nothing points: the
-//! figure nearest the eye is the number. At the end of its range the wheel
-//! shows its hatching beside the last figure, and a hand that asks for more
-//! turns it a little way into the hatching, against the stop, which throws
-//! it back.
+//! faceplate bare but for its dished rivets and its index; and through the
+//! window the crown of a wheel, lit where it stands nearest and dark where
+//! it falls away, the figure at its crown square to the eye and its
+//! neighbours foreshortened above and below. Nothing lights: the figure the
+//! index points at, which is the one nearest the eye, is the number. At the
+//! end of its range the wheel shows its hatching beside the last figure,
+//! and a hand that asks for more turns it a little way into the hatching,
+//! against the stop, which throws it back.
+//!
+//! A wheel shows only what is stamped on it. A figure given to it from
+//! between two lines is kept, and `tape` says how it is shown.
 //!
 //! What the hand takes to turn it is the open question; `hands` holds the
 //! candidates.
 
 mod hands;
 mod reel;
+mod tape;
 mod wheel;
 
+use brass_foundry::{Model, Vec3, Vertex};
 use brass_poolrooms::{
     chrome::{self, TypeRole},
     egui::{
@@ -66,19 +73,22 @@ const TALL: f32 = 15.5;
 const WINDOW: f32 = 12.5;
 /// The room a window leaves either side of its longest figure.
 const ROOM: f32 = 4.0;
-/// Width of the land the rivets stand in at either end of a faceplate, and
-/// of the web left between two apertures.
+/// Width of the land the rivets stand in before a faceplate's window and
+/// after it, and of the web left past the hand's apertures.
 const LAND: f32 = 4.8;
 const WEB: f32 = 2.4;
-/// The rivets in the corners of a faceplate, which are the toggle's: how
-/// far in from each edge one stands, the radius and the depth of the dish it
-/// draws the plate down into, and the radius and the height of its flat
+/// The rivets in a faceplate, which are the toggle's: how far in from the
+/// upper or the lower edge one stands, the radius and the depth of the dish
+/// it draws the plate down into, and the radius and the height of its flat
 /// head.
 const INSET: f32 = 2.3;
 const DISH: [f32; 2] = [2.0, 0.5];
 const HEAD: [f32; 2] = [1.1, 0.7];
 /// Break of a faceplate's edge.
 const BREAK: f32 = 0.4;
+/// The index: its length toward the window, half its height, and the depth
+/// of its point.
+const INDEX: [f32; 3] = [2.6, 1.3, 0.55];
 /// Trackpad travel, in points, that turns the wheel one line.
 const NOTCH: f32 = 50.0;
 /// Lines a page key takes the wheel on.
@@ -88,30 +98,39 @@ const LEAP: i32 = 10;
 pub struct FigureWheel {
     reel: Reel,
     hand: Hand,
-    /// A figure being typed onto the wheel.
-    typed: Option<String>,
+    /// A figure being typed onto the wheel, and whether it is still to be
+    /// selected whole once the focus reaches it.
+    typed: Option<(String, bool)>,
     /// Scroll travel short of a line.
     bank: f32,
 }
 
-/// A faceplate: its half-size, and the lining of the window cut through it.
+/// A faceplate: its half-size, the lining of the window cut through it, and
+/// where the middle of the land before the window stands, and of the land
+/// after it.
 #[derive(Clone, Copy)]
 struct Faceplate {
     half: [f32; 2],
     lining: Liner,
+    lands: [f32; 2],
 }
 
 impl Faceplate {
-    /// Let it into its casing, level with the surface, and rivet its
-    /// corners.
+    /// Let it into its casing, level with the surface, rivet both its lands,
+    /// and stamp the index into the first.
     fn fit(self, batch: &mut ForgeBatch) {
         let [wide, tall] = self.half;
         batch.forge(
             &beveled_slab(0.0, 0.0, wide, tall, -1.0, 0.0, BREAK),
             finish::CAST,
         );
-        for [across, down] in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]] {
-            let [x, y] = [across * (wide - INSET), down * (tall - INSET)];
+        batch.forge(&index(self.lands[0]), finish::CAST);
+        for [x, down] in self
+            .lands
+            .map(|land| [[land, -1.0], [land, 1.0]])
+            .as_flattened()
+        {
+            let [x, y] = [*x, down * (tall - INSET)];
             batch.forge(&dish(x, y, [DISH[0], HEAD[0]], DISH[1]), finish::CAST);
             batch.forge(
                 &cylinder_z(
@@ -127,6 +146,31 @@ impl Faceplate {
             );
         }
     }
+}
+
+/// The index as its punch leaves it about `land` on the axle's line: three
+/// faces falling from the surface to a point.
+fn index(land: f32) -> Model {
+    let [long, half, deep] = INDEX;
+    let heel = land - 0.5 * long;
+    let mouth = [
+        Vec3::new(heel, -half, 0.0),
+        Vec3::new(heel + long, 0.0, 0.0),
+        Vec3::new(heel, half, 0.0),
+    ];
+    let point = Vec3::new(heel + long / 3.0, 0.0, -deep);
+    let mut model = Model::default();
+    for side in 0..3 {
+        let [from, to] = [mouth[side], mouth[(side + 1) % 3]];
+        let face = (from - point).cross(to - point);
+        let normal = (face * face.z.signum()).normalized();
+        model.triangle(
+            Vertex::new(point, normal),
+            Vertex::new(from, normal),
+            Vertex::new(to, normal),
+        );
+    }
+    model
 }
 
 /// Where the parts of one mechanism stand, in design points about the
@@ -157,16 +201,17 @@ impl Berth {
         };
         let lining = Liner::driven([wide, WINDOW]);
         let reach = lining.hole()[0];
-        let half = LAND + reach + 0.5 * WEB + column;
+        let half = LAND + reach + column + 0.5 * WEB;
         let window = LAND + reach - half;
         Self {
             casing: Liner::berthing([half, TALL]),
             plate: Some(Faceplate {
                 half: [half, TALL],
                 lining,
+                lands: [0.5 * LAND - half, window + reach + 0.5 * LAND],
             }),
             window: (window, [wide, WINDOW]),
-            column: window + reach + WEB + column,
+            column: window + reach + LAND + column,
         }
     }
 }
@@ -235,11 +280,12 @@ impl FigureWheel {
                 .hand
                 .work(ui, water, id, column, &pane, self.reel.place(), dt);
             if self.typed.is_none() {
-                if pane.double_clicked() {
-                    self.typed = Some(gamut.written(*figure));
-                } else if pane.clicked() {
+                if pane.clicked() {
                     pane.request_focus();
                 }
+                self.bid(ui, &pane, gamut, *figure);
+            }
+            if self.typed.is_none() {
                 let mut sent = 0;
                 if ui.rect_contains_pointer(stand.rect(hole)) {
                     sent += self.scrolled(ui);
@@ -274,9 +320,54 @@ impl FigureWheel {
         self.hand.wake(water, column, motion);
 
         if ui.is_rect_visible(envelope) {
-            self.paint(ui, &berth, stand, gamut, &punch, wet, deed.held, locked);
+            self.paint(
+                ui, &berth, stand, gamut, *figure, &punch, wet, deed.held, locked,
+            );
         }
-        self.type_figure(ui, id.with("typed"), glass, scale, &punch, gamut, figure);
+        self.type_figure(
+            ui,
+            [id, id.with("typed")],
+            glass,
+            scale,
+            &punch,
+            gamut,
+            figure,
+        );
+    }
+
+    /// Open the wheel to a typed figure when the hand bids it. A double
+    /// click on the crystal, or Enter at a focused wheel, opens it with the
+    /// standing figure selected; a figure's character typed at a focused
+    /// wheel opens it with that character.
+    fn bid(&mut self, ui: &egui::Ui, pane: &egui::Response, gamut: &Gamut, figure: f64) {
+        let focused = pane.has_focus();
+        let (begun, struck) = ui.input(|input| {
+            let begun = input
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    Event::Text(text) if focused => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect::<String>();
+            (begun, focused && input.key_pressed(Key::Enter))
+        });
+        let begun = begun
+            .chars()
+            .all(|letter| letter.is_ascii_digit() || matches!(letter, '.' | '-' | '−'))
+            .then_some(begun)
+            .filter(|begun| !begun.is_empty());
+        let (typed, selected) = match begun {
+            Some(begun) => (begun, false),
+            None if struck || pane.double_clicked() => (
+                gamut
+                    .penned(figure)
+                    .unwrap_or_else(|| gamut.written(figure)),
+                true,
+            ),
+            None => return,
+        };
+        self.typed = Some((typed, selected));
     }
 
     /// This frame's scroll over the mechanism as whole lines, upward on.
@@ -313,20 +404,20 @@ impl FigureWheel {
             }
     }
 
-    /// Take a figure typed onto the wheel at its crown, which opens with the
-    /// standing figure selected. Enter or a click elsewhere strikes it, held
-    /// to the gamut; Escape leaves the wheel as it stood.
+    /// Take a figure typed onto the wheel at its crown. Enter or a click
+    /// elsewhere strikes it, held to the gamut; Escape leaves the wheel as
+    /// it stood. Either key hands the focus back to the wheel, `pane`.
     fn type_figure(
         &mut self,
         ui: &mut egui::Ui,
-        id: egui::Id,
+        [pane, id]: [egui::Id; 2],
         glass: Rect,
         scale: f32,
         punch: &Punch,
         gamut: &Gamut,
         figure: &mut f64,
     ) {
-        let Some(mut typed) = self.typed.take() else {
+        let Some((mut typed, mut select)) = self.typed.take() else {
             return;
         };
         let line = Rect::from_center_size(glass.center(), vec2(glass.width(), PITCH * scale));
@@ -352,25 +443,31 @@ impl FigureWheel {
                 .min_size(line.size())
                 .clip_text(true),
         );
-        if ui.input(|input| input.key_pressed(Key::Escape)) {
-            ui.memory_mut(|memory| memory.surrender_focus(id));
-        } else if response.lost_focus() {
-            if let Some(read) = gamut.read(&typed) {
+        let [fled, struck] =
+            ui.input(|input| [Key::Escape, Key::Enter].map(|key| input.key_pressed(key)));
+        if fled || response.lost_focus() {
+            if let Some(read) = gamut.read(&typed).filter(|_| !fled) {
                 *figure = read;
+            }
+            if fled || struck {
+                ui.memory_mut(|memory| memory.request_focus(pane));
             }
         } else {
             // The click that opened it was a click elsewhere, which would
             // take the focus straight back: ask once that click is over.
             if !response.has_focus() && !ui.input(|input| input.pointer.any_click()) {
                 response.request_focus();
-                let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
-                state.cursor.set_char_range(Some(CCursorRange::two(
-                    CCursor::new(0),
-                    CCursor::new(typed.chars().count()),
-                )));
-                state.store(ui.ctx(), id);
+                if select {
+                    let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+                    state.cursor.set_char_range(Some(CCursorRange::two(
+                        CCursor::new(0),
+                        CCursor::new(typed.chars().count()),
+                    )));
+                    state.store(ui.ctx(), id);
+                    select = false;
+                }
             }
-            self.typed = Some(typed);
+            self.typed = Some((typed, select));
         }
     }
 
@@ -380,6 +477,7 @@ impl FigureWheel {
         berth: &Berth,
         stand: Stand,
         gamut: &Gamut,
+        figure: f64,
         punch: &Punch,
         wet: bool,
         held: bool,
@@ -424,6 +522,16 @@ impl FigureWheel {
         let mut batch = window.batch();
         wheel::glaze(&mut batch, glass, wet);
         batch.paint(painter);
+        if let Some(penned) = gamut.penned(figure).filter(|_| self.typed.is_none()) {
+            tape::stick(
+                painter,
+                window.origin,
+                stand.scale,
+                punch.font(),
+                &penned,
+                figure,
+            );
+        }
         let mut batch = stand.batch();
         if let Some(grille) = &grille {
             grille.shade(&mut batch, 0.0);

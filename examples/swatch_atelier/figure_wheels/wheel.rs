@@ -28,6 +28,8 @@ use crate::swatch_atelier::{
 pub const RADIUS: f32 = 17.0;
 const SUNK: f32 = 0.8;
 pub const AXLE: f32 = RADIUS + SUNK;
+/// Daylight between either cheek of the wheel and the lining of its window.
+const CHEEK: f32 = 1.0;
 /// The depth beneath the surface that no light reaches.
 const FATHOM: f32 = 12.0;
 /// Width of one caution band, and of the soot between two. The line pitch
@@ -107,9 +109,9 @@ pub fn span(tall: f32) -> f32 {
 }
 
 /// Forge the face into the window of half-size `half` about the batch's
-/// origin.
-pub fn forge(batch: &mut ForgeBatch, half: [f32; 2], sight: &Sight) {
-    let [bronze, soot, caution] = face(half, sight.stamped);
+/// origin, clear of the lining at either cheek.
+pub fn forge(batch: &mut ForgeBatch, [wide, tall]: [f32; 2], sight: &Sight) {
+    let [bronze, soot, caution] = face([wide - CHEEK, tall], sight.stamped);
     batch.sink(&bronze, finish::MACHINED, FATHOM);
     batch.sink(&soot, finish::SOOT, FATHOM);
     batch.sink(&caution, finish::CAUTION, FATHOM);

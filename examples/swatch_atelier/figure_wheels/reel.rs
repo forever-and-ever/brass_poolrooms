@@ -13,18 +13,19 @@ const CLEAR: f32 = 0.75;
 const MARKS: i32 = 4;
 /// The most lines a wheel spins through to bring up a figure it was given
 /// from outside.
-const SPIN: f64 = 9.0;
+const SPIN: f32 = 9.0;
 /// Seconds a refused wheel is shoved against its stop.
 const SHOVE: f32 = 0.07;
 /// The share of a quantum beneath which two figures are one, and the decimal
-/// places past a gamut's own that a stepped figure is trued to.
+/// places past a gamut's own that a line's figure is trued to.
 const SLACK: f64 = 1e-6;
 const TRUE: i32 = 6;
-/// The most decimal places past a gamut's own that a figure is stamped to.
+/// The most decimal places past a gamut's own that a figure is penned to.
 const SPARE: usize = 3;
 
-/// The figures a wheel carries: every whole quantum from wherever it stands,
-/// between `low` and `high`, written to `places` decimal places.
+/// The figures a wheel carries, one to a line: every whole quantum up from
+/// `low`, and `high` on the last, however short of a quantum it falls. Each
+/// is written to `places` decimal places.
 #[derive(Clone, Copy)]
 pub struct Gamut {
     pub low: f64,
@@ -33,23 +34,75 @@ pub struct Gamut {
     pub places: usize,
 }
 
+/// A figure's sign as it is written.
+fn signed(figure: String) -> String {
+    match figure.strip_prefix('-') {
+        Some(bare) if bare.bytes().all(|byte| matches!(byte, b'0' | b'.')) => bare.to_owned(),
+        Some(bare) => format!("−{bare}"),
+        None => figure,
+    }
+}
+
 impl Gamut {
-    /// A figure as it is stamped: to the gamut's places, or to as many more
-    /// as a figure typed between two quanta needs, [`SPARE`] at most.
-    pub fn written(&self, figure: f64) -> String {
-        let told = |places: &usize| {
-            let grain = 10_f64.powi(*places as i32);
-            ((figure * grain).round() / grain - figure).abs() <= SLACK * self.quantum
-        };
-        let places = (self.places..self.places + SPARE)
-            .find(told)
-            .unwrap_or(self.places + SPARE);
-        let stamped = format!("{figure:.places$}");
-        match stamped.strip_prefix('-') {
-            Some(bare) if bare.bytes().all(|byte| matches!(byte, b'0' | b'.')) => bare.to_owned(),
-            Some(bare) => format!("−{bare}"),
-            None => stamped,
+    /// The last line. The first is line 0.
+    fn top(&self) -> i32 {
+        ((self.high - self.low) / self.quantum - SLACK)
+            .ceil()
+            .max(0.0) as i32
+    }
+
+    /// The figure stamped on `line`, or none past either end.
+    fn stamped(&self, line: i32) -> Option<f64> {
+        let top = self.top();
+        match line {
+            line if line < 0 || line > top => None,
+            0 => Some(self.low),
+            line if line == top => Some(self.high),
+            line => {
+                let grain = 10_f64.powi(self.places as i32 + TRUE);
+                Some(((self.low + f64::from(line) * self.quantum) * grain).round() / grain)
+            }
         }
+    }
+
+    /// The line whose figure stands nearest `figure`.
+    fn line(&self, figure: f64) -> i32 {
+        let top = self.top();
+        let below = (((figure - self.low) / self.quantum).floor() as i32).clamp(0, top);
+        let above = (below + 1).min(top);
+        let short = |line| {
+            self.stamped(line)
+                .map_or(f64::INFINITY, |stamped| (stamped - figure).abs())
+        };
+        if short(above) <= short(below) {
+            above
+        } else {
+            below
+        }
+    }
+
+    /// A figure as it is stamped.
+    pub fn written(&self, figure: f64) -> String {
+        signed(format!("{figure:.places$}", places = self.places))
+    }
+
+    /// A figure that stands between two lines, as it is penned: in full, or
+    /// cut off [`SPARE`] places past the gamut's own. None of a figure the
+    /// wheel carries.
+    pub fn penned(&self, figure: f64) -> Option<String> {
+        let near = self.stamped(self.line(figure))?;
+        if (near - figure).abs() <= SLACK * self.quantum {
+            return None;
+        }
+        let full = figure.to_string();
+        let cut = full
+            .find('.')
+            .map(|point| point + 1 + self.places + SPARE)
+            .filter(|cut| *cut < full.len());
+        Some(signed(match cut {
+            Some(cut) => format!("{}…", &full[..cut]),
+            None => full,
+        }))
     }
 
     /// A typed figure, held to the gamut.
@@ -61,30 +114,6 @@ impl Gamut {
             .ok()
             .filter(|figure| figure.is_finite())
             .map(|figure| figure.clamp(self.low, self.high))
-    }
-
-    /// Lines stamped below and above the line that carries `datum`. The last
-    /// either way is the end of the range, however short of a quantum it
-    /// falls.
-    fn room(&self, datum: f64) -> [i32; 2] {
-        [datum - self.low, self.high - datum]
-            .map(|span| (span / self.quantum - SLACK).ceil().max(0.0) as i32)
-    }
-
-    /// The figure stamped `lines` on from the line that carries `datum`, or
-    /// none past either end.
-    fn line(&self, datum: f64, lines: i32) -> Option<f64> {
-        let [down, up] = self.room(datum);
-        match lines {
-            lines if lines < -down || lines > up => None,
-            0 => Some(datum),
-            lines if lines == up => Some(self.high),
-            lines if lines == -down => Some(self.low),
-            lines => {
-                let grain = 10_f64.powi(self.places as i32 + TRUE);
-                Some(((datum + f64::from(lines) * self.quantum) * grain).round() / grain)
-            }
-        }
     }
 }
 
@@ -100,8 +129,8 @@ pub struct Sight {
 /// A figure wheel's whole moving state.
 #[derive(Default)]
 pub struct Reel {
-    /// The figure on the line the carriage's place is reckoned from.
-    datum: Option<f64>,
+    /// The line the carriage's place is reckoned from.
+    datum: Option<i32>,
     carriage: Carriage,
     /// A refused wheel's shove against a stop: which way, and the seconds
     /// left of it.
@@ -114,41 +143,33 @@ impl Reel {
         self.carriage.place
     }
 
-    /// The line `figure` stands on. A figure on no line was given from
-    /// outside: the wheel is stamped afresh about it, and spins up to it from
-    /// as far off as the figure moved, [`SPIN`] lines at most.
-    fn heed(&mut self, gamut: &Gamut, figure: f64) -> (f64, i32) {
-        let datum = *self.datum.get_or_insert(figure);
-        let [down, up] = gamut.room(datum);
-        let lines = (figure - datum) / gamut.quantum;
-        let line = if figure >= gamut.high {
-            up
-        } else if figure <= gamut.low {
-            -down
-        } else {
-            (lines.round() as i32).clamp(-down, up)
-        };
-        let stamped = gamut
-            .line(datum, line)
-            .is_some_and(|stamped| (stamped - figure).abs() <= SLACK * gamut.quantum);
-        if stamped {
-            return (datum, line);
+    /// The datum line, and how many lines on from it stands the line nearest
+    /// `figure`. A figure further than [`SPIN`] lines from where the face
+    /// stands was given from outside: the face is taken up that far short
+    /// of it, and spins the rest.
+    fn heed(&mut self, gamut: &Gamut, figure: f64) -> (i32, i32) {
+        let line = gamut.line(figure);
+        let datum = *self.datum.get_or_insert(line);
+        let reach = SPIN * PITCH;
+        let ahead = (line - datum) as f32 * PITCH - self.carriage.place;
+        if ahead.abs() <= reach {
+            return (datum, line - datum);
         }
-        let spin = lines.clamp(-SPIN, SPIN) as f32 * PITCH;
-        self.datum = Some(figure);
-        self.carriage.place -= spin;
-        self.carriage.drive -= spin;
-        (figure, 0)
+        let taken = -ahead.clamp(-reach, reach) - self.carriage.place;
+        self.datum = Some(line);
+        self.carriage.place += taken;
+        self.carriage.drive += taken;
+        (line, 0)
     }
 
-    /// Send the wheel `lines` on from `figure`, as far as its range allows,
-    /// and return the lines refused. A refused wheel is shoved against its
-    /// stop.
+    /// Send the wheel `lines` on from the line nearest `figure`, as far as
+    /// its range allows, and return the lines refused. A refused wheel is
+    /// shoved against its stop. A wheel that is not turned leaves `figure`
+    /// as it was given, between two lines or on one.
     pub fn step(&mut self, gamut: &Gamut, figure: &mut f64, lines: i32) -> i32 {
-        let (datum, from) = self.heed(gamut, *figure);
-        let [down, up] = gamut.room(datum);
-        let to = from.saturating_add(lines).clamp(-down, up);
-        if let Some(stamped) = gamut.line(datum, to) {
+        let from = gamut.line(*figure);
+        let to = from.saturating_add(lines).clamp(0, gamut.top());
+        if let Some(stamped) = gamut.stamped(to).filter(|_| to != from) {
             *figure = stamped;
         }
         let refused = lines - (to - from);
@@ -158,9 +179,9 @@ impl Reel {
         refused
     }
 
-    /// Advance by `dt` toward the line `figure` stands on. A `hand` hauls
-    /// the face toward a place instead, and the figure follows whichever
-    /// line then stands nearest the crown.
+    /// Advance by `dt` toward the line nearest `figure`. A `hand` hauls the
+    /// face toward a place instead, and the figure follows whichever line
+    /// then stands nearest the crown.
     pub fn turn(
         &mut self,
         dt: f32,
@@ -170,19 +191,20 @@ impl Reel {
         hand: Option<f32>,
     ) -> Motion {
         let (datum, mut goal) = self.heed(gamut, *figure);
-        let [down, up] = gamut.room(datum);
-        let near = ((self.carriage.place / PITCH).round() as i32).clamp(-down, up);
+        let [first, last] = [-datum, gamut.top() - datum];
+        let near = ((self.carriage.place / PITCH).round() as i32).clamp(first, last);
         if hand.is_some() {
-            goal = near;
-            if let Some(stamped) = gamut.line(datum, near) {
+            if let Some(stamped) = gamut.stamped(datum + near).filter(|_| near != goal) {
                 *figure = stamped;
             }
+            goal = near;
         }
-        let stations = (near.saturating_sub(MARKS).max(-down)..=near.saturating_add(MARKS).min(up))
+        let stations = (near.saturating_sub(MARKS).max(first)
+            ..=near.saturating_add(MARKS).min(last))
             .map(|line| line as f32 * PITCH)
             .collect::<Vec<_>>();
         let stop = Stop::BUFFER;
-        let reach = [-(down as f32) * PITCH - CLEAR, up as f32 * PITCH + CLEAR];
+        let reach = [first as f32 * PITCH - CLEAR, last as f32 * PITCH + CLEAR];
         let track = Track {
             stations: &stations,
             reach,
@@ -201,7 +223,7 @@ impl Reel {
             .map(|place| place.clamp(reach[0] - stop.stroke, reach[1] + stop.stroke));
         let motion = self.carriage.advance(dt, &track, goal as f32 * PITCH, hand);
         if !motion.live && goal != 0 {
-            self.datum = gamut.line(datum, goal);
+            self.datum = Some(datum + goal);
             self.carriage = Carriage::parked(0.0);
         }
         motion
@@ -217,18 +239,18 @@ impl Reel {
             };
         };
         let place = self.carriage.place;
-        let [down, up] = gamut.room(datum);
-        let [first, last] = [-1.0, 1.0].map(|side| ((place + side * span) / PITCH).round() as i32);
+        let [first, last] = [-datum, gamut.top() - datum];
+        let [from, to] = [-1.0, 1.0].map(|side| ((place + side * span) / PITCH).round() as i32);
         Sight {
-            lines: (first.max(-down)..=last.min(up))
+            lines: (from.max(first)..=to.min(last))
                 .filter_map(|line| {
-                    let figure = gamut.line(datum, line)?;
+                    let figure = gamut.stamped(datum + line)?;
                     Some((line as f32 * PITCH - place, gamut.written(figure)))
                 })
                 .collect(),
             stamped: [
-                (-(down as f32) - 0.5) * PITCH - place,
-                (up as f32 + 0.5) * PITCH - place,
+                (first as f32 - 0.5) * PITCH - place,
+                (last as f32 + 0.5) * PITCH - place,
             ],
         }
     }
