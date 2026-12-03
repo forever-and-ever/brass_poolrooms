@@ -16,6 +16,18 @@ fn heading(ui: &mut egui::Ui, title: &str, law: &str, gap: f32) {
     ui.add_space(gap);
 }
 
+/// The column that names a row, or a cell, of specimens: wide enough for the
+/// longest name to stand on one line.
+const NAME_COLUMN: f32 = 74.0;
+
+fn gauge_name(size: MechanismSize) -> &'static str {
+    match size {
+        MechanismSize::Small => "SMALL",
+        MechanismSize::Medium => "MEDIUM",
+        MechanismSize::Large => "LARGE",
+    }
+}
+
 #[derive(Default)]
 pub struct Typography;
 
@@ -128,12 +140,7 @@ impl Closures {
             {
                 let _gauge = ui.vertical(|ui| {
                     let close_die = CornerClose::new().size(size);
-                    let name = match size {
-                        MechanismSize::Small => "SMALL",
-                        MechanismSize::Medium => "MEDIUM",
-                        MechanismSize::Large => "LARGE",
-                    };
-                    let _name = ui.label(chrome::eyebrow(name));
+                    let _name = ui.label(chrome::eyebrow(gauge_name(size)));
                     if *open {
                         ui.add_space(close_die.headroom());
                         let margin = egui::Margin::symmetric(10, 8);
@@ -327,17 +334,13 @@ impl Symbols {
     /// Every symbol at every gauge that admits it.
     pub fn catalogue(ui: &mut egui::Ui, water: &mut Surface) {
         for size in MechanismSize::ALL {
-            let name = match size {
-                MechanismSize::Small => "SMALL",
-                MechanismSize::Medium => "MEDIUM",
-                MechanismSize::Large => "LARGE",
-            };
+            let name = gauge_name(size);
             let band_width = Symbol::ALL.len().div_ceil(2);
             for (band, symbols) in Symbol::ALL.chunks(band_width).enumerate() {
                 let _gauge = ui.horizontal(|ui| {
                     ui.set_min_height(size.side());
                     let _name = ui.add_sized(
-                        [74.0, size.side()],
+                        [NAME_COLUMN, size.side()],
                         egui::Label::new(chrome::eyebrow(if band == 0 { name } else { "" })),
                     );
                     for &symbol in symbols {
@@ -362,7 +365,7 @@ impl Symbols {
     pub fn mechanics(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let _latches = ui.horizontal(|ui| {
             let _name = ui.add_sized(
-                [74.0, MechanismSize::Large.side()],
+                [NAME_COLUMN, MechanismSize::Large.side()],
                 egui::Label::new(chrome::eyebrow("LATCH")),
             );
             for (index, size) in MechanismSize::ALL.into_iter().enumerate() {
@@ -382,7 +385,7 @@ impl Symbols {
         ui.add_space(8.0);
         let _guarded = ui.horizontal(|ui| {
             let _name = ui.add_sized(
-                [74.0, MechanismSize::Medium.side()],
+                [NAME_COLUMN, MechanismSize::Medium.side()],
                 egui::Label::new(chrome::eyebrow("DISABLED")),
             );
             for symbol in [Symbol::Undo, Symbol::Redo] {
@@ -401,7 +404,7 @@ impl Symbols {
         ui.add_space(8.0);
         let _finishes = ui.horizontal(|ui| {
             let _name = ui.add_sized(
-                [74.0, MechanismSize::Medium.side()],
+                [NAME_COLUMN, MechanismSize::Medium.side()],
                 egui::Label::new(chrome::eyebrow("FINISH")),
             );
             for (index, finish) in MonoglyphFinish::ALL.into_iter().enumerate() {
@@ -449,19 +452,18 @@ impl Sorts {
     }
 
     pub fn body(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let _gauges = ui.horizontal(|ui| {
+        let _gauges = ui.horizontal_top(|ui| {
             for (size, detent) in MechanismSize::ALL.into_iter().zip(&mut self.detents) {
-                let _gauge = ui.vertical_centered(|ui| {
-                    let name = match size {
-                        MechanismSize::Small => "SMALL",
-                        MechanismSize::Medium => "MEDIUM",
-                        MechanismSize::Large => "LARGE",
-                    };
-                    let _name = ui.label(chrome::eyebrow(name));
-                    let toggle = SortToggle::new(detent).size(size).show(ui);
-                    water.sort_toggle(&toggle);
-                });
-                ui.add_space(30.0);
+                let _gauge = ui.allocate_ui_with_layout(
+                    egui::vec2(NAME_COLUMN, 0.0),
+                    egui::Layout::top_down(egui::Align::Center),
+                    |ui| {
+                        ui.set_min_width(NAME_COLUMN);
+                        let _name = ui.label(chrome::eyebrow(gauge_name(size)));
+                        let toggle = SortToggle::new(detent).size(size).show(ui);
+                        water.sort_toggle(&toggle);
+                    },
+                );
             }
         });
     }
