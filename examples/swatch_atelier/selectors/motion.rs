@@ -68,8 +68,8 @@ impl Stop {
         stroke: 5.0,
         recovery: 90.0,
     };
-    /// Metal docking in metal: it gives a hair, and is solid.
-    pub const DOCK: Self = Self {
+    /// Metal seating in metal: it gives a hair, and is solid.
+    pub const SOCKET: Self = Self {
         rate: 10_100.0,
         loss: 120.0,
         stroke: 0.3,

@@ -107,7 +107,7 @@ impl Runner {
         let track = Track {
             stations: &gauge.stations,
             reach: gauge.reach(),
-            stop: Stop::DOCK,
+            stop: Stop::SOCKET,
             wet,
         };
         *value = (*value).min(gauge.stations.len().saturating_sub(1));
@@ -262,7 +262,7 @@ impl Runner {
             );
             self.swept = 0.0;
         }
-        // A tongue driven home in its dock hammers the water the runner was
+        // A tongue driven home in its socket hammers the water the runner was
         // pushing.
         for (side, outward) in [(0_usize, -1.0_f32), (1, 1.0)] {
             if motion.struck[side] > HAMMER_PACE {

@@ -85,7 +85,7 @@ impl Works<'_> {
                 -(gauge.bed + 0.5 + RAIL * 0.5),
             ),
             mark("STANCHION", gauge.ends[1] + POST * 0.5, -gauge.bed * 0.5),
-            mark("DOCK", gauge.ends[0] - DOCK * 0.5, 1.0),
+            mark("SOCKET", gauge.ends[0] - SOCKET * 0.5, 1.0),
             mark(
                 "GRIP",
                 place - outline[0] * 0.4,
@@ -159,18 +159,18 @@ impl Works<'_> {
             high.forge_bar(&rail, finish::DARK);
         }
 
-        // A stanchion is a block across both rails. A shallow dock is cut in
+        // A stanchion is a block across both rails. A shallow socket is cut in
         // its inner face, wider at the mouth, for the runner's tongue.
         let hold = gauge.flank();
-        let [root, mouth] = DOCK_HALF;
+        let [root, mouth] = SOCKET_HALF;
         for (side, outward) in [(0_usize, -1.0_f32), (1, 1.0)] {
             let face = gauge.ends[side];
             let stanchion = plate(
                 &[
                     [0.0, -hold],
                     [0.0, -mouth],
-                    [DOCK, -root],
-                    [DOCK, root],
+                    [SOCKET, -root],
+                    [SOCKET, root],
                     [0.0, mouth],
                     [0.0, hold],
                     [POST, hold],
@@ -374,8 +374,8 @@ impl Works<'_> {
                 finish::DARK
             },
         );
-        // A tongue off each end, a little narrower than the dock it enters.
-        let [narrow, broad] = DOCK_HALF.map(|half| half - 0.4);
+        // A tongue off each end, a little narrower than the socket it enters.
+        let [narrow, broad] = SOCKET_HALF.map(|half| half - 0.4);
         for end in [-1.0, 1.0] {
             mount(
                 top,

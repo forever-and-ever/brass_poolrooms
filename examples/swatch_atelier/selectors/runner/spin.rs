@@ -29,13 +29,13 @@ pub const GRIP_BEND: f32 = 1.6;
 /// The detent: half its width where it leaves the frame, and how far beyond
 /// the rail its point stands.
 pub const DETENT: [f32; 2] = [2.6, 2.0];
-/// Length of the tongue on each end of the frame, the depth of the dock cut
-/// for it in a stanchion, the dock's half-width at its root and at its mouth,
-/// and the daylight between a resting end runner's tongue and its dock's
+/// Length of the tongue on each end of the frame, the depth of the socket cut
+/// for it in a stanchion, the socket's half-width at its root and at its mouth,
+/// and the daylight between a resting end runner's tongue and its socket's
 /// root.
 pub const TONGUE: f32 = 1.4;
-pub const DOCK: f32 = 1.0;
-pub const DOCK_HALF: [f32; 2] = [2.4, 3.6];
+pub const SOCKET: f32 = 1.0;
+pub const SOCKET_HALF: [f32; 2] = [2.4, 3.6];
 pub const CLEAR: f32 = 0.4;
 /// Length and height of a stanchion.
 pub const POST: f32 = 6.0;
@@ -55,9 +55,9 @@ pub const SIDING_GAP: f32 = 8.0;
 pub const AREA_PER_IMPULSE: f32 = 2_000.0;
 pub const IMPULSE_CEILING: f32 = 1.6;
 
-// A docked tongue reaches into its dock, and the frame stops short of the
+// A seated tongue reaches into its socket, and the frame stops short of the
 // stanchion's face.
-const _: () = assert!(TONGUE > DOCK && CLEAR < DOCK);
+const _: () = assert!(TONGUE > SOCKET && CLEAR < SOCKET);
 
 /// What the engraved bed is made of.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -128,8 +128,8 @@ impl Gauge {
         let stations = (0..=last)
             .map(|index| place(index) - centre)
             .collect::<Vec<_>>();
-        // An end runner rests with its tongue a hair short of its dock's root.
-        let overhang = 0.5 * pitch + 0.5 * BAR + TONGUE + CLEAR - DOCK;
+        // An end runner rests with its tongue a hair short of its socket's root.
+        let overhang = 0.5 * pitch + 0.5 * BAR + TONGUE + CLEAR - SOCKET;
         Self {
             pitch,
             bed: block[1] * 0.5 + pad[1],
