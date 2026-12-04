@@ -74,6 +74,14 @@ impl Pose {
         }
     }
 
+    pub(super) fn bottom(&self) -> f32 {
+        self.0
+            .vertices()
+            .iter()
+            .map(|vertex| vertex.position[1])
+            .fold(0.0, f32::max)
+    }
+
     pub(super) fn emit(&self, output: &mut impl Write, name: &str) -> io::Result<()> {
         emit_rust(output, name, &self.0, RustReach::Crate)
     }

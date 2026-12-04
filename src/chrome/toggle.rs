@@ -59,16 +59,22 @@ impl<'a> Toggle<'a> {
         let half = 0.5 * plaques[0].size().x.max(plaques[1].size().x) / scale + plaque::ROOM[0];
         let tall = 0.5 * hole_h + 0.25 * plaque::GAP;
         let berth = hole_w + baked::PLAQUE_BERTH;
+        let pivot_y = hole_h + VERGE;
+        // Reserve the locked-out shadow in either state so locking out
+        // does not move whatever stands beneath the toggle.
         let room = vec2(
             hole_w + berth + 2.0 * half + VERGE + 1.0,
-            2.0 * (hole_h + VERGE),
+            pivot_y + baked::BOTTOM.max(pivot_y),
         );
         let (rect, mut response) = ui.allocate_exact_size(room * scale, Sense::click_and_drag());
         let enabled = response.enabled();
         if enabled {
             response = response.on_hover_cursor(CursorIcon::PointingHand);
         }
-        let pivot = pos2(rect.left() + (hole_w + VERGE) * scale, rect.center().y);
+        let pivot = pos2(
+            rect.left() + (hole_w + VERGE) * scale,
+            rect.top() + pivot_y * scale,
+        );
         let mut tilt = ui
             .ctx()
             .data_mut(|data| data.get_temp(response.id))
@@ -94,7 +100,7 @@ impl<'a> Toggle<'a> {
         let wake = (*upper != previous).then(|| {
             response.mark_changed();
             ToggleWake {
-                rect,
+                rect: Rect::from_min_size(rect.min, vec2(room.x, 2.0 * pivot_y) * scale),
                 direction: throw(*upper),
             }
         });
@@ -226,7 +232,7 @@ pub struct ToggleWake {
 }
 
 impl ToggleWake {
-    /// Screen-space footprint of the fitted toggle.
+    /// Screen-space footprint of the throw's impulse.
     pub const fn rect(self) -> Rect {
         self.rect
     }

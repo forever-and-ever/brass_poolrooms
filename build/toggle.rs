@@ -42,6 +42,7 @@ pub(super) fn bake(path: &Path) -> io::Result<()> {
     shadow.grille_shadow(&grille);
     let mut mesh = Pose::default();
     mesh.grille(&grille);
+    let mut bottom = plate.bottom().max(shadow.bottom()).max(mesh.bottom());
     plate.emit(&mut output, "FACE")?;
     shadow.emit(&mut output, "GRILLE_SHADOW")?;
     mesh.emit(&mut output, "GRILLE")?;
@@ -61,7 +62,9 @@ pub(super) fn bake(path: &Path) -> io::Result<()> {
 
     for (index, tick) in (-LIMIT..=LIMIT).enumerate() {
         let angle = (tick as f32 / TICKS as f32 * 0.68).clamp(-SWEEP, SWEEP);
-        lever(angle).emit(&mut output, &format!("LEVER_{index}"))?;
+        let pose = lever(angle);
+        bottom = bottom.max(pose.bottom());
+        pose.emit(&mut output, &format!("LEVER_{index}"))?;
     }
     writeln!(
         output,
@@ -90,6 +93,13 @@ pub(super) fn bake(path: &Path) -> io::Result<()> {
     )?;
     writeln!(output, "pub(super) const TICKS: f32 = {:?};", TICKS as f32)?;
     writeln!(output, "pub(super) const LIMIT: f32 = {:?};", LIMIT as f32)?;
+    let bits = bottom.to_bits();
+    writeln!(
+        output,
+        "pub(super) const BOTTOM: f32 = f32::from_bits(0x{:04x}_{:04x});",
+        bits >> 16,
+        bits & 0xffff
+    )?;
     output.flush()
 }
 
