@@ -70,6 +70,11 @@ impl<'a> Toggle<'a> {
         let enabled = response.enabled();
         if enabled {
             response = response.on_hover_cursor(CursorIcon::PointingHand);
+            if response.clicked_by(egui::PointerButton::Primary)
+                || response.drag_started_by(egui::PointerButton::Primary)
+            {
+                response.request_focus();
+            }
         }
         let pivot = pos2(
             rect.left() + (hole_w + VERGE) * scale,
