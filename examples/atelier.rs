@@ -194,9 +194,6 @@ ledger! {
         "lever-wheel" [] Half FREE,
             "the same wheel, run by the toggle's lever sprung to stand straight out · throw it up or down and hold: the harder it is thrown, the faster the wheel runs · a flick, a click or a notch of scroll takes it on one line"
             => |stock, ui, water, locked| stock.wheels.lever(ui, water, locked);
-        "key-wheel" [] Half FREE,
-            "the same wheel beside two keys, one stroke to a line · press a key, or scroll and watch the key of that way dip"
-            => |stock, ui, water, locked| stock.wheels.keys(ui, water, locked);
         "glass-wheel" [] Half FREE,
             "the wheel alone: its crystal fills the casing, and nothing stands beside it for the hand · drag the figures or scroll"
             => |stock, ui, water, locked| stock.wheels.glass(ui, water, locked);

@@ -541,7 +541,6 @@ impl FigureWheel {
         self.hand
             .forge(&mut batch, self.reel.place() / RADIUS, held);
         batch.paint(painter);
-        self.hand.mark(ui, column);
         if let Some(grille) = &grille {
             let mut batch = stand.batch();
             grille.fit(&mut batch);
@@ -678,7 +677,6 @@ impl Sheet {
 pub struct FigureWheels {
     rim: Sheet,
     lever: Sheet,
-    keys: Sheet,
     glass: Sheet,
 }
 
@@ -687,7 +685,6 @@ impl Default for FigureWheels {
         Self {
             rim: Sheet::new("rim", Hand::rim),
             lever: Sheet::new("lever", Hand::lever),
-            keys: Sheet::new("keys", Hand::keys),
             glass: Sheet::new("glass", Hand::glass),
         }
     }
@@ -700,10 +697,6 @@ impl FigureWheels {
 
     pub fn lever(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
         self.lever.show(ui, water, locked);
-    }
-
-    pub fn keys(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
-        self.keys.show(ui, water, locked);
     }
 
     pub fn glass(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {

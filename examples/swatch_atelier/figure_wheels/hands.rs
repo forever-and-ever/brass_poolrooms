@@ -7,8 +7,6 @@
 //! - The lever: the toggle's shaft and yoke, sprung to stand straight out
 //!   of its aperture. Thrown up or down it clutches the wheel to a running
 //!   shaft, and the harder it is thrown the faster the wheel runs.
-//! - The keys: two plungers, one above the other. Each drives a pawl: one
-//!   stroke takes the wheel on one line.
 //! - The glass: nothing. The crystal fills the casing, and the wheel is
 //!   turned through it.
 
@@ -16,17 +14,15 @@ use std::f32::consts::{PI, TAU};
 
 use brass_foundry::{Model, Vec3, Vertex};
 use brass_poolrooms::{
-    chrome::{self, TypeRole},
+    chrome,
     egui::{self, CursorIcon, Id, Rect, Response, Sense},
     water::{Poke, Surface},
 };
 
 use super::wheel::{AXLE, RADIUS};
 use crate::swatch_atelier::{
-    forge::{
-        ForgeBatch, Liner, Spring1D, beveled_slab, cylinder_segment, paint_engraved_text, rod,
-    },
-    materials::{finish, ink},
+    forge::{ForgeBatch, Liner, Spring1D, cylinder_segment, rod},
+    materials::finish,
     selectors::motion::Motion,
 };
 
@@ -72,17 +68,6 @@ const RUN: [f32; 2] = [2.5, 70.0];
 /// The pace a struck lever nods at.
 const NOD: f32 = 20.0;
 
-/// A key: its half-size, the half-size of the aperture it plays in, how far
-/// its crown stands proud at rest, its stroke, and how far each key stands
-/// from the axle's line.
-const KEY: [f32; 2] = [4.6, 5.0];
-const KEYWAY: [f32; 2] = [KEY[0] + PLAY, KEY[1] + PLAY];
-const RISE: f32 = 1.6;
-const STROKE: f32 = 2.0;
-const BERTH: f32 = 7.1;
-/// The pace a struck key dips at.
-const DIP: f32 = 110.0;
-
 /// What the hand did this frame.
 #[derive(Default)]
 pub struct Deed {
@@ -102,8 +87,6 @@ pub enum Hand {
     /// The lever's throw, upward, and the share of a line the clutch has
     /// run the wheel on.
     Lever { tilt: Spring1D, feed: f32 },
-    /// The stroke of the upper and of the lower key.
-    Keys { stroke: [Spring1D; 2] },
     /// Where the wheel was gripped through its crystal.
     Glass { grip: Option<f32> },
 }
@@ -188,12 +171,6 @@ impl Hand {
         }
     }
 
-    pub const fn keys() -> Self {
-        Self::Keys {
-            stroke: [Spring1D::resting(0.0); 2],
-        }
-    }
-
     pub const fn glass() -> Self {
         Self::Glass { grip: None }
     }
@@ -204,7 +181,6 @@ impl Hand {
         match self {
             Self::Rim { .. } => Some(Liner::driven(SLOT).hole()[0]),
             Self::Lever { .. } => Some(SWEPT),
-            Self::Keys { .. } => Some(Liner::driven(KEYWAY).hole()[0]),
             Self::Glass { .. } => None,
         }
     }
@@ -221,7 +197,6 @@ impl Hand {
                     PIVOT * SWEEP.tan() + SHAFT / SWEEP.cos() + PLAY,
                 ],
             )],
-            Self::Keys { .. } => [-BERTH, BERTH].map(|berth| (berth, KEYWAY)).into(),
             Self::Glass { .. } => Vec::new(),
         }
     }
@@ -296,25 +271,6 @@ impl Hand {
                     held: response.hovered() || response.dragged(),
                 }
             }
-            Self::Keys { stroke } => {
-                let hole = Liner::driven(KEYWAY).hole();
-                let mut deed = Deed::default();
-                for ((key, berth), way) in stroke.iter_mut().zip([-BERTH, BERTH]).zip([1, -1]) {
-                    let rect = stand.moved([0.0, berth]).rect(hole);
-                    let response = ui.interact(rect, id.with(("key", way)), Sense::drag());
-                    chrome::shallow_tension(ui, &response);
-                    if response.drag_started() {
-                        deed.lines += way;
-                        water.click(rect);
-                    }
-                    key.target = f32::from(u8::from(response.is_pointer_button_down_on()));
-                    if key.step(dt, 70.0, 0.7) {
-                        ui.ctx().request_repaint();
-                    }
-                    deed.held |= response.hovered() || response.dragged();
-                }
-                deed
-            }
             Self::Glass { grip } => {
                 if pane.hovered() || pane.dragged() {
                     ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
@@ -339,10 +295,6 @@ impl Hand {
                 *feed = 0.0;
                 tilt.step(dt, 34.0, 0.48)
             }
-            Self::Keys { stroke } => stroke.iter_mut().fold(false, |settling, key| {
-                key.target = 0.0;
-                key.step(dt, 70.0, 0.7) || settling
-            }),
         };
         if settling {
             ui.ctx().request_repaint();
@@ -350,11 +302,10 @@ impl Hand {
     }
 
     /// Show the wheel sent `lines` on by something other than the hand on
-    /// the part: the lever nods the way of it, and the key of that way dips.
+    /// the part: the lever nods the way of it.
     pub fn nod(&mut self, lines: i32) {
         match self {
             Self::Lever { tilt, .. } => tilt.vel += lines.signum() as f32 * NOD,
-            Self::Keys { stroke } => stroke[usize::from(lines < 0)].vel += DIP,
             Self::Rim { .. } | Self::Glass { .. } => {}
         }
     }
@@ -388,7 +339,6 @@ impl Hand {
             {
                 (REACH * REACH - y * y).max(0.0).sqrt() - PIVOT + YOKE[1]
             }
-            Self::Keys { .. } if x.abs() <= KEY[0] && (y.abs() - BERTH).abs() <= KEY[1] => RISE,
             _ => 0.0,
         }
         .max(0.0)
@@ -422,33 +372,7 @@ impl Hand {
                 batch.shadow(&yoke, 0.0, 110);
                 batch.forge(&yoke, metal);
             }
-            Self::Keys { stroke } => {
-                for (key, berth) in stroke.iter().zip([-BERTH, BERTH]) {
-                    let crown = RISE - STROKE * key.pos.clamp(0.0, 1.0);
-                    let cap = beveled_slab(0.0, berth, KEY[0], KEY[1], -FATHOM, crown, 0.9);
-                    batch.shadow(&cap, 0.0, 120);
-                    batch.sink(&cap, metal, FATHOM);
-                }
-            }
             Self::Glass { .. } => {}
-        }
-    }
-
-    /// Stamp what the part carries: each key, the way it sends the wheel.
-    pub fn mark(&self, ui: &egui::Ui, stand: Stand) {
-        if let Self::Keys { .. } = self {
-            let mut font = TypeRole::Label.monospace(ui.style());
-            font.size *= stand.scale;
-            for (berth, way) in [(-BERTH, "+"), (BERTH, "−")] {
-                paint_engraved_text(
-                    ui.painter(),
-                    stand.moved([0.0, berth]).origin,
-                    way,
-                    font.clone(),
-                    ink::STAMP,
-                    ink::STAMP_LIP,
-                );
-            }
         }
     }
 }
