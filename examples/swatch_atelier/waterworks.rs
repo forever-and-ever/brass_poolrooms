@@ -7,13 +7,12 @@ use brass_poolrooms::{
 };
 
 use super::{
-    apparatus::variable,
+    apparatus::{choice, plate, variable},
     forge::{
         ForgeBatch, paint_corner_brackets, paint_engraved_text, refusal_ping, sphere_dome,
         swirl_wake, torus_ring,
     },
     materials::{ENAMEL_CAUTION, Material, ink},
-    plates::{PlateFinish, forged_plate, gang_switch_bar},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -80,13 +79,11 @@ impl Waterworks {
     /// variables they move.
     pub fn chemistry(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let before = self.active_preset;
-        let _ = gang_switch_bar(
+        choice(
             ui,
             water,
-            "chem-presets",
             &["PRODUCTION", "MERCURY", "LAGOON", "STORM"],
             &mut self.active_preset,
-            true,
         );
         if self.active_preset != before {
             apply_chemistry_preset(water, self.active_preset);
@@ -139,14 +136,7 @@ impl Waterworks {
 
     pub fn forcing(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
         let phase = ui.input(|input| input.time) as f32 * 1.9;
-        let _ = gang_switch_bar(
-            ui,
-            water,
-            "pool-tool-bar",
-            &PoolTool::LABELS,
-            &mut self.tool_idx,
-            true,
-        );
+        choice(ui, water, &PoolTool::LABELS, &mut self.tool_idx);
         ui.add_space(8.0);
 
         let pool_w = ui.available_width();
@@ -251,76 +241,40 @@ impl Waterworks {
 
         ui.add_space(8.0);
         let _ = ui.horizontal_wrapped(|ui| {
-            let (_, hit_load) = forged_plate(
+            if plate(
                 ui,
                 water,
-                "toggle-raft",
                 if self.loading_active {
                     "STOP RAFT"
                 } else {
                     "LOADING RAFT"
                 },
-                None,
-                PlateFinish::Caution,
-                Some(self.loading_active),
-                false,
-                false,
-                126.0,
-            );
-            if hit_load {
+            ) {
                 self.loading_active = !self.loading_active;
             }
-            let (_, hit_drain) = forged_plate(
+            if plate(
                 ui,
                 water,
-                "toggle-drain",
                 if self.drain_active {
                     "STOP DRAIN"
                 } else {
                     "EMPTY DRAIN"
                 },
-                None,
-                PlateFinish::Bronze,
-                Some(self.drain_active),
-                false,
-                false,
-                122.0,
-            );
-            if hit_drain {
+            ) {
                 self.drain_active = !self.drain_active;
             }
-            let (_, hit_thwack) = forged_plate(
-                ui,
-                water,
-                "pool-thwack",
-                "SEISMIC THWACK",
-                None,
-                PlateFinish::Danger,
-                None,
-                false,
-                false,
-                138.0,
-            );
-            if hit_thwack {
+            if plate(ui, water, "SEISMIC THWACK") {
                 water.thwack(pool_rect, 2.4);
             }
-            let (_, hit_rad) = forged_plate(
+            if plate(
                 ui,
                 water,
-                "toggle-rad",
                 if self.radiator_norm.is_some() {
                     "CLEAR RADIATOR"
                 } else {
                     "DROP RADIATOR"
                 },
-                None,
-                PlateFinish::Optimal,
-                None,
-                false,
-                false,
-                132.0,
-            );
-            if hit_rad {
+            ) {
                 self.radiator_norm = if self.radiator_norm.is_some() {
                     None
                 } else {

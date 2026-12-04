@@ -159,9 +159,6 @@ ledger! {
             => |stock, ui, water, locked| barred(ui, locked, |ui| stock.symbols.mechanics(ui, water));
         "corner-close" [chrome::CornerClose] Column FREE, Closures::LAW
             => |stock, ui, water, locked| barred(ui, locked, |ui| stock.closures.body(ui, water));
-        "forged-plate" [] Whole FREE,
-            "real z-travel · cast socket shadow · latching elevation · inline key-wells · strike and lockout refusal"
-            => |stock, ui, water, locked| stock.plates.plates(ui, water, locked);
         "guarded-switch" [] Half None,
             "click to flip the sprung wire hood, then strike the recessed plunger"
             => |stock, ui, water, _| stock.switchgear.guarded(ui, water);
@@ -185,15 +182,6 @@ ledger! {
         "runner-and-dial" [] Whole None,
             "the value changes at once and each mechanism follows with its own inertia"
             => |stock, ui, water, _| stock.selectors.twin(ui, water);
-        "three-throw-toggle" [] Half FREE,
-            "the yoke toggle's lever with a third rest at its centre · click to step, or drag"
-            => |stock, ui, water, locked| stock.switchgear.tri_toggle(ui, water, locked);
-        "gang-switch" [] Half None,
-            "pressing one key kicks the seated key back up with an opposing ripple"
-            => |stock, ui, water, _| stock.plates.gang_switches(ui, water);
-        "drop-shutter" [] Half None,
-            "unhook the latched header to cascade engraved slats down over the pool"
-            => |stock, ui, water, _| stock.switchgear.drop_shutter(ui, water);
     }
     "elements/numbers" {
         "number-input" [chrome::NumberInput] Column FREE, Numbers::LAW
@@ -417,8 +405,6 @@ impl Bundle {
     /// The bundle's own pages, for a bundle no shell has sent anywhere: run
     /// natively, opened bare, or sealed.
     fn wayfind(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        use swatch_atelier::plates::gang_switch_bar;
-
         let mut pages: Vec<&'static str> = EXHIBITS.iter().map(|exhibit| exhibit.page).collect();
         pages.dedup();
         let (domain, _) = self.page.split_once('/').unwrap_or_default();
@@ -437,14 +423,7 @@ impl Bundle {
             let labels: Vec<String> = names.iter().map(|name| apparatus::spoken(name)).collect();
             let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
             let mut active = names.iter().position(|name| *name == at).unwrap_or(0);
-            let _ = gang_switch_bar(
-                ui,
-                water,
-                ("strip", names.len()),
-                &labels,
-                &mut active,
-                true,
-            );
+            apparatus::choice(ui, water, &labels, &mut active);
             active
         };
         let chosen = bar(ui, water, domains.clone(), domain);

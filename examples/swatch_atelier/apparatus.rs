@@ -16,6 +16,29 @@ pub fn spoken(slug: &str) -> String {
     slug.replace('-', " ").to_uppercase()
 }
 
+/// A production plate that strikes the water: whether it was struck.
+pub fn plate(ui: &mut egui::Ui, water: &mut Surface, legend: &str) -> bool {
+    let plate = ui.button(legend);
+    chrome::tension(ui, &plate);
+    if plate.clicked() {
+        water.click(plate.rect);
+    }
+    plate.clicked()
+}
+
+/// One choice among `names`, as a rank of production plates of which the
+/// chosen is the pressed.
+pub fn choice(ui: &mut egui::Ui, water: &mut Surface, names: &[&str], chosen: &mut usize) {
+    let _rank = ui.horizontal_wrapped(|ui| {
+        for (index, name) in names.iter().enumerate() {
+            let option = ui.selectable_value(chosen, index, *name);
+            if option.clicked() {
+                water.click(option.rect);
+            }
+        }
+    });
+}
+
 /// One continuous variable of a study: its name, the rail that sets it, its
 /// present value, and, wherever that has left `production`, the way back.
 pub fn variable(

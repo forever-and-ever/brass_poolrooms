@@ -1,5 +1,4 @@
-//! Guarded Safety Switch ("Molotov Cover"), Yoke Toggles,
-//! Drop-Shutter Louvered Rack, Notched Barrel Drum, and Dual-Carriage Colliding Rail.
+//! The guarded safety switch and the yoke toggle.
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -36,32 +35,14 @@ const HEAD: [f32; 2] = [1.1, 0.7];
 const POINT: f32 = 1.0;
 const BERTH: f32 = 7.0;
 
-/// A lever's proportions: the half-size of its faceplate, the angle it is
-/// thrown either way from straight toward the eye, the length of its shaft
-/// from the pivot, and the half-length and the radius of the yoke across its
-/// throw.
-#[derive(Clone, Copy)]
-struct Lever {
-    plate: [f32; 2],
-    sweep: f32,
-    reach: f32,
-    yoke: [f32; 2],
-}
-
-impl Lever {
-    const TWO_THROW: Self = Self {
-        plate: [12.5, 15.5],
-        sweep: 1.18 * 0.68,
-        reach: 18.0,
-        yoke: [9.0, 3.0],
-    };
-    const THREE_THROW: Self = Self {
-        plate: [15.0, 21.0],
-        sweep: 1.2 * 0.72,
-        reach: 21.0,
-        yoke: [10.5, 3.4],
-    };
-}
+/// The toggle lever's proportions: the half-size of its faceplate, the angle
+/// it is thrown either way from straight toward the eye, the length of its
+/// shaft from the pivot, and the half-length and the radius of the yoke across
+/// its throw. It has two throws and no rest between them.
+const PLATE: [f32; 2] = [12.5, 15.5];
+const SWEEP: f32 = 1.18 * 0.68;
+const REACH: f32 = 18.0;
+const YOKE: [f32; 2] = [9.0, 3.0];
 
 /// A toggle as it was installed. A hole is cut in the panel and cased; a
 /// faceplate is let into the casing, level with the panel; and a lining is
@@ -74,13 +55,8 @@ impl Lever {
 /// as the shaft sweeps where it passes the faceplate. The shaft comes up out
 /// of the dark, for no light reaches its pivot, and carries a yoke across
 /// its throw. `locked`, it stands under a Lockout Grille.
-fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, locked: bool) {
-    let Lever {
-        plate,
-        sweep,
-        reach,
-        yoke,
-    } = lever;
+fn yoke_lever(batch: &mut ForgeBatch, angle: f32, locked: bool) {
+    let (plate, sweep, reach, yoke) = (PLATE, SWEEP, REACH, YOKE);
     let casing = Liner::berthing(plate);
     let throat = [
         SHAFT + PLAY,
@@ -143,23 +119,21 @@ fn yoke_lever(batch: &mut ForgeBatch, lever: Lever, angle: f32, locked: bool) {
 /// where the pivot stands.
 fn berth_lever(
     ui: &mut egui::Ui,
-    plate: [f32; 2],
-    legends: &[&str],
+    legends: [&str; 2],
     scale: f32,
 ) -> (Rect, egui::Response, egui::Pos2) {
-    let hole = Liner::berthing(plate).hole();
+    let hole = Liner::berthing(PLATE).hole();
     let mut font = TypeRole::Annotation.monospace(ui.style());
     font.size *= scale;
-    let count = legends.len() as f32;
-    let tall = (2.0 * hole[1] - (count - 1.0) * plaque::GAP) / (2.0 * count);
+    let tall = 0.5 * hole[1] - 0.25 * plaque::GAP;
     let wide = legends
-        .iter()
         .map(|legend| {
-            let legend =
-                ui.painter()
-                    .layout_no_wrap((*legend).to_owned(), font.clone(), ink::STAMP);
+            let legend = ui
+                .painter()
+                .layout_no_wrap(legend.to_owned(), font.clone(), ink::STAMP);
             legend.size().x * 0.5 / scale
         })
+        .into_iter()
         .fold(0.0, f32::max)
         + plaque::ROOM.x;
     let room = vec2(
@@ -168,27 +142,16 @@ fn berth_lever(
     );
     let (rect, response) = ui.allocate_exact_size(room * scale, Sense::click_and_drag());
     let pivot = pos2(rect.left() + (hole[0] + VERGE) * scale, rect.center().y);
-    for (index, legend) in legends.iter().enumerate() {
-        let level = Plaque::level(
-            vec2(
-                hole[0] + BERTH + wide,
-                (2.0 * tall + plaque::GAP) * (index as f32 - (count - 1.0) * 0.5),
-            ),
+    for (side, legend) in [-1.0, 1.0].into_iter().zip(legends) {
+        Plaque::level(
+            vec2(hole[0] + BERTH + wide, side * (tall + 0.5 * plaque::GAP)),
             vec2(wide, tall),
-        );
-        let toward = match index {
-            0 => Some(-1.0),
-            last if last + 1 == legends.len() => Some(1.0),
-            _ => None,
-        };
-        let plaque = match toward {
-            Some(side) => level.drawn(
-                vec2(-wide, side * tall),
-                vec2(hole[0] + POINT, side * hole[1]),
-            ),
-            None => level,
-        };
-        plaque.fit(ui.painter(), pivot, scale, legend, font.clone());
+        )
+        .drawn(
+            vec2(-wide, side * tall),
+            vec2(hole[0] + POINT, side * hole[1]),
+        )
+        .fit(ui.painter(), pivot, scale, legend, font.clone());
     }
     (rect, response, pivot)
 }
@@ -235,8 +198,7 @@ pub fn yoke_toggle(
         .data_mut(|d| d.get_temp(egui_id))
         .unwrap_or_else(|| Spring1D::resting(if *on { -1.0 } else { 1.0 }));
 
-    let lever = Lever::TWO_THROW;
-    let (rect, response, pivot) = berth_lever(ui, lever.plate, &legends, scale);
+    let (rect, response, pivot) = berth_lever(ui, legends, scale);
     let mut changed = false;
 
     if locked {
@@ -272,12 +234,7 @@ pub fn yoke_toggle(
     chrome::shallow_tension(ui, &response);
 
     let mut batch = ForgeBatch::with_scale(pivot, scale);
-    yoke_lever(
-        &mut batch,
-        lever,
-        (tilt.pos * 0.68).clamp(-lever.sweep, lever.sweep),
-        locked,
-    );
+    yoke_lever(&mut batch, (tilt.pos * 0.68).clamp(-SWEEP, SWEEP), locked);
     batch.paint(ui.painter());
     changed
 }
@@ -512,11 +469,6 @@ pub struct Switchgear {
     guard_brass: GuardedSwitch,
     toggle_a: bool,
     toggle_b: bool,
-    tri_toggle: i8, // -1, 0, +1
-    tri_spring: Spring1D,
-    shutter_open: bool,
-    shutter_spring: Spring1D,
-    shutter_selected: usize,
 }
 
 impl Default for Switchgear {
@@ -531,23 +483,9 @@ impl Default for Switchgear {
             guard_brass: GuardedSwitch::new(true),
             toggle_a: true,
             toggle_b: false,
-            tri_toggle: 0,
-            tri_spring: Spring1D::resting(0.0),
-            shutter_open: true,
-            shutter_spring: Spring1D::resting(1.0),
-            shutter_selected: 1,
         }
     }
 }
-
-const SHUTTER_ITEMS: [&str; 6] = [
-    "01 · BASALT FLOOR",
-    "02 · BRASS MANIFOLD",
-    "03 · LEAD-SCREW CONDUIT",
-    "04 · CAUSTIC BASIN",
-    "05 · VERNIER CHAMBER",
-    "06 · DEEP RESERVE",
-];
 
 impl Switchgear {
     pub fn guarded(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
@@ -600,168 +538,5 @@ impl Switchgear {
                 },
             );
         });
-    }
-
-    /// A lever of three throws, under its Lockout Grille when `locked`.
-    pub fn tri_toggle(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
-        let lever = Lever::THREE_THROW;
-        let (rect, resp, pivot) = berth_lever(ui, lever.plate, &["HIGH", "CENTER", "LOW"], 1.0);
-        let mut changed = false;
-        if locked {
-            if resp.clicked() || resp.drag_started() {
-                refusal_ping(water, rect);
-            }
-        } else if resp.clicked() {
-            self.tri_toggle = match self.tri_toggle {
-                -1 => 0,
-                0 => 1,
-                _ => -1,
-            };
-            changed = true;
-            self.tri_spring.vel += f32::from(self.tri_toggle) * 7.5;
-        } else if resp.dragged() {
-            let dy = resp.drag_delta().y;
-            self.tri_spring.pos = (self.tri_spring.pos + dy * 0.05).clamp(-1.15, 1.15);
-            let snapped = if self.tri_spring.pos < -0.45 {
-                -1
-            } else {
-                i8::from(self.tri_spring.pos > 0.45)
-            };
-            if snapped != self.tri_toggle {
-                self.tri_toggle = snapped;
-                changed = true;
-            }
-        }
-        if changed {
-            water.lever(rect, f32::from(self.tri_toggle));
-        }
-
-        let dt = frame_dt(ui.ctx());
-        self.tri_spring.target = f32::from(self.tri_toggle);
-        if (locked || !resp.dragged()) && self.tri_spring.step(dt, 32.0, 0.54) {
-            ui.ctx().request_repaint();
-        }
-        chrome::shallow_tension(ui, &resp);
-
-        let mut batch = ForgeBatch::new(pivot);
-        yoke_lever(
-            &mut batch,
-            lever,
-            (self.tri_spring.pos * 0.72).clamp(-lever.sweep, lever.sweep),
-            locked,
-        );
-        batch.paint(ui.painter());
-    }
-
-    pub fn drop_shutter(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        let width = ui.available_width().min(340.0);
-        let header_h = 32.0;
-        let slat_h = 26.0;
-        let dt = frame_dt(ui.ctx());
-        self.shutter_spring.target = if self.shutter_open { 1.0 } else { 0.0 };
-        if self.shutter_spring.step(dt, 22.0, 0.68) {
-            ui.ctx().request_repaint();
-        }
-        let open_t = self.shutter_spring.pos.clamp(0.0, 1.08);
-        let total_h = header_h + open_t * (SHUTTER_ITEMS.len() as f32 * slat_h + 6.0);
-
-        let (area, _) = ui.allocate_exact_size(vec2(width, total_h.max(header_h)), Sense::hover());
-        let header_rect = Rect::from_min_size(area.min, vec2(width, header_h));
-        let header_resp = ui.interact(
-            header_rect,
-            ui.make_persistent_id("shutter-head"),
-            Sense::click(),
-        );
-        if header_resp.clicked() {
-            self.shutter_open = !self.shutter_open;
-            water.poke(
-                header_rect,
-                Poke::slide(2.2, if self.shutter_open { 24.0 } else { -20.0 }),
-            );
-        }
-        chrome::tension(ui, &header_resp);
-
-        // Paint cascading 3D slats beneath header while open
-        if open_t > 0.02 {
-            for (i, item) in SHUTTER_ITEMS.iter().enumerate() {
-                let y = header_rect.bottom() + 2.0 + (i as f32) * slat_h * open_t;
-                let slat_rect = Rect::from_min_size(
-                    pos2(area.left() + 6.0, y),
-                    vec2(width - 12.0, slat_h - 2.0),
-                );
-                let sresp = ui.interact(
-                    slat_rect,
-                    ui.make_persistent_id(("shutter-slat", i)),
-                    Sense::click(),
-                );
-                if sresp.clicked() {
-                    self.shutter_selected = i;
-                    self.shutter_open = false;
-                    water.poke(slat_rect, Poke::basin(2.4));
-                }
-                let is_sel = i == self.shutter_selected;
-                let hw = slat_rect.width() * 0.5;
-                let hh = slat_rect.height() * 0.5;
-                let mut sb = ForgeBatch::new(slat_rect.center());
-                let z_top = if is_sel { 3.2 } else { 2.4 };
-                let slat = beveled_slab(0.0, 0.0, hw, hh, 0.2, z_top, 0.9);
-                sb.shadow(&slat, -1.0, 185);
-                sb.forge(
-                    &slat,
-                    if is_sel {
-                        finish::MACHINED
-                    } else if sresp.hovered() {
-                        finish::DARK_GRIPPED
-                    } else {
-                        finish::CAST
-                    },
-                );
-                sb.paint(ui.painter());
-                // A bare bronze slat is stamped dark; a darkened one is engraved
-                // light.
-                let (ink, relief) = if is_sel {
-                    (ink::STAMP, ink::STAMP_LIP)
-                } else if sresp.hovered() {
-                    (chrome::HOT, ink::KEYLINE)
-                } else {
-                    (chrome::TEXT, ink::KEYLINE)
-                };
-                paint_engraved_text(
-                    ui.painter(),
-                    slat_rect.center(),
-                    *item,
-                    TypeRole::Label.monospace(ui.style()),
-                    ink,
-                    relief,
-                );
-            }
-        }
-
-        // Paint latched brass header bar on top
-        let mut hb = ForgeBatch::new(header_rect.center());
-        let hw = header_rect.width() * 0.5;
-        let hh = header_rect.height() * 0.5;
-        let bar = beveled_slab(0.0, 0.0, hw, hh, 0.0, 3.4, 1.3);
-        let latch = cylinder_z(hw - 16.0, 0.0, 3.0, 5.2, 4.6, 3.8, 12);
-        hb.shadow(&bar, -0.5, 175);
-        hb.forge(
-            &bar,
-            if header_resp.hovered() {
-                finish::GRIPPED
-            } else {
-                finish::MACHINED
-            },
-        );
-        hb.forge(&latch, finish::DARK);
-        hb.paint(ui.painter());
-
-        paint_engraved_text(
-            ui.painter(),
-            pos2(header_rect.center().x - 10.0, header_rect.center().y),
-            SHUTTER_ITEMS[self.shutter_selected],
-            TypeRole::Label.monospace(ui.style()),
-            ink::STAMP,
-            ink::STAMP_LIP,
-        );
     }
 }

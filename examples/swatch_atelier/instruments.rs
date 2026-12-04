@@ -11,6 +11,7 @@ use brass_poolrooms::{
 };
 
 use super::{
+    apparatus::plate,
     forge::{
         ForgeBatch, Liner, Spring1D, beveled_slab, cylinder_segment, cylinder_z, floor_quad,
         frame_dt, paint_engraved_text, sphere_dome,
@@ -19,7 +20,6 @@ use super::{
         ENAMEL_BONE, ENAMEL_CAUTION, ENAMEL_COBALT, ENAMEL_DANGER, ENAMEL_LOVE, ENAMEL_OPTIMAL,
         ENAMEL_SOOT, Material, finish, ink,
     },
-    plates::{PlateFinish, forged_plate},
 };
 
 const PIGMENTS: [(&str, [f32; 3], u32); 7] = [
@@ -63,19 +63,7 @@ impl Instruments {
                 .show(ui);
             water.rail(&r);
             ui.add_space(10.0);
-            let (_, kick) = forged_plate(
-                ui,
-                water,
-                "galvo-kick",
-                "IMPULSE KICK",
-                None,
-                PlateFinish::Caution,
-                None,
-                false,
-                false,
-                120.0,
-            );
-            if kick {
+            if plate(ui, water, "IMPULSE KICK") {
                 self.galvo_under.vel += 6.5;
                 self.galvo_crit.vel += 6.5;
                 self.galvo_over.vel += 6.5;

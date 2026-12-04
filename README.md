@@ -161,12 +161,11 @@ infinity and takes its finishes and inks by name from one table
   plunger's welded wire mesh, generated for any mechanism from the outline
   its wires come down on and the relief it must clear, every wire's end
   beaten flat and riveted to the casing's own sheet.
-- **Plates & Keys**: forged 3D bronze plates (momentary, latching, semantic
-  enamels, strikes, inline key-wells, 3D lockout grilles), interlocked gang
-  switches, cast stepped keycaps, universal lockout
-  parity, a typewriter text aperture, and architectural hardware.
-- **Switchgear**: guarded Molotov flip-cover safety switches, over-center
-  yoke toggles let into lined holes, each throw named on a stamped plaque pointed at its corner of the casing, and cascading drop-shutter racks.
+- **Plates & Keys**: cast stepped keycaps, universal lockout parity, a
+  typewriter text aperture, and architectural hardware.
+- **Switchgear**: guarded Molotov flip-cover safety switches and over-center
+  yoke toggles let into lined holes, each throw named on a stamped plaque
+  pointed at its corner of the casing.
 - **Instruments**: damped edgewise galvanometers and rough-enamel pigment
   wells.
 - **Materials**: eight-material 3D foundry specimens (Bronze, Darkened,

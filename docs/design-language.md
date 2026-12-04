@@ -146,8 +146,8 @@ Both hold one bit. They are not interchangeable.
   fit, it was a toggle.
 - Where one throw of a toggle is the live one, it is the upper.
 - Neither is for an act that leaves no state, which is a Monoglyph's, nor for
-  a choice among three or more, which is a three-throw lever's, a runner's or
-  a dial's.
+  a choice among three or more, which is a runner's or a dial's. A toggle has
+  two throws and no rest between them.
 
 ## The casing
 
