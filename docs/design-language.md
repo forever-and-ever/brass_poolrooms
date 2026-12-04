@@ -191,9 +191,15 @@ wires cross they are welded, and the nugget is left as it cooled, dark on
 the bare wire: two layers that merely pass each other are a drawing of a
 mesh. A grille is
 generated from two things, the outline its wires come down on and the relief
-it must clear, with the wire and weld stock and the pitch held fixed. A
-mechanism supplies those two things. It does not get a lockout of its own
-design.
+it must clear, with the wire and weld stock held fixed. A mechanism supplies
+those two things. It does not get a lockout of its own design.
+
+A grille covers one control that stands alone, and nothing else. A bank, a
+menu, a section: whatever holds several controls is never caged. It is locked
+out by being put away, and a cage round the lot is noise. Over a long control
+the mesh thins. The wires that run its length keep their pitch, which is what
+keeps a hand out; the wires across them stand further apart the longer it
+runs.
 
 It is mounted one way. It has no frame: every wire of the mesh comes down on
 the mechanism's casing, where its end is beaten flat, turned down the outside
