@@ -12,7 +12,7 @@ brass_poolrooms: Brass Poolrooms low-level visual language and water physics; in
 - Hidden machinery may be omitted, material response compressed; visible motion never contradicts its mechanism; no reskinned stock controls in menagerie
 - Mechanism shows only its fringes: working parts on edge or under cover; never a gear train or linkage laid flat in x-y to be read; that reads as steampunk
 - Every visible feature answers to a narrated fabrication and installation step; what no step accounts for is ornament and goes
-- Eye at infinity: sightlines parallel down −z, no part implies a focal point; foundry `EYE_Z` point eye is debt, never precedent
+- Eye at infinity, straight down −z, never tilted: a part keeps its size at any height; light tells height; foundry `EYE_Z` point eye is debt, never precedent
 - Finishes and inks by name from one material table; no raw RGB or per-part exposure at a use site
 - One Lockout Grille: plunger's wire mesh from landing outline and relief to clear; frameless, wire ends riveted to casing sheet; feet only where no casing
 - Grille covers one standalone control, never a container; a container locks out by hiding; cross-wires thin along a long run

@@ -222,6 +222,18 @@ section.
   can stand side by side. An upright wall is therefore never seen. Depth is
   carried by chamfers, crowned faces, round stock seen side-on, and cast
   shadows: give a part these, or it reads flat.
+- The eye does not move and does not tilt. A part that rises or sinks keeps
+  its size and its place; nothing grows as it nears the eye. The owner
+  weighed a tilted parallel view and a point eye over each part, and refused
+  both.
+- Height is told by light. Everything stands under water, and the water
+  absorbs: a face a little nearer the surface returns much more light than
+  one a little deeper. A lifted part throws a longer shadow, a sunk one
+  stands in the shadow of its casing, and a face may be dished at rest and
+  crowned when lifted.
+- Shading alone is presumed too little to tell a state. Pair it with a
+  shadow, a change of form, or a mark. Darkening a part until it is plainly
+  dead, to disable it, is the last resort, for when nothing physical will do.
 - One key light, 60° above the top horizon.
 - Light fails down an opening. What stands below a surface darkens with its
   depth until nothing is seen, so a part never ends at a cut edge in the
@@ -232,4 +244,6 @@ section.
 
 The foundry still forges for a point eye 80 points above each die
 (`EYE_Z` in `foundry/src/lib.rs`). That is a debt against this section, not
-a second law. The Atelier's experimental exhibits already forge for the parallel eye.
+a second law. The Atelier's experimental exhibits already forge for the
+parallel eye. The production Checkbox tells its state partly by the size its
+plunger is seen at, which is that debt.
