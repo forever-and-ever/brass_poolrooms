@@ -24,6 +24,13 @@ highlight that no step of the work produced is ornament: remove it. A step
 that would have left a mark, where the drawing shows none, makes the object a
 rendering rather than a thing: put the mark in.
 
+The account may cost a little. A key that stands proud may cover a stroke of
+its neighbour's legend; a shadow may fall across a figure. Such an edge stays
+when it comes of the making, when the operator of a real panel would meet the
+same, and when it costs a careful user nothing that matters. It is never
+planned and never sought, and it is not smoothed away either: legibility is
+owed nearly everywhere, not everywhere at every moment.
+
 ## Working top-down
 
 1. Say what the control decides and what the hand does to it.
@@ -167,6 +174,12 @@ is a debt against this section.
   read as paint. Colour belongs to enamel, where it carries meaning.
 - Round glowing lights are out. One at every station reads as a submarine
   saloon.
+- No light but the key light. A lamp behind a legend, a glow, a lit state is
+  a last resort: it leaves the metal, and it must either disagree with the
+  one light everything else was forged under or forbid forging ahead of time.
+  A state is shown by where a part stands.
+- No bar of colour down the side of what is chosen. It is the flat
+  interface's commonest mark, and no step of the work puts it there.
 - The reference is the control panel of a 1940s prototype computer in heavier
   metal, not the Nautilus.
 
