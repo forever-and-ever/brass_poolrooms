@@ -12,6 +12,9 @@ use std::{
     ops::{Add, Div, Mul, Sub},
 };
 
+pub mod materials;
+pub mod stock;
+
 /// Oxidized-bronze shadow charge.
 pub const BRONZE_SHADOW: [f32; 3] = [34.0, 28.0, 19.0];
 /// Oxidized-bronze body charge.
@@ -424,47 +427,84 @@ pub fn forge(model: &Model, charge: Charge) -> Mesh {
 
 /// Forge visible facets with an application-supplied material response.
 pub fn compile_with(model: &Model, illuminate: impl Fn(Vertex) -> [u8; 4]) -> Mesh {
-    let mut facets = model
-        .triangles
-        .iter()
-        .filter(|triangle| visible(triangle))
-        .collect::<Vec<_>>();
-    facets.sort_by(|a, b| depth(a).total_cmp(&depth(b)));
-    let mut compiled = Mesh::default();
-    for triangle in facets {
-        compiled.triangle(triangle.map(|vertex| Pixel {
-            position: project(vertex.position),
-            color: illuminate(vertex),
-        }));
+    Camera::Perspective.compile(model, illuminate)
+}
+
+/// Fixed foundry sightlines. New dies use parallel sight; perspective is kept
+/// for the legacy assets built under the finite eye.
+#[derive(Clone, Copy)]
+pub enum Camera {
+    /// Eye straight above, at infinity.
+    Parallel,
+    /// Legacy point eye.
+    Perspective,
+}
+
+impl Camera {
+    /// Project and light a die under this camera.
+    pub fn compile(self, model: &Model, illuminate: impl Fn(Vertex) -> [u8; 4]) -> Mesh {
+        let mut facets = model
+            .triangles
+            .iter()
+            .filter(|triangle| match self {
+                Self::Parallel => triangle.iter().map(|vertex| vertex.normal.z).sum::<f32>() > 0.0,
+                Self::Perspective => visible(triangle),
+            })
+            .collect::<Vec<_>>();
+        facets.sort_by(|a, b| depth(a).total_cmp(&depth(b)));
+        let mut compiled = Mesh::default();
+        for triangle in facets {
+            compiled.triangle(triangle.map(|vertex| Pixel {
+                position: match self {
+                    Self::Parallel => [vertex.position.x, vertex.position.y],
+                    Self::Perspective => project(vertex.position),
+                },
+                color: illuminate(vertex),
+            }));
+        }
+        compiled
     }
-    compiled
 }
 
 /// Forge the directional shadow cast onto one planar receiver.
 pub fn shadow(model: &Model, receiver_z: f32, alpha: u8) -> Mesh {
-    let light = Vec3::new(0.0, LIGHT_Y, LIGHT_Z);
-    let mut compiled = Mesh::default();
-    for triangle in &model.triangles {
-        let normal = triangle
-            .iter()
-            .fold(Vec3::ZERO, |sum, vertex| sum + vertex.normal)
-            .normalized();
-        if normal.dot(light) <= 0.0
-            || triangle
+    Camera::Perspective.shadow(model, receiver_z, alpha)
+}
+
+impl Camera {
+    /// Project the key-light shadow onto a planar receiver.
+    pub fn shadow(self, model: &Model, receiver_z: f32, alpha: u8) -> Mesh {
+        let light = Vec3::new(0.0, LIGHT_Y, LIGHT_Z);
+        let mut compiled = Mesh::default();
+        for triangle in &model.triangles {
+            let normal = triangle
                 .iter()
-                .any(|vertex| vertex.position.z <= receiver_z)
-        {
-            continue;
-        }
-        compiled.triangle(triangle.map(|vertex| {
-            let distance = (vertex.position.z - receiver_z) / LIGHT_Z;
-            Pixel {
-                position: project(vertex.position - light * distance),
-                color: [0, 0, 0, alpha],
+                .fold(Vec3::ZERO, |sum, vertex| sum + vertex.normal)
+                .normalized();
+            if normal.dot(light) <= 0.0
+                || triangle
+                    .iter()
+                    .any(|vertex| vertex.position.z <= receiver_z)
+            {
+                continue;
             }
-        }));
+            compiled.triangle(triangle.map(|vertex| {
+                let distance = (vertex.position.z - receiver_z) / LIGHT_Z;
+                Pixel {
+                    position: match self {
+                        Self::Parallel => [
+                            vertex.position.x,
+                            vertex.position.y
+                                + (-LIGHT_Y / LIGHT_Z) * (vertex.position.z - receiver_z),
+                        ],
+                        Self::Perspective => project(vertex.position - light * distance),
+                    },
+                    color: [0, 0, 0, alpha],
+                }
+            }));
+        }
+        compiled
     }
-    compiled
 }
 
 /// Forge receiver-independent directional shadow coordinates.

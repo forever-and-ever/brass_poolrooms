@@ -108,7 +108,7 @@ mkdir -p "$die_work/masks" "$die_work/poolrooms/build" \
 sed 's|^//!|//|' build/foundry_atlas.rs >"$die_work/poolrooms/build/foundry_atlas.rs"
 sed 's|^//!|//|' src/chrome/foundry/law.rs \
     >"$die_work/poolrooms/src/chrome/foundry/law.rs"
-install -Dm644 foundry/src/lib.rs "$die_work/poolrooms/foundry/src/lib.rs"
+cp -R foundry/src/. "$die_work/poolrooms/foundry/src/"
 for platform in linux windows macos chromium webgpu rust native-egui; do
     magick \
         -background none \

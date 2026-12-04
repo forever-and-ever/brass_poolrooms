@@ -37,6 +37,7 @@ mod longinus_cursor;
 mod mechanism;
 mod monoglyph;
 mod number_input;
+mod orthographic;
 mod plunger;
 mod rail;
 #[cfg(feature = "foundry-atelier")]
@@ -45,6 +46,7 @@ mod screw_scroll;
 mod section;
 mod sort_toggle;
 mod symbol;
+mod toggle;
 mod typography;
 mod wheel;
 
@@ -72,6 +74,7 @@ pub use screw_scroll::ScrewScroll;
 pub use section::{FoldFlux, FoldWake, Section, SectionResponse, section};
 pub use sort_toggle::{SortDetent, SortToggle, SortToggleResponse, SortToggleWake};
 pub use symbol::Symbol;
+pub use toggle::{Toggle, ToggleResponse, ToggleWake};
 
 /// Calendar transport response; retained for existing date-spool callers.
 pub type DateSpoolResponse = SpoolResponse;

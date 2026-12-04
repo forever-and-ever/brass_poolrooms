@@ -9,7 +9,7 @@ use brass_poolrooms::{
     water::Surface,
 };
 
-use super::switchgear::{Fitting, yoke_toggle};
+use brass_poolrooms::chrome::Toggle;
 
 /// A slug as it is shown: its words, spaced and capital.
 pub fn spoken(slug: &str) -> String {
@@ -125,13 +125,7 @@ pub fn exhibit<R>(
                 };
                 if let Some(locked) = lock {
                     let _ = ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        yoke_toggle(
-                            ui,
-                            water,
-                            ("lockout", name),
-                            locked,
-                            Fitting::free(["LOCKED", "FREE"]),
-                        )
+                        water.toggle(&Toggle::new(locked, ["LOCKED", "FREE"]).show(ui));
                     });
                 }
             });

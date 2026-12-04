@@ -702,6 +702,12 @@ impl Surface {
             self.poke(wake.rect, Poke::slide(impulse, wake.travel.signum()));
         }
     }
+    /// Couple the impulse of a yoke lever thrown across centre.
+    pub fn toggle(&mut self, toggle: &crate::chrome::ToggleResponse) {
+        if let Some(wake) = toggle.wake() {
+            self.lever(wake.rect(), wake.direction());
+        }
+    }
     /// Couple a checkbox plunger's signed swept volume into this water world.
     /// Rising metal expels water; a descending plunger draws it into the recess.
     pub fn checkbox(&mut self, checkbox: &crate::chrome::CheckboxResponse) {

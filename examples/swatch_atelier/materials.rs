@@ -5,6 +5,7 @@
 
 use brass_foundry::{
     HALF_Y, HALF_Z, LIGHT_Y, LIGHT_Z, METAL_SHINE, MIRROR_SHINE, Vec3, Vertex, darkened_lit, lit,
+    materials::{Finish, finish as stock_finish},
     polished_lit,
 };
 use brass_poolrooms::egui::Color32;
@@ -21,6 +22,8 @@ pub const ENAMEL_SOOT: [f32; 3] = [24.0, 22.0, 20.0];
 /// Physical material laws sharing the Poolrooms key light.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Material {
+    /// A finish from the common orthographic foundry table.
+    Stock(Finish),
     /// Bare machined bronze (production actuator charge).
     Bronze(f32),
     /// Work-darkened bronze (production casing charge).
@@ -43,14 +46,13 @@ pub enum Material {
     /// by its local thickness, and the key light mirrored at fraction
     /// `mirror` from whichever faces return it to the eye.
     Crystal { seat: f32, mirror: f32 },
-    /// Optical black interior cavity.
-    Abyss,
 }
 
 impl Material {
     /// What an eye at infinity, straight above, receives from `vertex`.
     pub fn shade(self, vertex: Vertex) -> [u8; 4] {
         match self {
+            Self::Stock(finish) => finish.shade(vertex),
             Self::Bronze(exposure) => bronze(vertex, exposure),
             Self::Darkened(exposure) => darkened_lit(beneath(vertex), exposure),
             Self::Polished => polished_lit(beneath(vertex)),
@@ -61,12 +63,11 @@ impl Material {
             Self::JewelGlass { tint, glow } => shade_jewel_glass(vertex, tint, glow),
             Self::RoughEnamel { albedo, seed } => shade_rough_enamel(vertex, albedo, seed),
             Self::Crystal { seat, mirror } => shade_crystal(vertex, seat, mirror),
-            Self::Abyss => ABYSS,
         }
     }
 }
 
-const ABYSS: [u8; 4] = [3, 3, 4, 255];
+const ABYSS: [u8; 4] = brass_foundry::materials::ink::ABYSS;
 
 /// The foundry lights a vertex for a point eye over its die's origin. Straight
 /// beneath that eye the sightline is the atelier's parallel one, so every
@@ -263,24 +264,24 @@ fn shade_crystal(vertex: Vertex, seat: f32, mirror: f32) -> [u8; 4] {
 
 /// The finishes a bench asks for.
 pub mod finish {
-    use super::{ENAMEL_CAUTION, ENAMEL_SOOT, Material};
+    use super::{ENAMEL_CAUTION, ENAMEL_SOOT, Material, stock_finish};
 
     /// Cast and work-darkened: bedplates, escutcheons, faceplates.
-    pub const CAST: Material = Material::Darkened(1.0);
+    pub const CAST: Material = Material::Stock(stock_finish::CAST);
     /// Darkened stock standing on brighter metal: ways, rings, guards,
     /// carriers, and the fasteners in bright parts.
-    pub const DARK: Material = Material::Darkened(1.15);
+    pub const DARK: Material = Material::Stock(stock_finish::DARK);
     /// Darkened stock under a hand.
-    pub const DARK_GRIPPED: Material = Material::Darkened(1.3);
+    pub const DARK_GRIPPED: Material = Material::Stock(stock_finish::DARK_GRIPPED);
     /// Bare machined bronze: whatever moves or is handled, what frames it,
     /// and the fasteners in dark parts.
-    pub const MACHINED: Material = Material::Bronze(1.0);
+    pub const MACHINED: Material = Material::Stock(stock_finish::MACHINED);
     /// Machined bronze under a hand.
-    pub const GRIPPED: Material = Material::Bronze(1.14);
+    pub const GRIPPED: Material = Material::Stock(stock_finish::GRIPPED);
     /// Rolled sheet left bare: grips.
-    pub const STRAP: Material = Material::Bronze(0.86);
+    pub const STRAP: Material = Material::Stock(stock_finish::STRAP);
     /// Rolled sheet, blacked: liners, darker than whatever they line.
-    pub const SHEET: Material = Material::Darkened(0.6);
+    pub const SHEET: Material = Material::Stock(stock_finish::SHEET);
     /// Bone enamel: a light bed.
     pub const BONE: Material = Material::BoneEnamel(1.0);
     /// Caution enamel, and the soot enamel it is hatched across: the ends of
@@ -294,20 +295,22 @@ pub mod finish {
         seed: 67,
     };
     /// The inside of anything open.
-    pub const ABYSS: Material = Material::Abyss;
+    pub const ABYSS: Material = Material::Stock(stock_finish::ABYSS);
 }
 
 /// The inks laid flat: legends, and what lies in a bed.
 pub mod ink {
     use super::{Color32, ENAMEL_CAUTION, ENAMEL_SOOT};
+    use brass_foundry::materials::ink::{STAMP as STAMP_RGBA, STAMP_LIP as LIP_RGBA};
 
     const fn flat([r, g, b]: [f32; 3]) -> Color32 {
         Color32::from_rgb(r as u8, g as u8, b as u8)
     }
 
     /// A legend stamped into bright metal, and the lit lip of its stamping.
-    pub const STAMP: Color32 = Color32::from_rgb(24, 18, 12);
-    pub const STAMP_LIP: Color32 = Color32::from_rgba_unmultiplied_const(238, 212, 166, 130);
+    pub const STAMP: Color32 = Color32::from_rgb(STAMP_RGBA[0], STAMP_RGBA[1], STAMP_RGBA[2]);
+    pub const STAMP_LIP: Color32 =
+        Color32::from_rgba_unmultiplied_const(LIP_RGBA[0], LIP_RGBA[1], LIP_RGBA[2], LIP_RGBA[3]);
     /// The soot keyline under an engraved legend.
     pub const KEYLINE: Color32 = Color32::from_rgb(8, 7, 6);
     /// Soot ink on a light bed, with its faint second line and its rules.

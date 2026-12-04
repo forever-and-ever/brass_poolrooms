@@ -4,6 +4,10 @@ use std::{env, error::Error, io, path::PathBuf};
 mod foundry_atlas;
 #[path = "src/chrome/foundry/law.rs"]
 mod foundry_law;
+#[path = "build/orthographic.rs"]
+mod orthographic;
+#[path = "build/toggle.rs"]
+mod toggle;
 
 // Cargo package verification can overwrite this workspace's build-script unit
 // when both use one target directory. Retaining the compilation root turns
@@ -23,9 +27,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         .into());
     }
     println!("cargo::rerun-if-changed=build.rs");
+    println!("cargo::rerun-if-changed=build/orthographic.rs");
+    println!("cargo::rerun-if-changed=build/toggle.rs");
     println!("cargo::rerun-if-changed=build/foundry_atlas.rs");
     println!("cargo::rerun-if-changed=src/chrome/foundry/law.rs");
     let output = PathBuf::from(env::var("OUT_DIR")?);
+    toggle::bake(&output.join("toggle_atlas.rs"))?;
     foundry_atlas::bake(
         &output.join("checkbox_atlas.rs"),
         &output.join("monoglyph_atlas.rs"),

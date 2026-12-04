@@ -1,10 +1,11 @@
 //! The plaque: a legend stamped in a plate of bare metal, which is riveted to
 //! the panel beside what it names.
 
+use brass_foundry::stock::plaque::{die, rivet};
 use brass_poolrooms::egui::{FontId, Painter, Pos2, Rect, Vec2, vec2};
 
 use super::{
-    forge::{ForgeBatch, paint_engraved_text, plate, sphere_dome},
+    forge::{ForgeBatch, paint_engraved_text},
     materials::{finish, ink},
 };
 
@@ -15,10 +16,7 @@ pub const GAP: f32 = 3.0;
 /// Height of a plaque's face above the panel, how far in from each end its
 /// rivets stand, how far along each edge its point is drawn from, and the
 /// width of its chamfer.
-const FACE: f32 = 1.5;
-const RIVET: f32 = 3.2;
 const SPUR: f32 = 5.5;
-const BEVEL: f32 = 0.8;
 /// The offset beneath which two points of a plaque are one.
 const SQUARE: f32 = 1e-3;
 
@@ -97,25 +95,12 @@ impl Plaque {
     /// with `legend` stamped in it.
     pub fn fit(&self, painter: &Painter, origin: Pos2, scale: f32, legend: &str, font: FontId) {
         let at = origin + self.centre * scale;
-        let die = plate(&self.outline, [0.0; 2], [0.0, FACE], BEVEL);
+        let die = die(&self.outline);
         let mut batch = ForgeBatch::with_scale(at, scale);
         batch.shadow(&die, 0.0, 140);
         batch.forge(&die, finish::MACHINED);
         for end in [-1.0, 1.0] {
-            batch.forge(
-                &sphere_dome(
-                    end * (self.half.x - RIVET),
-                    0.0,
-                    FACE,
-                    1.1,
-                    1.1,
-                    0.7,
-                    4,
-                    8,
-                    true,
-                ),
-                finish::DARK,
-            );
+            batch.forge(&rivet(self.half.x, end), finish::DARK);
         }
         batch.paint(painter);
         paint_engraved_text(painter, at, legend, font, ink::STAMP, ink::STAMP_LIP);

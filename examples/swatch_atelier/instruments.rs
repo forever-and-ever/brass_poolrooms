@@ -103,7 +103,7 @@ impl Instruments {
             if bone_face {
                 Material::BoneEnamel(0.95)
             } else {
-                Material::Abyss
+                finish::ABYSS
             },
         );
 
@@ -261,7 +261,7 @@ impl Instruments {
             Liner::lining([34.0, 34.0]).faced(&mut pb, [27.0, 27.0], finish::CAST);
             pb.shadow(&crown, 0.1, 195);
             pb.forge(&crown, Material::Darkened(1.02 - 0.25 * (1.0 - elev)));
-            pb.forge(&soot, Material::Abyss);
+            pb.forge(&soot, finish::ABYSS);
             pb.forge(&floor, Material::RoughEnamel { albedo, seed });
             // Crossed bright-cut star mark on top of the pigment well
             for a in [0.0_f32, PI * 0.5] {

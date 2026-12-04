@@ -10,7 +10,7 @@ use brass_poolrooms::{
 };
 
 use super::{
-    forge::{ForgeBatch, Sheet, beveled_slab},
+    forge::{ForgeBatch, Liner, Sheet, beveled_slab},
     materials::finish,
 };
 
@@ -146,7 +146,7 @@ fn button(ui: &mut egui::Ui, cut: &Cut, side: f32, scale: f32) {
     let half = side * 0.5 - cut.takes();
     let crown = beveled_slab(0.0, 0.0, half, half, -1.0, 1.2, 0.9);
     let mut batch = ForgeBatch::with_scale(rect.center(), scale);
-    cut.stock.casing([half; 2], cut.gap).fit(&mut batch);
+    Liner::from(cut.stock.casing([half; 2], cut.gap)).fit(&mut batch);
     batch.shadow(&crown, 0.0, 110);
     batch.forge(&crown, finish::CAST);
     batch.paint(ui.painter());

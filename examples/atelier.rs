@@ -34,7 +34,7 @@ use std::collections::BTreeSet;
 use anyhow::Result;
 use brass_poolrooms::{
     atelier::FoundryOpticsAtelier,
-    chrome::{self, ScrewScroll, TypeRole},
+    chrome::{self, ScrewScroll, Toggle, TypeRole},
     egui::{self, Align, Layout},
     water::{Surface, Wetness},
 };
@@ -44,17 +44,9 @@ use exhibits::{
 };
 use support::Gallery;
 use swatch_atelier::{
-    alloys::Finishes,
-    apparatus,
-    figure_wheels::FigureWheels,
-    font_raster::FontRaster,
-    forge::sweep_anvil,
-    instruments::Instruments,
-    liners,
-    plates::Plates,
-    selectors::Selectors,
-    switchgear::{Fitting, Switchgear, yoke_toggle},
-    waterworks::Waterworks,
+    alloys::Finishes, apparatus, figure_wheels::FigureWheels, font_raster::FontRaster,
+    forge::sweep_anvil, instruments::Instruments, liners, plates::Plates, selectors::Selectors,
+    switchgear::Switchgear, waterworks::Waterworks,
 };
 
 /// How much of a page's width an exhibit was built to stand in.
@@ -166,7 +158,7 @@ ledger! {
     "elements/switches" {
         "checkbox" [chrome::Checkbox] Column FREE, Checkboxes::LAW
             => |stock, ui, water, locked| barred(ui, locked, |ui| stock.checkboxes.body(ui, water));
-        "yoke-toggle" [] Half FREE,
+        "yoke-toggle" [chrome::Toggle] Half FREE,
             "click or drag across top dead centre · a yoke across the throw, on a shaft that comes up out of the dark from a pivot fixed beneath the middle of its aperture · the standard casing, and the same sheet driven flush into the aperture · a dished rivet holds each corner of the faceplate · each throw is named on a stamped plaque, pointed at its corner of the casing"
             => |stock, ui, water, locked| stock.switchgear.yoke(ui, water, locked);
     }
@@ -568,13 +560,7 @@ impl Gallery for Bundle {
                     });
                     let _ = ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let mut wet = !self.drained.contains(self.page);
-                        let _ = yoke_toggle(
-                            ui,
-                            water,
-                            "basin",
-                            &mut wet,
-                            Fitting::free(["WET", "DRY"]),
-                        );
+                        water.toggle(&Toggle::new(&mut wet, ["WET", "DRY"]).show(ui));
                         if wet {
                             let _ = self.drained.remove(self.page);
                         } else {
