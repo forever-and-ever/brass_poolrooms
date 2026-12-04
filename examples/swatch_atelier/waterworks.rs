@@ -1,9 +1,5 @@
-//! The water's chemistry, what forces it, a caustic study, and the cursor
-//! armory.
+//! The water's chemistry, what forces it, and a caustic study.
 
-use std::f32::consts::PI;
-
-use brass_foundry::{Model, Vec3, Vertex};
 use brass_poolrooms::{
     chrome::{self, TypeRole},
     egui::{self, Color32, Rect, Sense, Stroke, StrokeKind, pos2, vec2},
@@ -13,10 +9,10 @@ use brass_poolrooms::{
 use super::{
     apparatus::variable,
     forge::{
-        ForgeBatch, cylinder_segment, cylinder_z, paint_corner_brackets, paint_engraved_text,
-        refusal_ping, sphere_dome, swirl_wake, torus_ring,
+        ForgeBatch, paint_corner_brackets, paint_engraved_text, refusal_ping, sphere_dome,
+        swirl_wake, torus_ring,
     },
-    materials::{ENAMEL_CAUTION, ENAMEL_DANGER, Material, ink},
+    materials::{ENAMEL_CAUTION, Material, ink},
     plates::{PlateFinish, forged_plate, gang_switch_bar},
 };
 
@@ -52,17 +48,16 @@ impl PoolTool {
     }
 }
 
-pub struct WaterCursors {
+pub struct Waterworks {
     tool_idx: usize,
     radiator_norm: Option<[f32; 2]>,
     loading_active: bool,
     drain_active: bool,
     caustic_gain: f32,
-    hovered_cursor: usize,
     active_preset: usize,
 }
 
-impl Default for WaterCursors {
+impl Default for Waterworks {
     fn default() -> Self {
         Self {
             tool_idx: 3,
@@ -70,13 +65,12 @@ impl Default for WaterCursors {
             loading_active: false,
             drain_active: false,
             caustic_gain: 0.65,
-            hovered_cursor: 0,
             active_preset: 0,
         }
     }
 }
 
-impl WaterCursors {
+impl Waterworks {
     pub fn deactivate(water: &mut Surface) {
         water.hide_loading();
         water.hide_drain();
@@ -424,97 +418,6 @@ impl WaterCursors {
             StrokeKind::Inside,
         );
     }
-
-    pub fn cursors(&mut self, ui: &mut egui::Ui, water: &mut Surface) {
-        type CursorBuilder = fn() -> (Model, Model, Material, Material);
-        let cursors: [(&str, &str, CursorBuilder); 6] = [
-            ("MACHINED STYLUS", "default pointer", build_cursor_stylus),
-            (
-                "LANCE OF LONGINUS",
-                "fork / branch (canon)",
-                build_cursor_longinus,
-            ),
-            ("BRONZE CALIPERS", "pane resize seam", build_cursor_calipers),
-            ("MACHINED TONGS", "DragHandle grab", build_cursor_tongs),
-            ("BARRED GRATE", "Lockout Grille hover", build_cursor_grate),
-            (
-                "PRECISION RETICLE",
-                "ForgePin / canvas",
-                build_cursor_reticle,
-            ),
-        ];
-
-        let _ = ui.horizontal_wrapped(|ui| {
-            for (idx, (name, role, builder)) in cursors.into_iter().enumerate() {
-                let (card, resp) = ui.allocate_exact_size(vec2(194.0, 146.0), Sense::click());
-                if resp.hovered() || resp.clicked() {
-                    self.hovered_cursor = idx;
-                }
-                if resp.clicked() {
-                    water.click(card);
-                }
-                chrome::shallow_tension(ui, &resp);
-
-                let active = self.hovered_cursor == idx;
-                let _ = ui.painter().rect_filled(card, 2.0, chrome::PAGE);
-                let _ = ui.painter().rect_stroke(
-                    card,
-                    2.0,
-                    Stroke::new(
-                        if active { 1.4 } else { 1.0 },
-                        if active { chrome::HOT } else { chrome::EDGE },
-                    ),
-                    StrokeKind::Inside,
-                );
-
-                let (primary, secondary, mat_a, mat_b) = builder();
-
-                // 1x native scale at top-left
-                let mut b1 =
-                    ForgeBatch::with_scale(pos2(card.left() + 34.0, card.top() + 34.0), 1.0);
-                b1.shadow(&primary, -1.5, 195);
-                b1.shadow(&secondary, -1.5, 195);
-                b1.forge(&secondary, mat_b);
-                b1.forge(&primary, mat_a);
-                b1.paint(ui.painter());
-
-                // 2.6x inspection loupe at center-right
-                let mut b2 =
-                    ForgeBatch::with_scale(pos2(card.right() - 62.0, card.top() + 56.0), 2.55);
-                b2.shadow(&primary, -1.5, 185);
-                b2.shadow(&secondary, -1.5, 185);
-                b2.forge(&secondary, mat_b);
-                b2.forge(&primary, mat_a);
-                b2.paint(ui.painter());
-
-                paint_engraved_text(
-                    ui.painter(),
-                    pos2(card.left() + 34.0, card.top() + 74.0),
-                    "1×",
-                    TypeRole::Annotation.monospace(ui.style()),
-                    chrome::MUTED,
-                    ink::KEYLINE,
-                );
-                paint_engraved_text(
-                    ui.painter(),
-                    pos2(card.center().x, card.bottom() - 25.0),
-                    name,
-                    TypeRole::Label.monospace(ui.style()),
-                    if active { chrome::HOT } else { chrome::TEXT },
-                    ink::KEYLINE,
-                );
-                paint_engraved_text(
-                    ui.painter(),
-                    pos2(card.center().x, card.bottom() - 10.0),
-                    role,
-                    TypeRole::Annotation.monospace(ui.style()),
-                    chrome::MUTED,
-                    ink::KEYLINE,
-                );
-                ui.add_space(6.0);
-            }
-        });
-    }
 }
 
 fn apply_chemistry_preset(water: &mut Surface, preset: usize) {
@@ -547,203 +450,4 @@ fn apply_chemistry_preset(water: &mut Surface, preset: usize) {
             chem.bulge_px = 18.0;
         }
     }
-}
-
-fn build_cursor_stylus() -> (Model, Model, Material, Material) {
-    // Faceted 3D dart/stylus with central ridge pointing to top-left (-10, -10)
-    let mut blade = Model::default();
-    let tip = Vec3::new(-10.0, -10.0, 2.0);
-    let spine = Vec3::new(3.0, 3.0, 5.2);
-    let left_wing = Vec3::new(-3.5, 11.5, 1.5);
-    let right_wing = Vec3::new(11.5, -3.5, 1.5);
-    let notch = Vec3::new(2.0, 2.0, 1.8);
-
-    let add_tri = |m: &mut Model, a: Vec3, b: Vec3, c: Vec3| {
-        let mut n = (b - a).cross(c - a).normalized();
-        if n.z < 0.0 {
-            n = Vec3::new(-n.x, -n.y, -n.z);
-        }
-        m.triangle(Vertex::new(a, n), Vertex::new(b, n), Vertex::new(c, n));
-    };
-    add_tri(&mut blade, tip, left_wing, spine);
-    add_tri(&mut blade, tip, spine, right_wing);
-    add_tri(&mut blade, spine, left_wing, notch);
-    add_tri(&mut blade, spine, notch, right_wing);
-
-    let grip = cylinder_segment(
-        Vec3::new(2.5, 2.5, 2.4),
-        Vec3::new(10.5, 10.5, 2.0),
-        1.9,
-        1.4,
-        10,
-    );
-    (
-        blade,
-        grip,
-        Material::Bronze(1.16),
-        Material::BluedSteel(1.15),
-    )
-}
-
-fn build_cursor_longinus() -> (Model, Model, Material, Material) {
-    // Mirror-polished twin-helical bronze bident
-    let mut bident = Model::default();
-    let shaft = cylinder_segment(
-        Vec3::new(11.0, 11.0, 2.0),
-        Vec3::new(-1.0, -1.0, 2.8),
-        1.4,
-        1.8,
-        10,
-    );
-    bident.append(shaft);
-    let prong_l = cylinder_segment(
-        Vec3::new(-1.0, -1.0, 2.8),
-        Vec3::new(-11.0, -7.5, 2.4),
-        1.2,
-        0.35,
-        8,
-    );
-    let prong_r = cylinder_segment(
-        Vec3::new(-1.0, -1.0, 2.8),
-        Vec3::new(-7.5, -11.0, 2.4),
-        1.2,
-        0.35,
-        8,
-    );
-    bident.append(prong_l);
-    bident.append(prong_r);
-    let coil = torus_ring(1.5, 1.5, 2.8, 3.2, 0.9, 16, 6);
-    (bident, coil, Material::Polished, Material::Bronze(1.15))
-}
-
-fn build_cursor_calipers() -> (Model, Model, Material, Material) {
-    // Horizontal bronze dividers / resize calipers with central pivot pin
-    let mut jaws = Model::default();
-    jaws.append(cylinder_segment(
-        Vec3::new(-12.5, 0.0, 2.4),
-        Vec3::new(-3.0, -5.0, 2.8),
-        0.5,
-        1.6,
-        8,
-    ));
-    jaws.append(cylinder_segment(
-        Vec3::new(-12.5, 0.0, 2.4),
-        Vec3::new(-3.0, 5.0, 2.8),
-        0.5,
-        1.6,
-        8,
-    ));
-    jaws.append(cylinder_segment(
-        Vec3::new(12.5, 0.0, 2.4),
-        Vec3::new(3.0, -5.0, 2.8),
-        0.5,
-        1.6,
-        8,
-    ));
-    jaws.append(cylinder_segment(
-        Vec3::new(12.5, 0.0, 2.4),
-        Vec3::new(3.0, 5.0, 2.8),
-        0.5,
-        1.6,
-        8,
-    ));
-    jaws.append(cylinder_segment(
-        Vec3::new(-3.0, 0.0, 2.6),
-        Vec3::new(3.0, 0.0, 2.6),
-        1.8,
-        1.8,
-        8,
-    ));
-    let pivot = cylinder_z(0.0, 0.0, 1.4, 4.6, 3.4, 2.8, 14);
-    (
-        jaws,
-        pivot,
-        Material::Bronze(1.14),
-        Material::BluedSteel(1.18),
-    )
-}
-
-fn build_cursor_tongs() -> (Model, Model, Material, Material) {
-    // Articulated bronze grab tongs for DragHandle gestures
-    let mut arms = Model::default();
-    let pts_l = [
-        Vec3::new(-2.0, 11.0, 2.0),
-        Vec3::new(-1.0, 1.0, 2.8),
-        Vec3::new(-8.5, -5.5, 2.6),
-        Vec3::new(-3.5, -11.0, 2.2),
-    ];
-    let pts_r = [
-        Vec3::new(2.0, 11.0, 2.0),
-        Vec3::new(1.0, 1.0, 2.8),
-        Vec3::new(8.5, -5.5, 2.6),
-        Vec3::new(3.5, -11.0, 2.2),
-    ];
-    for w in pts_l.windows(2) {
-        arms.append(cylinder_segment(w[0], w[1], 1.5, 1.2, 8));
-    }
-    for w in pts_r.windows(2) {
-        arms.append(cylinder_segment(w[0], w[1], 1.5, 1.2, 8));
-    }
-    let rivet = cylinder_z(0.0, 1.0, 1.4, 4.6, 3.2, 2.6, 12);
-    (
-        arms,
-        rivet,
-        Material::Bronze(1.14),
-        Material::BluedSteel(1.2),
-    )
-}
-
-fn build_cursor_grate() -> (Model, Model, Material, Material) {
-    // Miniature welded-wire Lockout Grate cursor
-    let mut ring = torus_ring(0.0, 0.0, 2.6, 9.5, 1.6, 22, 8);
-    let bar = cylinder_segment(
-        Vec3::new(-7.0, -7.0, 3.2),
-        Vec3::new(7.0, 7.0, 3.2),
-        1.35,
-        1.35,
-        8,
-    );
-    ring.append(bar);
-    let mut cage = Model::default();
-    for x in [-4.2_f32, 0.0, 4.2] {
-        cage.append(cylinder_segment(
-            Vec3::new(x, -7.5, 2.0),
-            Vec3::new(x, 7.5, 2.0),
-            0.75,
-            0.75,
-            6,
-        ));
-    }
-    (
-        ring,
-        cage,
-        Material::RoughEnamel {
-            albedo: ENAMEL_DANGER,
-            seed: 8,
-        },
-        Material::Bronze(1.08),
-    )
-}
-
-fn build_cursor_reticle() -> (Model, Model, Material, Material) {
-    let ring = torus_ring(0.0, 0.0, 2.6, 9.8, 1.5, 24, 8);
-    let mut hairlines = Model::default();
-    for i in 0..4 {
-        let a = (i as f32) * (PI * 0.5);
-        let (s, c) = a.sin_cos();
-        hairlines.append(cylinder_segment(
-            Vec3::new(c * 3.2, s * 3.2, 2.4),
-            Vec3::new(c * 13.0, s * 13.0, 2.4),
-            0.75,
-            0.75,
-            6,
-        ));
-    }
-    hairlines.append(sphere_dome(0.0, 0.0, 2.0, 1.6, 1.6, 1.6, 4, 8, true));
-    (
-        ring,
-        hairlines,
-        Material::Bronze(1.14),
-        Material::BluedSteel(1.18),
-    )
 }

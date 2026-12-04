@@ -180,9 +180,8 @@ infinity and takes its finishes and inks by name from one table
   enamel is screened into a field round a proud mark.
 - **Type**: the complete Computer Modern / Courier lineage, hinting,
   fractional-phase, coverage-transfer, and tooltip-optics witness.
-- **Water & Cursors**: interactive submerged forcing pool, `LoadingRaft` and
-  `EmptyDrain` controls, live `Chemistry` tuning, a caustic floor study, and
-  the forged 3D cursor armory.
+- **Water**: interactive submerged forcing pool, `LoadingRaft` and
+  `EmptyDrain` controls, live `Chemistry` tuning, and a caustic floor study.
 
 Run the native authority with
 `cargo run --features foundry-atelier --example atelier -- elements/selectors#dial`,

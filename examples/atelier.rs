@@ -26,7 +26,7 @@ mod swatch_atelier {
     pub mod plates;
     pub mod selectors;
     pub mod switchgear;
-    pub mod water_cursors;
+    pub mod waterworks;
 }
 
 use std::collections::BTreeSet;
@@ -54,7 +54,7 @@ use swatch_atelier::{
     plates::Plates,
     selectors::Selectors,
     switchgear::{Fitting, Switchgear, yoke_toggle},
-    water_cursors::WaterCursors,
+    waterworks::Waterworks,
 };
 
 /// How much of a page's width an exhibit was built to stand in.
@@ -150,9 +150,6 @@ ledger! {
         "cast-keycaps" [] Half None,
             "low-profile concave bronze caps, distinct in elevation from a pressable monoglyph · press any key to strike the last"
             => |stock, ui, water, _| stock.plates.keycaps(ui, water);
-        "cursor-armory" [] Whole None,
-            "six bronze pointers under the one key light, each at native scale and under a 4× loupe · hover a cell to take it up"
-            => |stock, ui, water, _| stock.water.cursors(ui, water);
     }
     "elements/buttons" {
         "plate" [chrome::struck_plate] Column FREE, Plate::LAW
@@ -348,7 +345,7 @@ struct Stock {
     finishes: Finishes,
     optics: FoundryOpticsAtelier,
     raster: FontRaster,
-    water: WaterCursors,
+    water: Waterworks,
 }
 
 struct Bundle {
@@ -405,7 +402,7 @@ impl Bundle {
             return;
         };
         if self.page == WATER && page != WATER {
-            WaterCursors::deactivate(water);
+            Waterworks::deactivate(water);
         }
         self.page = page;
         self.lost = None;
