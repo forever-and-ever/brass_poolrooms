@@ -221,7 +221,9 @@ impl Hand {
                     .interact(
                         stand.rect(Liner::driven(SLOT).hole()),
                         id.with("rim"),
-                        Sense::click_and_drag(),
+                        // The rim takes no focus of its own: the keys are
+                        // heard at the crystal.
+                        Sense::CLICK | Sense::DRAG,
                     )
                     .on_hover_cursor(CursorIcon::ResizeVertical);
                 chrome::shallow_tension(ui, &response);
