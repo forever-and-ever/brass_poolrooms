@@ -587,17 +587,6 @@ pub fn frame_dt(ctx: &egui::Context) -> f32 {
     ctx.input(|i| i.stable_dt).clamp(1.0 / 240.0, 1.0 / 20.0)
 }
 
-/// Emit opposing tangential impulses on opposite flanks of a rotating dial.
-pub fn swirl_wake(water: &mut Surface, center: Pos2, radius: f32, angular_delta: f32) {
-    let mag = angular_delta.abs().clamp(0.05, 1.6);
-    let sign = angular_delta.signum();
-    let patch = Vec2::splat((radius * 0.72).clamp(10.0, 26.0));
-    let top = Rect::from_center_size(center + vec2(0.0, -radius * 0.62), patch);
-    let bot = Rect::from_center_size(center + vec2(0.0, radius * 0.62), patch);
-    water.poke(top, Poke::slide(1.35 * mag, sign * 18.0 * mag));
-    water.poke(bot, Poke::slide(1.35 * mag, -sign * 18.0 * mag));
-}
-
 /// Emit a tight concentric metallic pipe-tap refusal wave.
 pub fn refusal_ping(water: &mut Surface, rect: Rect) {
     let tiny = Rect::from_center_size(rect.center(), Vec2::splat(10.0));

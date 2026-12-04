@@ -10,7 +10,7 @@ use super::{
     apparatus::{choice, plate, variable},
     forge::{
         ForgeBatch, paint_corner_brackets, paint_engraved_text, refusal_ping, sphere_dome,
-        swirl_wake, torus_ring,
+        torus_ring,
     },
     materials::{ENAMEL_CAUTION, Material, ink},
 };
@@ -176,7 +176,7 @@ impl Waterworks {
                     }
                 }
                 PoolTool::Swirl if resp.clicked() || resp.dragged() => {
-                    swirl_wake(water, pos, 36.0, 1.45);
+                    water.swirl(pos, 36.0, 1.45);
                 }
                 PoolTool::Refusal if resp.clicked() => {
                     refusal_ping(water, stamp);

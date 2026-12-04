@@ -27,6 +27,7 @@ use egui::{Color32, FontData, FontDefinitions, FontFamily, FontTweak, RichText, 
 mod checkbox;
 mod corner_close;
 mod date_spool;
+mod dial;
 mod drag_handle;
 mod forge_pin;
 mod forged;
@@ -44,6 +45,8 @@ mod rail;
 mod relief;
 mod screw_scroll;
 mod section;
+#[doc(hidden)]
+pub mod selector_motion;
 mod sort_toggle;
 mod symbol;
 mod toggle;
@@ -55,6 +58,7 @@ pub use corner_close::{CornerClose, CornerCloseResponse, CornerCloseWake};
 pub use date_spool::{
     DateReels, DateSpool, GregorianDay, LabelSpool, SpoolResponse, SpoolWake, take_date_spool_wheel,
 };
+pub use dial::{Dial, DialResponse, DialWake};
 pub use drag_handle::{DragHandle, DragHandleResponse, DragHandleWake};
 pub use forge_pin::ForgePin;
 pub use forged::{ForgedMesh, ForgedVertex};

@@ -77,4 +77,27 @@ impl Pose {
     pub(super) fn emit(&self, output: &mut impl Write, name: &str) -> io::Result<()> {
         emit_rust(output, name, &self.0, RustReach::Crate)
     }
+
+    /// Pack the dense rotor bank without feeding its vertex rows to rustc.
+    pub(super) fn pack(&self, out: &mut impl Write) -> io::Result<usize> {
+        let vertices = self.0.vertices();
+        let indices = self.0.indices();
+        let count = u16::try_from(vertices.len())
+            .map_err(|_| io::Error::other("rotor pose exceeds u16 indexing"))?;
+        out.write_all(&count.to_le_bytes())?;
+        for vertex in vertices {
+            for axis in vertex.position {
+                let fine = (axis * 512.0).round();
+                assert!((f32::from(i16::MIN)..=f32::from(i16::MAX)).contains(&fine));
+                out.write_all(&(fine as i16).to_le_bytes())?;
+            }
+            out.write_all(&vertex.color)?;
+        }
+        for index in indices {
+            let index =
+                u16::try_from(*index).map_err(|_| io::Error::other("rotor index exceeds u16"))?;
+            out.write_all(&index.to_le_bytes())?;
+        }
+        Ok(2 + 8 * vertices.len() + 2 * indices.len())
+    }
 }

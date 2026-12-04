@@ -22,7 +22,6 @@ mod swatch_atelier {
     pub mod liners;
     pub mod lockout;
     pub mod materials;
-    pub mod plaque;
     pub mod plates;
     pub mod selectors;
     pub mod switchgear;
@@ -168,7 +167,7 @@ ledger! {
         "runner" [] Whole FREE,
             "for a choice that changes what the page shows: a tab, a mode, a subject · the frame makes the chosen engraving the loudest thing on the rail · click an option, drag the runner, or focus it and use the arrow keys"
             => |stock, ui, water, locked| stock.selectors.runner(ui, water, locked);
-        "dial" [] Whole FREE,
+        "dial" [chrome::Dial] Whole FREE,
             "for an ambient setting, turned seldom and read at a glance · every plaque keeps its full length and equal weight; the nose alone carries the choice · click a plaque, drag the knob, or focus it and use the arrow keys"
             => |stock, ui, water, locked| stock.selectors.dial(ui, water, locked);
         "runner-and-dial" [] Whole None,

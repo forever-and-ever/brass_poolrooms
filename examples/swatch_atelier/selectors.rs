@@ -3,26 +3,18 @@
 //! contract and one equation of motion: the value changes the instant the
 //! hand decides, and the mechanism follows with its own inertia.
 
-mod dial;
-pub mod motion;
+pub use brass_poolrooms::chrome::selector_motion as motion;
+use motion::{HAMMER, HAMMER_PACE};
 pub mod runner;
 
 use brass_poolrooms::{
-    chrome::{self, TypeRole},
+    chrome::{self, Dial, TypeRole},
     egui::{self, Pos2, Sense},
-    water::Surface,
+    water::{Surface, Wetness},
 };
 
-use self::{
-    dial::{Dial, Rose},
-    runner::{Bed, Engraving, Runner, Spin},
-};
+use self::runner::{Bed, Engraving, Runner, Spin};
 use super::forge::swatch_bay;
-
-/// Water impulse of a stop struck at the hand's full pace, and the closing
-/// pace beneath which a touch is silent.
-const HAMMER: f32 = 0.5;
-const HAMMER_PACE: f32 = 30.0;
 
 /// A named part and where it presently stands, for an anatomy plate.
 pub struct Landmark {
@@ -133,8 +125,8 @@ impl RunnerBay {
 struct DialBay {
     title: &'static str,
     law: &'static str,
-    rose: Rose,
-    dial: Dial,
+    options: &'static [&'static str],
+    scale: f32,
     value: usize,
 }
 
@@ -149,18 +141,29 @@ impl DialBay {
         Self {
             title,
             law,
-            rose: Rose::new(options, scale),
-            dial: Dial::default(),
+            options,
+            scale,
             value,
         }
     }
 
     fn show(&mut self, ui: &mut egui::Ui, water: &mut Surface, locked: bool) {
-        bay(ui, self.title, self.law, self.rose.magnified(), |ui| {
-            let landmarks =
-                self.dial
-                    .show(ui, water, self.title, &self.rose, &mut self.value, locked);
-            (landmarks, self.rose.option(self.value))
+        bay(ui, self.title, self.law, self.scale > 1.0, |ui| {
+            let response = ui
+                .add_enabled_ui(!locked, |ui| {
+                    Dial::new(&mut self.value, self.options)
+                        .submerged(water.wetness() != Wetness::Dry)
+                        .magnified(self.scale)
+                        .show(ui)
+                })
+                .inner;
+            water.dial(&response);
+            let landmarks = response
+                .landmarks()
+                .into_iter()
+                .map(|(name, at, fore)| Landmark { name, at, fore })
+                .collect();
+            (landmarks, self.options[self.value])
         });
     }
 }
@@ -231,8 +234,6 @@ const HABIT: [&str; 4] = [
 struct Twin {
     spin: Spin,
     runner: Runner,
-    rose: Rose,
-    dial: Dial,
     value: usize,
 }
 
@@ -254,11 +255,12 @@ impl Twin {
                         false,
                     );
                     ui.add_space(36.0);
-                    let _ =
-                        self.dial
-                            .show(ui, water, "twin-dial", &self.rose, &mut self.value, false);
+                    let response = Dial::new(&mut self.value, &HABIT)
+                        .submerged(water.wetness() != Wetness::Dry)
+                        .show(ui);
+                    water.dial(&response);
                 });
-                (Vec::new(), self.rose.option(self.value))
+                (Vec::new(), HABIT[self.value])
             },
         );
     }
@@ -374,8 +376,6 @@ impl Default for Selectors {
             twin: Twin {
                 spin,
                 runner: Runner::default(),
-                rose: Rose::new(&HABIT, 1.0),
-                dial: Dial::default(),
                 value: 1,
             },
         }

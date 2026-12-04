@@ -708,6 +708,36 @@ impl Surface {
             self.lever(wake.rect(), wake.direction());
         }
     }
+    /// Couple the shear of a dial's flutes and the pressure from its nose
+    /// striking a stop.
+    pub fn dial(&mut self, dial: &crate::chrome::DialResponse) {
+        let Some(wake) = dial.wake() else {
+            return;
+        };
+        if let Some(sweep) = wake.sweep() {
+            let (center, radius) = wake.knob();
+            self.swirl(center, radius, sweep);
+        }
+        if let Some((at, pressure)) = wake.impact() {
+            self.poke(at, Poke::ring(pressure));
+        }
+    }
+    /// Sweep the water along opposing flanks of a rotating solid.
+    pub fn swirl(&mut self, center: egui::Pos2, radius: f32, angular_travel: f32) {
+        let magnitude = angular_travel.abs().clamp(0.05, 1.6);
+        let patch = egui::Vec2::splat((radius * 0.72).clamp(10.0, 26.0));
+        for side in [-1.0, 1.0] {
+            let flank =
+                egui::Rect::from_center_size(center + egui::vec2(0.0, side * radius * 0.62), patch);
+            self.poke(
+                flank,
+                Poke::slide(
+                    1.35 * magnitude,
+                    -side * angular_travel.signum() * 18.0 * magnitude,
+                ),
+            );
+        }
+    }
     /// Couple a checkbox plunger's signed swept volume into this water world.
     /// Rising metal expels water; a descending plunger draws it into the recess.
     pub fn checkbox(&mut self, checkbox: &crate::chrome::CheckboxResponse) {

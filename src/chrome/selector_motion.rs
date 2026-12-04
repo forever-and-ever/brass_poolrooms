@@ -13,7 +13,12 @@ use std::f32::consts::{PI, TAU};
 
 /// Acceleration and cruising pace of the drive.
 const SURGE: f32 = 9_000.0;
+/// Cruising pace of the drive.
 pub const PACE: f32 = 1_100.0;
+/// Water impulse of a stop struck at the hand's full pace, and the closing
+/// pace beneath which a touch is silent.
+pub const HAMMER: f32 = 0.5;
+pub const HAMMER_PACE: f32 = 30.0;
 /// Angular frequency of a hand hauling the carriage; critically damped.
 const HAND: f32 = TAU * 14.0;
 /// Viscous shear on the bearings, dry and submerged, and the form drag of

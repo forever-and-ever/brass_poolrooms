@@ -1,5 +1,7 @@
 use std::{env, error::Error, io, path::PathBuf};
 
+#[path = "build/dial.rs"]
+mod dial;
 #[path = "build/foundry_atlas.rs"]
 mod foundry_atlas;
 #[path = "src/chrome/foundry/law.rs"]
@@ -27,12 +29,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         .into());
     }
     println!("cargo::rerun-if-changed=build.rs");
+    println!("cargo::rerun-if-changed=build/dial.rs");
     println!("cargo::rerun-if-changed=build/orthographic.rs");
     println!("cargo::rerun-if-changed=build/toggle.rs");
     println!("cargo::rerun-if-changed=build/foundry_atlas.rs");
     println!("cargo::rerun-if-changed=src/chrome/foundry/law.rs");
     let output = PathBuf::from(env::var("OUT_DIR")?);
     toggle::bake(&output.join("toggle_atlas.rs"))?;
+    dial::bake(&output)?;
     foundry_atlas::bake(
         &output.join("checkbox_atlas.rs"),
         &output.join("monoglyph_atlas.rs"),

@@ -1,6 +1,6 @@
 //! Lay the common Lockout Grille dies on the atelier's anvil.
 
-pub use brass_foundry::stock::{Edge, FOOT, SHADE};
+pub use brass_foundry::stock::{Edge, SHADE};
 
 use brass_foundry::{Model, stock};
 
@@ -18,10 +18,6 @@ impl Grille {
 
     pub fn over(edge: Edge, relief: impl Fn(f32, f32) -> f32) -> Self {
         Self(stock::Grille::over(edge, relief))
-    }
-
-    pub fn wrought(&self, seat: f32) -> Wrought {
-        Wrought::from(self.0.wrought(seat))
     }
 
     pub fn riveted(&self, lip: f32) -> Wrought {

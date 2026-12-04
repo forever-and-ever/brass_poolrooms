@@ -49,19 +49,13 @@ pub(super) fn bake(path: &Path) -> io::Result<()> {
     for (name, side) in [("UPPER", -1.0), ("LOWER", 1.0)] {
         let h = 0.5 * hole[1] - 0.25 * plaque::GAP;
         let w = PLAQUE_HALF;
-        let [spur, berth, point] = [plaque::SPUR, PLAQUE_BERTH, PLAQUE_POINT];
-        let mut plaque = Pose::default();
-        plaque.plaque(
-            w,
-            &[
-                [-w, side * (h - spur)],
-                [point - berth - w, side * h],
-                [-w + spur, side * h],
-                [w, side * h],
-                [w, -side * h],
-                [-w, -side * h],
-            ],
+        let outline = plaque::pointed(
+            [w, h],
+            [-w, side * h],
+            [PLAQUE_POINT - PLAQUE_BERTH - w, side * h],
         );
+        let mut plaque = Pose::default();
+        plaque.plaque(w, &outline);
         plaque.emit(&mut output, name)?;
     }
 
