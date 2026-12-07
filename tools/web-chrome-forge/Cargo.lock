@@ -81,11 +81,11 @@ dependencies = [
 
 [[package]]
 name = "brass_foundry"
-version = "0.16.3"
+version = "0.16.4"
 
 [[package]]
 name = "brass_poolrooms"
-version = "0.16.3"
+version = "0.16.4"
 dependencies = [
  "anyhow",
  "brass_foundry",

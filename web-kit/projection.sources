@@ -24,7 +24,7 @@ d548b4beaed83116a359bed3ed75a3d83e9925b4e4701d22156e0e5bd43c0bb7  tools/web-floo
 bdbf5b2a34c7a3c0ae5c8fa01e1f424477b3228125dc4162d5f646bc60d16c69  tools/web-floor-forge/Cargo.lock
 bdbc71da54fcbf6ef772e224ecae66ede2d49a41750ef3e669fc8c369805810a  tools/web-floor-forge/src/main.rs
 a7e68779ee7e665eb03c6143e165595f447edf021ba409c5dd94763ca426fc2c  tools/web-chrome-forge/Cargo.toml
-12e14090bd42fc8ecc6e523ff0bc1c00e16fd606845ced384b299ee44d1c6996  tools/web-chrome-forge/Cargo.lock
+7f321702fbaf1d44fbf7f4ff25ce4520992abeb6409f903294e96872eab65a0c  tools/web-chrome-forge/Cargo.lock
 9cff820bfb4e823d0addca1f01d8f85d1f8e29540725d8bb28339c4ab369685f  tools/web-chrome-forge/src/main.rs
 32e79d1d57956b911291ac24db7829658f28a44ef73e53ea9bde05e31d4c605f  tools/web-platform-die-forge/main.rs
 cebfed8dfa4fc35ac4a2cf49102639acbea46564542874a97a0b4bffd456967f  tools/web-platform-die-forge/dies.rs
