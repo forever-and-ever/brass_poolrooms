@@ -203,6 +203,7 @@ impl Tube {
         let _shape = painter.rect_filled(rect, 2.0, FACE);
         let pixels_per_point = ui.ctx().pixels_per_point();
         let written = write(&mut Screen {
+            whole: painter.clone(),
             painter: painter.clone(),
             style: ui.style(),
             rect,
@@ -216,6 +217,8 @@ impl Tube {
 
 /// The inside of a [`Tube`]'s face, where its beam writes.
 pub struct Screen<'a> {
+    /// The painter of the whole face, which every confinement narrows afresh.
+    whole: Painter,
     painter: Painter,
     style: &'a Style,
     rect: Rect,
@@ -229,12 +232,12 @@ impl Screen<'_> {
 
     /// Confine further writing to `clip`, within the face.
     pub fn clip(&mut self, clip: Rect) {
-        self.painter = self.painter.with_clip_rect(clip.intersect(self.rect));
+        self.painter = self.whole.with_clip_rect(clip.intersect(self.rect));
     }
 
     /// Lift any confinement set by [`Self::clip`].
     pub fn unclip(&mut self) {
-        self.painter = self.painter.with_clip_rect(self.rect);
+        self.painter = self.whole.clone();
     }
 
     fn strokes(pen: Pen, mut stroke: impl FnMut(Stroke)) {
