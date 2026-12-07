@@ -70,6 +70,16 @@ impl Phosphor {
     /// The phosphors sweeps are told apart by, in order of use.
     pub const SWEEPS: [Self; 4] = [Self::Amber, Self::Jade, Self::Rose, Self::Azure];
 
+    /// The name 0.16.4 gave [`Self::SWEEPS`].
+    #[deprecated(since = "0.16.5", note = "use Phosphor::SWEEPS; removed in 0.17")]
+    pub const TRACES: [Self; 4] = Self::SWEEPS;
+
+    /// The name 0.16.4 gave [`Self::sweep`].
+    #[deprecated(since = "0.16.5", note = "use Phosphor::sweep; removed in 0.17")]
+    pub const fn trace(index: usize) -> Self {
+        Self::sweep(index)
+    }
+
     /// The phosphor of the `index`th sweep, cycling through [`Self::SWEEPS`].
     pub const fn sweep(index: usize) -> Self {
         Self::SWEEPS[index % Self::SWEEPS.len()]
@@ -182,6 +192,10 @@ pub struct Sweep<'a> {
     /// The outer band's lower and upper edge, drawn dashed.
     pub outer: Option<[&'a [Pos2]; 2]>,
 }
+
+/// The name 0.16.4 gave [`Sweep`], which Eternalist Apps' trace forbids.
+#[deprecated(since = "0.16.5", note = "use Sweep; removed in 0.17")]
+pub type Trace<'a> = Sweep<'a>;
 
 /// A cathode-ray tube's face in a window of the panel.
 #[derive(Clone, Copy, Debug)]
@@ -385,6 +399,12 @@ impl Screen<'_> {
             sweep.line,
             Pen::new(sweep.phosphor, Weight::Bright).intensity(lit),
         );
+    }
+
+    /// The name 0.16.4 gave [`Self::sweep`].
+    #[deprecated(since = "0.16.5", note = "use Screen::sweep; removed in 0.17")]
+    pub fn trace(&mut self, sweep: &Sweep<'_>) {
+        self.sweep(sweep);
     }
 
     /// A dashed ruling of the graticule.

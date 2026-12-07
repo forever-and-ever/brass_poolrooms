@@ -83,6 +83,8 @@ pub use section::{FoldFlux, FoldWake, Section, SectionResponse, section};
 pub use sort_toggle::{SortDetent, SortToggle, SortToggleResponse, SortToggleWake};
 pub use symbol::Symbol;
 pub use toggle::{Toggle, ToggleResponse, ToggleWake};
+#[expect(deprecated, reason = "0.16.4 exported Trace; it leaves at 0.17")]
+pub use tube::Trace;
 pub use tube::{Pen, Phosphor, Screen, Sweep, Tube, Weight, afterglow};
 
 /// Calendar transport response; retained for existing date-spool callers.
