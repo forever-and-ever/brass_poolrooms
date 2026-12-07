@@ -200,7 +200,7 @@ ledger! {
     }
     "elements/indicators" {
         "tube" [chrome::Tube] Whole None,
-            "a penetron tube's face behind a window cut in the panel · one beam writes several phosphors; strokes bloom with their current · a plate diagram and two banded traces on one face · hover the plot to read it; click to rewrite the figure and watch the overdriven beam settle"
+            "a penetron tube's face behind a window cut in the panel · one beam writes several phosphors; strokes bloom with their current · a plate diagram and two banded sweeps on one face · hover the plot to read it; click to rewrite the figure and watch the overdriven beam settle"
             => |stock, ui, _, _| stock.tubes.body(ui);
         "galvanometer" [] Half None,
             "an edgewise meter under three dampings: lively, critical, heavy oil"

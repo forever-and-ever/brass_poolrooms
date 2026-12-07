@@ -1,7 +1,7 @@
-//! The Tube exhibit: a plate diagram and two traces written on one face.
+//! The Tube exhibit: a plate diagram and two sweeps written on one face.
 
 use brass_poolrooms::{
-    chrome::{Pen, Phosphor, Trace, Tube, TypeRole, Weight, afterglow},
+    chrome::{Pen, Phosphor, Sweep, Tube, TypeRole, Weight, afterglow},
     egui::{self, Align2, Pos2, Rect, Sense, pos2, vec2},
 };
 
@@ -33,7 +33,7 @@ impl Tubes {
         Tube::new(self.picture).show(ui, rect, |face| {
             let [diagram, plot] = halves(face.rect());
             figure(face, diagram, glow.unwrap_or(1.0));
-            traces(face, plot, pointer);
+            sweeps(face, plot, pointer);
         });
     }
 }
@@ -83,9 +83,9 @@ fn figure(face: &mut brass_poolrooms::chrome::Screen<'_>, area: Rect, glow: f32)
     face.arrowhead(to, to - from, 8.0, plain);
 }
 
-/// Two traces with nested bands, a graticule, and the Reticle under the
+/// Two sweeps with nested bands, a graticule, and the Reticle under the
 /// pointer.
-fn traces(face: &mut brass_poolrooms::chrome::Screen<'_>, plot: Rect, pointer: Option<Pos2>) {
+fn sweeps(face: &mut brass_poolrooms::chrome::Screen<'_>, plot: Rect, pointer: Option<Pos2>) {
     for step in 0..=4_u8 {
         let y = plot.top() + plot.height() * f32::from(step) / 4.0;
         face.ruling(pos2(plot.left(), y), pos2(plot.right(), y));
@@ -112,8 +112,8 @@ fn traces(face: &mut brass_poolrooms::chrome::Screen<'_>, plot: Rect, pointer: O
     };
     for (index, phase) in [0.0_f32, 1.9].into_iter().enumerate() {
         let edges = [-0.16, -0.07, 0.0, 0.07, 0.16].map(|offset| curve(phase, offset));
-        face.trace(&Trace {
-            phosphor: Phosphor::trace(index),
+        face.sweep(&Sweep {
+            phosphor: Phosphor::sweep(index),
             intensity: 1.0,
             line: &edges[2],
             inner: Some([&edges[1], &edges[3]]),

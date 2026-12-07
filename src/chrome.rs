@@ -19,7 +19,7 @@
 //! traversal remain outside Poolrooms.
 //!
 //! [`Tube`] is the one indicator: a phosphor face on which a consumer's
-//! [`Screen`] writes strokes, lettering and [`Trace`]s, read by a Reticle.
+//! [`Screen`] writes strokes, lettering and [`Sweep`]s, read by a Reticle.
 
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -83,7 +83,7 @@ pub use section::{FoldFlux, FoldWake, Section, SectionResponse, section};
 pub use sort_toggle::{SortDetent, SortToggle, SortToggleResponse, SortToggleWake};
 pub use symbol::Symbol;
 pub use toggle::{Toggle, ToggleResponse, ToggleWake};
-pub use tube::{Pen, Phosphor, Screen, Trace, Tube, Weight, afterglow};
+pub use tube::{Pen, Phosphor, Screen, Sweep, Tube, Weight, afterglow};
 
 /// Calendar transport response; retained for existing date-spool callers.
 pub type DateSpoolResponse = SpoolResponse;

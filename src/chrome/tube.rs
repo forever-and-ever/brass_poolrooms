@@ -44,9 +44,9 @@ const AFTERGLOW_PEAK: f32 = 1.6;
 
 /// One phosphor of the face, or the colour of a ruling.
 ///
-/// [`Phosphor::TRACES`] stay apart to an eye without red cones or without
+/// [`Phosphor::SWEEPS`] stay apart to an eye without red cones or without
 /// green: no pair is closer than 0.13 in Oklab under Machado's simulation of
-/// protanopia and of deuteranopia. A new trace phosphor keeps that distance
+/// protanopia and of deuteranopia. A new sweep phosphor keeps that distance
 /// from the rest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Phosphor {
@@ -58,7 +58,7 @@ pub enum Phosphor {
     Rose,
     /// Pale blue.
     Azure,
-    /// The near-white of lettering that names no trace.
+    /// The near-white of lettering that names no sweep.
     Pale,
     /// The green of a graticule's figures and names.
     Legend,
@@ -67,12 +67,12 @@ pub enum Phosphor {
 }
 
 impl Phosphor {
-    /// The phosphors traces are told apart by, in order of use.
-    pub const TRACES: [Self; 4] = [Self::Amber, Self::Jade, Self::Rose, Self::Azure];
+    /// The phosphors sweeps are told apart by, in order of use.
+    pub const SWEEPS: [Self; 4] = [Self::Amber, Self::Jade, Self::Rose, Self::Azure];
 
-    /// The phosphor of the `index`th trace, cycling through [`Self::TRACES`].
-    pub const fn trace(index: usize) -> Self {
-        Self::TRACES[index % Self::TRACES.len()]
+    /// The phosphor of the `index`th sweep, cycling through [`Self::SWEEPS`].
+    pub const fn sweep(index: usize) -> Self {
+        Self::SWEEPS[index % Self::SWEEPS.len()]
     }
 
     /// The colour this phosphor glows at full current.
@@ -170,7 +170,7 @@ pub fn afterglow(age: f32) -> Option<f32> {
 /// an inner and an outer band about it, each given as its lower and upper
 /// edge with one point per point of the line.
 #[derive(Clone, Copy, Debug)]
-pub struct Trace<'a> {
+pub struct Sweep<'a> {
     /// The phosphor of the line and its bands.
     pub phosphor: Phosphor,
     /// The beam current's modulation, as [`Pen::intensity`].
@@ -365,25 +365,25 @@ impl Screen<'_> {
         self.place(corner, galley);
     }
 
-    /// A trace: its outer band, inner band, outer edges dashed, and its line
+    /// A sweep: its outer band, inner band, outer edges dashed, and its line
     /// written bright.
-    pub fn trace(&mut self, trace: &Trace<'_>) {
-        let lit = trace.intensity;
-        if let Some([low, high]) = trace.outer {
-            self.band(low, high, trace.phosphor, 16.0 / 255.0 * lit);
+    pub fn sweep(&mut self, sweep: &Sweep<'_>) {
+        let lit = sweep.intensity;
+        if let Some([low, high]) = sweep.outer {
+            self.band(low, high, sweep.phosphor, 16.0 / 255.0 * lit);
         }
-        if let Some([low, high]) = trace.inner {
-            self.band(low, high, trace.phosphor, 30.0 / 255.0 * lit);
+        if let Some([low, high]) = sweep.inner {
+            self.band(low, high, sweep.phosphor, 30.0 / 255.0 * lit);
         }
-        if let Some(edges) = trace.outer {
-            let pen = Pen::new(trace.phosphor, Weight::Faint).intensity(lit);
+        if let Some(edges) = sweep.outer {
+            let pen = Pen::new(sweep.phosphor, Weight::Faint).intensity(lit);
             for edge in edges {
                 self.dashed(edge, pen, 5.0, 4.0);
             }
         }
         self.line(
-            trace.line,
-            Pen::new(trace.phosphor, Weight::Bright).intensity(lit),
+            sweep.line,
+            Pen::new(sweep.phosphor, Weight::Bright).intensity(lit),
         );
     }
 

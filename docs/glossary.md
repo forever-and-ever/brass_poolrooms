@@ -85,8 +85,8 @@
 - **Tension**: the finite water forcing induced while the pointer rests over a
   tension-bearing mechanism. A **wake** is the water evidence emitted by actual
   mechanism motion.
-- **Trace**: one quantity written on a Screen as a bright line with an inner
-  and an outer band about it.
+- **Sweep**: one quantity written across a Screen as a bright line with an
+  inner and an outer band about it; not a trace, which Eternalist Apps names.
 - **Tube**: the face of a cathode-ray tube seen through a window cut in the
   panel.
 - **Type role**: one semantic rung in the application type scale. The role owns

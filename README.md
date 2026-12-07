@@ -59,7 +59,7 @@ multiplying equivalent Cartesian combinations.
 
 [`Tube`] is the one indicator: a phosphor face behind a window in the panel. The
 consumer allocates its rectangle and writes on its [`Screen`] with a [`Pen`]:
-strokes, ellipses, arrowheads, floods, lettering, banded [`Trace`]s and the
+strokes, ellipses, arrowheads, floods, lettering, banded [`Sweep`]s and the
 Reticle's hairline and card. The Tube owns the phosphors, the bloom of a bright
 beam, the [`afterglow`] of a rewritten stroke, and the glass in front of the
 picture.
