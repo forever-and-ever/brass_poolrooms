@@ -57,6 +57,13 @@ layout, and interaction assemblies rather than custom projected mechanisms.
 it keeps one legible exemplar of every material variant and interaction without
 multiplying equivalent Cartesian combinations.
 
+[`Tube`] is the one indicator: a phosphor face behind a window in the panel. The
+consumer allocates its rectangle and writes on its [`Screen`] with a [`Pen`]:
+strokes, ellipses, arrowheads, floods, lettering, banded [`Trace`]s and the
+Reticle's hairline and card. The Tube owns the phosphors, the bloom of a bright
+beam, the [`afterglow`] of a rewritten stroke, and the glass in front of the
+picture.
+
 [`Section`] embodies the recessed disclosure used by higher-level panel
 managers. Its active and focused states are physical indications only;
 application logic owns panel selection and traversal. `Section::locked_out`

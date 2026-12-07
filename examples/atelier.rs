@@ -39,7 +39,7 @@ use brass_poolrooms::{
 };
 use exhibits::{
     Checkboxes, Closures, Cursors, Dates, Handles, Legends, Numbers, Pins, Plates as Plate,
-    Scrolls, Sliders, Sorts, Symbols, Typography,
+    Scrolls, Sliders, Sorts, Symbols, Tubes, Typography,
 };
 use support::Gallery;
 use swatch_atelier::{
@@ -199,6 +199,9 @@ ledger! {
             => |stock, ui, water, _| stock.plates.typewriter(ui, water);
     }
     "elements/indicators" {
+        "tube" [chrome::Tube] Whole None,
+            "a penetron tube's face behind a window cut in the panel · one beam writes several phosphors; strokes bloom with their current · a plate diagram and two banded traces on one face · hover the plot to read it; click to rewrite the figure and watch the overdriven beam settle"
+            => |stock, ui, _, _| stock.tubes.body(ui);
         "galvanometer" [] Half None,
             "an edgewise meter under three dampings: lively, critical, heavy oil"
             => |stock, ui, water, _| stock.instruments.galvanometer(ui, water);
@@ -317,6 +320,7 @@ struct Stock {
     plates: Plates,
     switchgear: Switchgear,
     instruments: Instruments,
+    tubes: Tubes,
     wheels: FigureWheels,
     finishes: Finishes,
     optics: FoundryOpticsAtelier,

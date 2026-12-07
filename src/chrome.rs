@@ -17,6 +17,9 @@
 //! supply command legends; [`exact_activation`] gives button-like responses
 //! exact, non-bleeding Enter/Space ownership. Command routing and panel
 //! traversal remain outside Poolrooms.
+//!
+//! [`Tube`] is the one indicator: a phosphor face on which a consumer's
+//! [`Screen`] writes strokes, lettering and [`Trace`]s, read by a Reticle.
 
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -50,6 +53,7 @@ pub mod selector_motion;
 mod sort_toggle;
 mod symbol;
 mod toggle;
+mod tube;
 mod typography;
 mod wheel;
 
@@ -79,6 +83,7 @@ pub use section::{FoldFlux, FoldWake, Section, SectionResponse, section};
 pub use sort_toggle::{SortDetent, SortToggle, SortToggleResponse, SortToggleWake};
 pub use symbol::Symbol;
 pub use toggle::{Toggle, ToggleResponse, ToggleWake};
+pub use tube::{Pen, Phosphor, Screen, Trace, Tube, Weight, afterglow};
 
 /// Calendar transport response; retained for existing date-spool callers.
 pub type DateSpoolResponse = SpoolResponse;
